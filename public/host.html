@@ -224,7 +224,7 @@
       <button class="game" data-game="rub"><div class="ic">👉👈</div><b>문질문질</b><span>좌우로 문질러 방향이 바뀐 횟수로 대결 (15초)</span></button>
       <button class="game" data-game="color"><div class="ic">🎨</div><b>색깔 맞추기</b><span>글자에 속지 말고 네모 색깔 고르기 (30초)</span></button>
       <button class="game" data-game="tensec"><div class="ic">⏱️</div><b>10초 맞추기</b><span>3초 뒤 숨겨지는 시계, 10.00초에 멈추기</span></button>
-      <button class="game" data-game="gauge"><div class="ic">📊</div><b>게이지 유지하기</b><span>톡톡 눌러 게이지를 구역 안에 (30초)</span></button>
+      <button class="game" data-game="gauge"><div class="ic">📊</div><b>게이지 유지하기</b><span>꾹 눌러 게이지를 구역 안에 (30초)</span></button>
       <button class="game tour" id="tourBtn"><div class="ic">🏆</div><div><b>종합 대회</b><span>원하는 종목을 골라 이어서 진행하고, 판마다 순위별 점수를 합산해 최종 우승을 가립니다</span></div></button>
     </div>
   </div>
@@ -282,7 +282,7 @@ const teamAva = (t, vh) => { const s = Math.round(innerHeight * vh / 100); retur
 const av = (p, vh) => PG.avatar(p, Math.round(innerHeight * vh / 100));   // 화면 높이에 맞춘 동물 아이콘
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타하세요! 👆', reaction:'초록색이 되면 바로 터치! ⚡',
-  rub:'손가락을 대고 좌우로 문질러요! 👉👈', color:'글자에 속지 말고 네모 색깔을 고르세요! 🎨', tensec:'속으로 10초를 세고 멈추세요! ⏱️', gauge:'톡톡 눌러서 게이지를 구역 안에 유지! 📊' };
+  rub:'손가락을 대고 좌우로 문질러요! 👉👈', color:'글자에 속지 말고 네모 색깔을 고르세요! 🎨', tensec:'속으로 10초를 세고 멈추세요! ⏱️', gauge:'꾹 누르면 올라가고 떼면 내려가요! 구역 안에 유지! 📊' };
 
 let room = null, cfg = null, es = null, offset = 0;
 let players = [], scores = {}, st = { state:'lobby' };

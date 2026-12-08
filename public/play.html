@@ -100,6 +100,7 @@
   #gNext.on { animation:blink .5s infinite; }
   @keyframes blink { 50% { opacity:.9 } }
   #gBar.in #gFill { background:#2ee59d; opacity:1; }
+  #gaugeZone.press { background:#ffffff08; }
   .ginfo { display:flex; flex-direction:column; gap:10px; align-items:flex-start; text-align:left; max-width:46vw; }
   .ginfo .big2 { font-size:12vw; font-weight:900; font-variant-numeric:tabular-nums; line-height:1; }
   .ginfo .st { font-size:20px; font-weight:900; }
@@ -226,7 +227,7 @@
     <div class="ginfo">
       <div class="dim">구역 안에 있었던 시간</div>
       <div class="big2" id="gHold">0.0</div>
-      <div class="st" id="gState">톡톡 눌러서 올려!</div>
+      <div class="st" id="gState">꾹 누르면 올라가요!</div>
       <div class="dim" id="gPhase"></div>
     </div>
   </div>
@@ -259,7 +260,7 @@ let pending = 0, sending = false, localCount = 0, lastCd = null, finishAt = null
 let gotMotion = false, wakeLock = null;
 let react = { phase:'wait', t0:0, sent:false };
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타! 👆', reaction:'초록색이 되면 터치! ⚡',
-  rub:'손가락을 대고 좌우로 문질러! 👉👈', color:'글자 말고 네모 색깔을 골라! 🎨', tensec:'속으로 10초를 세고 멈춰! ⏱️', gauge:'톡톡 눌러 게이지를 구역 안에! 📊' };
+  rub:'손가락을 대고 좌우로 문질러! 👉👈', color:'글자 말고 네모 색깔을 골라! 🎨', tensec:'속으로 10초를 세고 멈춰! ⏱️', gauge:'꾹 누르면 올라가고, 떼면 내려가요! 📊' };
 const VIEW = { shake:'shake', tap:'tap', reaction:'reaction', rub:'rub', color:'colorgame', tensec:'tensec', gauge:'gauge' };
 const pidKey = () => 'pg_pid_' + code;
 
@@ -494,7 +495,7 @@ function onState(s) {
   }
   if (st.state === 'countdown') {
     $('#cdGame').textContent = (st.tour ? `종합 대회 ${st.tour.idx + 1}/${st.tour.count} · ` : '') + st.gameName; $('#cdHint').textContent = HINT[st.game];
-    if (st.game === 'color') newQuestion();
+    if (st.game === 'color') { cqSeed = null; newQuestion(); }
     return show('countdown');
   }
   if (st.state === 'playing') {
@@ -513,7 +514,7 @@ function onState(s) {
       show('reaction');
     }
     if (st.game === 'rub') { $('#rubCount').textContent = localCount; show('rub'); }
-    if (st.game === 'color') { $('#cScore').textContent = localCount; if (!cq) newQuestion(); show('colorgame'); }
+    if (st.game === 'color') { $('#cScore').textContent = localCount; if (!cq) { cqSeed = st.seed; cqList = buildQuestions(st.seed || 1); cqIdx = localCount; newQuestion(); } show('colorgame'); }
     if (st.game === 'tensec') show('tensec');
     if (st.game === 'gauge') { renderGauge(); show('gauge'); }
     return;
@@ -672,7 +673,7 @@ const gauge = { level: 0, hold: 0, sent: -1, last: 0 };
 let ts = { t0: 0, done: false };
 function resetNewGames(s) {
   cq = null; cLockUntil = 0; $('#cLock').classList.remove('on');
-  Object.assign(gauge, { level: 0, hold: 0, sent: -1, last: 0 });
+  Object.assign(gauge, { level: 0, hold: 0, sent: -1, last: 0 }); held.clear();
   ts = { t0: performance.now() + (s.startAt - serverNow()), done: false };
   $('#tsBtn').disabled = false; $('#tsBtn').textContent = '멈춰!'; $('#tsSub').textContent = '3초가 지나면 시간이 숨겨져요 🙈';
   $('#tsTime').classList.remove('hidden'); $('#tsTime').textContent = '0.00';
@@ -705,14 +706,30 @@ rubZone.addEventListener('pointermove', e => {
 
 // ---------------- 색깔 맞추기: 글자 말고 네모 색 ----------------
 const CG = [['빨강', '#ef4444'], ['파랑', '#3b82f6'], ['노랑', '#facc15'], ['초록', '#22c55e'], ['보라', '#a855f7'], ['주황', '#f97316']];
-const pickN = (arr, n) => arr.slice().sort(() => Math.random() - 0.5).slice(0, n);
+// 서버가 준 같은 번호(seed)로 문제를 만들어서 모든 참가자가 같은 문제를 같은 순서로 풀어요
+function seededRandom(seed) {
+  return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function buildQuestions(seed, count = 300) {
+  const r = seededRandom(seed), idx = CG.map((_, i) => i), out = [];
+  const pick = a => a[Math.floor(r() * a.length)];
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  let prev = -1;
+  for (let k = 0; k < count; k++) {
+    const box = pick(idx.filter(i => i !== prev));                          // 정답 색은 바로 앞 문제와 다르게
+    const word = pick(idx.filter(i => i !== box));                          // 글자는 항상 네모 색과 다르게
+    const others = shuffle(idx.filter(i => i !== box && i !== word)).slice(0, 2);
+    out.push({ box, word, choices: shuffle([box, word, ...others]) });
+    prev = box;
+  }
+  return out;
+}
+let cqList = [], cqIdx = 0, cqSeed = null;
 function newQuestion() {
-  const idx = CG.map((_, i) => i);
-  const box = Math.floor(Math.random() * CG.length);
-  const word = pickN(idx.filter(i => i !== box), 1)[0];                     // 글자는 항상 네모 색과 다르게
-  const others = pickN(idx.filter(i => i !== box && i !== word), 2);
-  cq = { box, choices: pickN([box, word, ...others], 4) };
-  const b = $('#cBox'); b.style.background = CG[box][1]; b.textContent = CG[word][0];
+  if (cqSeed !== st.seed) { cqSeed = st.seed; cqList = buildQuestions(st.seed || 1); cqIdx = 0; }
+  cq = cqList[cqIdx++ % cqList.length];
+  const b = $('#cBox'); b.style.background = CG[cq.box][1]; b.textContent = CG[cq.word][0];
   $('#cChoices').innerHTML = cq.choices.map(i => `<button data-i="${i}">${CG[i][0]}</button>`).join('');
 }
 $('#cChoices').addEventListener('pointerdown', e => {
@@ -746,12 +763,19 @@ $('#tsBtn').addEventListener('pointerdown', e => {
 });
 
 // ---------------- 게이지 유지하기 ----------------
-const GAUGE_UP = 7, GAUGE_DOWN = 22;    // 한 번 누를 때 +7, 초당 -22 (초당 3번쯤 누르면 유지)
-$('#gaugeZone').addEventListener('pointerdown', e => {
+const GAUGE_RISE = 45, GAUGE_FALL = 30;   // 누르고 있으면 초당 +45, 떼면 초당 -30
+const held = new Set();                     // 지금 화면을 누르고 있는 손가락들
+const gz = $('#gaugeZone');
+gz.addEventListener('pointerdown', e => {
   e.preventDefault();
-  if (!playing('gauge') || timeLeft() <= 0 || serverNow() < st.startAt) return;
-  gauge.level = Math.min(100, gauge.level + GAUGE_UP);
+  held.add(e.pointerId);
+  try { gz.setPointerCapture(e.pointerId); } catch (_) {}
 });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => gz.addEventListener(t, e => held.delete(e.pointerId)));
+gz.addEventListener('touchstart', e => e.preventDefault(), { passive: false });   // 길게 누를 때 확대/메뉴가 뜨지 않게
+gz.addEventListener('contextmenu', e => e.preventDefault());
+window.addEventListener('blur', () => held.clear());
+document.addEventListener('visibilitychange', () => held.clear());
 function gaugePhase() { return Math.max(0, Math.min(st.zones.length - 1, Math.floor((serverNow() - st.startAt) / st.phaseMs))); }
 function renderGauge() {
   if (!st.zones) return;
@@ -762,7 +786,8 @@ function renderGauge() {
   $('#gBar').classList.toggle('in', inZone);
   $('#gHold').textContent = (gauge.hold / 1000).toFixed(1);
   const left = timeLeft();
-  $('#gState').textContent = left <= 0 ? '그만! 집계 중…' : inZone ? '좋아요! 유지! 👍' : gauge.level > hi ? '너무 높아요! ⬇️' : '더 눌러요! ⬆️';
+  $('#gState').textContent = left <= 0 ? '그만! 집계 중…' : inZone ? '좋아요! 유지! 👍' : gauge.level > hi ? '너무 높아요! 손을 떼요 ⬇️' : '꾹 눌러요! ⬆️';
+  gz.classList.toggle('press', held.size > 0);
   const toNext = st.phaseMs - ((serverNow() - st.startAt) % st.phaseMs);
   const nx = $('#gNext');
   if (ph < st.zones.length - 1 && toNext < 2000 && left > 0) {
@@ -775,7 +800,7 @@ function gaugeStep(now) {
     const dt = gauge.last ? Math.min(0.1, (now - gauge.last) / 1000) : 0;
     gauge.last = now;
     if (serverNow() >= st.startAt && timeLeft() > 0) {
-      gauge.level = Math.max(0, gauge.level - GAUGE_DOWN * dt);
+      gauge.level = Math.max(0, Math.min(100, gauge.level + (held.size ? GAUGE_RISE : -GAUGE_FALL) * dt));
       const [lo, hi] = st.zones[gaugePhase()];
       if (gauge.level >= lo && gauge.level <= hi) gauge.hold += dt * 1000;
     }
