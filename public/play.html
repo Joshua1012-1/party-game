@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#12101f">
+<meta name="format-detection" content="telephone=no">
+<title>파티게임 참가</title>
+<style>
+  :root { --bg:#12101f; --card:#1e1a33; --line:#2e2850; --text:#f4f1ff; --dim:#9a93c0; --accent:#ffd23f; --me:#ffd23f; }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; overscroll-behavior:none; }
+  body { background:var(--bg); color:var(--text);
+         font-family:-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
+         -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:manipulation; overflow:hidden; }
+  .title { font-weight:900; letter-spacing:-.5px; }
+  .view { position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center;
+          gap:18px; padding:24px; padding-bottom:max(24px, env(safe-area-inset-bottom)); text-align:center; }
+  .view.on { display:flex; }
+  input { font:inherit; font-size:20px; width:100%; max-width:320px; padding:16px; border-radius:14px; border:2px solid var(--line);
+          background:var(--card); color:var(--text); text-align:center; outline:none; -webkit-user-select:text; user-select:text; }
+  input:focus { border-color:var(--accent); }
+  .btn { font:inherit; font-size:20px; font-weight:900; width:100%; max-width:320px; padding:16px; border:0; border-radius:14px; background:var(--accent); color:#1a1300; }
+  .btn.small { font-size:15px; padding:10px 14px; width:auto; background:var(--card); color:var(--text); border:1px solid var(--line); }
+  .btn:disabled { opacity:.5; }
+  .err { color:#ff8fa3; min-height:1.4em; max-width:320px; }
+  .dim { color:var(--dim); }
+  h1 { font-size:32px; }
+  .badge { display:inline-flex; align-items:center; gap:10px; background:var(--card); padding:12px 20px; border-radius:999px; font-weight:900; font-size:22px; }
+  .badge i { width:22px; height:22px; border-radius:50%; background:var(--me); }
+  .pulse { animation:pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity:.4 } }
+  #cdNum { font-size:40vw; color:var(--accent); line-height:1; font-weight:900; }
+  .big { font-size:26vw; line-height:1; font-weight:900; font-variant-numeric:tabular-nums; }
+  .timer { position:absolute; top:max(16px, env(safe-area-inset-top)); right:20px; font-size:22px; font-weight:900; color:var(--accent); font-variant-numeric:tabular-nums; }
+  #shake .big { color:var(--me); }
+  .shaking { animation:shk .15s; }
+  @keyframes shk { 25% { transform:translateX(-8px) rotate(-3deg) } 75% { transform:translateX(8px) rotate(3deg) } }
+  #tapZone { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; touch-action:none; }
+  #tapZone.hit { background:#ffffff0a; }
+  .prog { width:80%; height:18px; background:#ffffff14; border-radius:9px; overflow:hidden; }
+  .prog div { height:100%; width:0; background:var(--me); transition:width .1s; }
+  #reaction { transition:background .05s; touch-action:none; }
+  #reaction.wait { background:#b3203d; } #reaction.go { background:#1fbf74; } #reaction.done { background:var(--bg); }
+  #reactMsg { font-size:13vw; font-weight:900; }
+  #rank { font-size:30vw; color:var(--accent); line-height:1; font-weight:900; }
+  .hint { font-size:14px; color:var(--dim); max-width:320px; line-height:1.5; }
+  .sensor { font-size:14px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 14px; max-width:320px; line-height:1.5; }
+  #net { position:fixed; top:0; left:0; right:0; padding:8px; padding-top:max(8px, env(safe-area-inset-top)); background:#ff4d6d; color:#fff;
+         font-size:14px; font-weight:700; text-align:center; z-index:9; display:none; }
+  #net.on { display:block; }
+</style>
+</head>
+<body>
+<div id="net">연결이 끊겼어요. 다시 연결하는 중…</div>
+
+<section id="join" class="view">
+  <h1 class="title">🎮 파티게임</h1>
+  <div class="dim" id="roomInfo"></div>
+  <input id="codeIn" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="입장 코드 4자리" hidden>
+  <input id="nameIn" maxlength="12" placeholder="닉네임" autocomplete="off" enterkeyhint="go">
+  <button class="btn" id="joinBtn">입장하기</button>
+  <div class="err" id="err"></div>
+</section>
+
+<section id="wait" class="view">
+  <div class="badge"><i></i><span class="myname"></span></div>
+  <h1 class="title pulse" id="waitMsg">곧 게임이 시작돼요!</h1>
+  <p class="dim" id="waitSub">진행자 화면을 봐주세요 👀</p>
+  <div class="sensor" id="sensorBox">📳 흔들기 센서 확인 중… 폰을 한 번 흔들어 보세요</div>
+  <button class="btn small" id="sensorBtn" hidden>📳 흔들기 센서 켜기</button>
+</section>
+
+<section id="countdown" class="view">
+  <div class="dim title" id="cdGame" style="font-size:28px"></div>
+  <div id="cdNum">3</div>
+  <div id="cdHint" style="font-size:20px"></div>
+</section>
+
+<section id="shake" class="view">
+  <div class="timer"></div>
+  <div style="font-size:64px">📳</div>
+  <div class="big" id="shakeCount">0</div>
+  <h1 class="title" id="shakeMsg">흔들어!!</h1>
+  <p class="hint" id="shakeWarn"></p>
+</section>
+
+<section id="tap" class="view">
+  <div class="timer"></div>
+  <div id="tapZone">
+    <div style="font-size:64px">🏃</div>
+    <div class="big" id="tapCount">0</div>
+    <div class="prog"><div id="tapProg"></div></div>
+    <h1 class="title" id="tapMsg">연타!!</h1>
+  </div>
+</section>
+
+<section id="reaction" class="view wait">
+  <div id="reactMsg">기다려…</div>
+  <div id="reactSub" style="font-size:18px">초록색이 되면 바로 터치!</div>
+</section>
+
+<section id="result" class="view">
+  <div class="dim title" id="resGame" style="font-size:24px"></div>
+  <div id="rank"></div>
+  <div class="title" id="resLabel" style="font-size:28px"></div>
+  <p class="dim">진행자가 다음 게임을 준비 중이에요</p>
+</section>
+
+<script>
+const $ = s => document.querySelector(s);
+const params = new URLSearchParams(location.search);
+let code = (params.get('r') || '').replace(/\D/g, '').slice(0, 4);
+let me = null, st = { state:'lobby' }, offset = 0, es = null, reconnectTimer = null;
+let pending = 0, sending = false, localCount = 0, lastCd = null, finishAt = null, roundId = 0;
+let gotMotion = false, wakeLock = null;
+let react = { phase:'wait', t0:0, sent:false };
+const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타! 👆', reaction:'초록색이 되면 터치! ⚡' };
+const pidKey = () => 'pg_pid_' + code;
+
+function show(id) { document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id)); }
+function netBanner(on) { $('#net').classList.toggle('on', on); }
+async function post(path, body, timeout = 8000) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeout);
+  try {
+    const r = await fetch(path, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body), signal:ctl.signal, cache:'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error || '오류가 발생했어요'); e.status = r.status; throw e; }
+    return j;
+  } finally { clearTimeout(t); }
+}
+const serverNow = () => Date.now() + offset;
+
+// ---------------- 입장 ----------------
+if (!code) $('#codeIn').hidden = false; else $('#roomInfo').textContent = `방 ${code}에 입장합니다`;
+$('#nameIn').value = localStorage.getItem('pg_name') || '';
+$('#nameIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#joinBtn').click(); });
+
+$('#joinBtn').onclick = async () => {
+  if (!code) code = $('#codeIn').value.replace(/\D/g, '');
+  const name = $('#nameIn').value.trim();
+  if (!/^\d{4}$/.test(code)) { code = ''; $('#codeIn').hidden = false; return $('#err').textContent = '입장 코드 4자리를 입력해 주세요'; }
+  if (!name) return $('#err').textContent = '닉네임을 입력해 주세요';
+  askMotionPermission();                 // 아이폰은 버튼을 누른 이 순간에만 센서 권한을 물어볼 수 있어요
+  join(name);
+};
+
+async function join(name, auto) {
+  $('#joinBtn').disabled = true; $('#err').textContent = auto ? '다시 입장하는 중…' : '';
+  try {
+    me = await post('/api/join', { r:code, name, pid:sessionStorage.getItem(pidKey()) });
+    localStorage.setItem('pg_name', name);
+    sessionStorage.setItem(pidKey(), me.id);
+    history.replaceState(null, '', `?r=${code}`);
+    applyMe(); connect(); keepAwake();
+    if (st.state === 'lobby') show('wait');
+  } catch (e) {
+    $('#err').textContent = e.name === 'AbortError' || !e.status ? '인터넷 연결을 확인하고 다시 눌러주세요.' : e.message;
+    $('#joinBtn').disabled = false; show('join');
+  }
+}
+
+function applyMe() {
+  document.documentElement.style.setProperty('--me', me.color);
+  document.querySelectorAll('.myname').forEach(el => el.textContent = me.name);
+}
+
+// ---------------- 실시간 연결 (끊기면 자동 재연결) ----------------
+function connect() {
+  clearTimeout(reconnectTimer);
+  if (es) es.close();
+  es = new EventSource(`/api/events?r=${code}&pid=${me.id}`);
+  lastMsg = Date.now();
+  es.onopen = () => { lastMsg = Date.now(); netBanner(false); };
+  es.addEventListener('ping', () => { lastMsg = Date.now(); });
+  es.onerror = () => {
+    netBanner(true);
+    if (es.readyState === EventSource.CLOSED) scheduleReconnect();
+  };
+  es.addEventListener('you', e => { me = JSON.parse(e.data); applyMe(); });
+  es.addEventListener('state', e => { lastMsg = Date.now(); const s = JSON.parse(e.data); offset = s.serverNow - Date.now(); onState(s); });
+  es.addEventListener('go', onGo);
+  es.addEventListener('kicked', () => { es.close(); es = null; me = null; sessionStorage.removeItem(pidKey()); show('join'); $('#joinBtn').disabled = false; $('#err').textContent = '진행자가 내보냈어요.'; });
+}
+async function scheduleReconnect() {
+  clearTimeout(reconnectTimer);
+  try {
+    const r = await fetch(`/api/check?r=${code}&pid=${me.id}`, { cache:'no-store' });
+    if (r.status === 404) {          // 방이 끝났거나 서버가 다시 켜짐 → 처음부터 입장
+      es && es.close(); es = null; me = null; netBanner(false);
+      sessionStorage.removeItem(pidKey());
+      $('#err').textContent = '게임 방이 새로 만들어졌어요. 진행자 화면의 QR을 다시 찍어주세요.';
+      $('#joinBtn').disabled = false; return show('join');
+    }
+    if (r.ok) return connect();
+  } catch (_) {}
+  reconnectTimer = setTimeout(scheduleReconnect, 2000);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !me) return;
+  keepAwake();
+  if (!es || es.readyState === EventSource.CLOSED) scheduleReconnect();
+});
+// 데이터가 끊겼는데도 연결이 '멈춘 채' 남아있는 경우를 잡아낸다 (20초 동안 아무 신호가 없으면 다시 연결)
+let lastMsg = Date.now();
+setInterval(() => {
+  if (me && es && Date.now() - lastMsg > 20000) { netBanner(true); lastMsg = Date.now(); scheduleReconnect(); }
+}, 5000);
+window.addEventListener('offline', () => { if (me) netBanner(true); });
+window.addEventListener('online', () => { if (me) scheduleReconnect(); });   // 인터넷이 돌아오면 항상 새로 연결
+
+function onState(s) {
+  const prev = st; st = s;
+  const newRound = s.state === 'countdown' || (s.state === 'playing' && prev.startAt !== s.startAt);
+  if (newRound && prev.startAt !== s.startAt) {
+    roundId++; localCount = 0; pending = 0; lastCd = null; finishAt = null; react = { phase:'wait', t0:0, sent:false };
+    // 새로고침/재접속한 경우 서버에 저장된 기록에서 이어서 한다
+    if (s.state === 'playing' && me) {
+      localCount = me.score || 0;
+      if (me.finishedAt != null) finishAt = me.finishedAt;
+      if (me.reacted) { react.sent = true; setReact('done', '기록 완료', '결과를 기다려 주세요'); }
+    }
+  }
+  if (st.state === 'lobby') {
+    $('#waitMsg').textContent = '곧 게임이 시작돼요!';
+    $('#waitSub').textContent = '진행자 화면을 봐주세요 👀';
+    updateSensorBox(); return show('wait');
+  }
+  if (!me.inGame) {
+    $('#waitMsg').textContent = '게임이 진행 중이에요';
+    $('#waitSub').textContent = '다음 판부터 함께해요!';
+    return show('wait');
+  }
+  if (st.state === 'countdown') {
+    $('#cdGame').textContent = st.gameName; $('#cdHint').textContent = HINT[st.game];
+    return show('countdown');
+  }
+  if (st.state === 'playing') {
+    if (st.game === 'shake') {
+      $('#shakeCount').textContent = localCount; $('#shakeMsg').textContent = '흔들어!!'; $('#shakeWarn').textContent = '';
+      show('shake'); setTimeout(checkSensor, 2500);
+    }
+    if (st.game === 'tap') {
+      $('#tapCount').textContent = localCount; $('#tapProg').style.width = (localCount / st.goal * 100) + '%';
+      $('#tapMsg').textContent = localCount >= st.goal ? '🏁 완주!' : '연타!!'; show('tap');
+    }
+    if (st.game === 'reaction') {
+      if (react.sent) return show('reaction');
+      if (st.go && react.phase !== 'go') onGo();      // 재연결 중에 신호를 놓쳤을 때
+      else if (react.phase !== 'go') setReact('wait', '기다려…', '초록색이 되면 바로 터치!');
+      show('reaction');
+    }
+    return;
+  }
+  if (st.state === 'result') {
+    const r = (st.results || []).find(x => x.id === me.id);
+    $('#resGame').textContent = st.gameName;
+    $('#rank').textContent = r ? `${r.rank}위` : '-';
+    $('#resLabel').textContent = r ? `${r.rank === 1 ? '🏆 ' : ''}${r.label}` : '';
+    if (r && r.rank === 1) vibrate([100, 60, 100, 60, 300]);
+    show('result');
+  }
+}
+
+const playing = game => st.state === 'playing' && st.game === game && me && me.inGame;
+const timeLeft = () => st.endAt ? st.endAt - serverNow() : Infinity;
+function vibrate(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (_) {} }
+
+// ---------------- 흔들기 ----------------
+function askMotionPermission() {
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      return DeviceMotionEvent.requestPermission().then(r => { localStorage.setItem('pg_motion', r); updateSensorBox(); }).catch(() => updateSensorBox());
+    }
+  } catch (_) {}
+  return Promise.resolve();
+}
+let armed = true, lastShake = 0;
+window.addEventListener('devicemotion', e => {
+  const a = e.accelerationIncludingGravity;
+  if (!a || a.x == null) return;
+  if (!gotMotion) { gotMotion = true; updateSensorBox(); }
+  const mag = Math.hypot(a.x, a.y, a.z);       // 가만히 있으면 약 9.8
+  const now = performance.now();
+  // 흔들 때 생기는 가속도의 '봉우리' 하나를 1회로 센다
+  if (armed && mag > 18 && now - lastShake > 90) {
+    armed = false; lastShake = now;
+    if (playing('shake') && timeLeft() > 0) {
+      localCount++; pending++;
+      const el = $('#shakeCount'); el.textContent = localCount;
+      el.classList.remove('shaking'); void el.offsetWidth; el.classList.add('shaking');
+    }
+  } else if (mag < 13) armed = true;
+});
+function updateSensorBox() {
+  const box = $('#sensorBox'), btn = $('#sensorBtn');
+  const needPerm = typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function';
+  btn.hidden = true;
+  if (gotMotion) { box.textContent = '📳 흔들기 센서 정상 ✅'; return; }
+  if (!window.isSecureContext) { box.textContent = '📳 이 주소(http)에서는 흔들기 게임을 할 수 없어요. 다른 게임은 가능해요.'; return; }
+  if (typeof DeviceMotionEvent === 'undefined') { box.textContent = '📳 이 기기는 흔들기 센서가 없어요. 다른 게임은 가능해요.'; return; }
+  if (needPerm) {
+    if (localStorage.getItem('pg_motion') === 'denied') {
+      box.innerHTML = '📳 센서 권한이 거부됐어요.<br>Safari를 완전히 닫았다가 QR을 다시 찍고 <b>허용</b>을 눌러주세요.';
+    } else box.textContent = '📳 흔들기 게임을 하려면 아래 버튼을 눌러 센서를 허용해 주세요.';
+    btn.hidden = false; return;
+  }
+  box.textContent = '📳 흔들기 센서 확인 중… 폰을 한 번 흔들어 보세요';
+}
+$('#sensorBtn').onclick = () => askMotionPermission();
+function checkSensor() {
+  if (!playing('shake') || gotMotion) return;
+  $('#shakeWarn').textContent = window.isSecureContext
+    ? '센서 신호가 없어요. 카카오톡 등 앱 안의 브라우저라면 Safari/크롬으로 열어주세요.'
+    : '이 주소(http)에서는 흔들기 센서를 쓸 수 없어요.';
+}
+
+// ---------------- 연타 ----------------
+const tapZone = $('#tapZone');
+let lastTap = 0;
+tapZone.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (!playing('tap') || localCount >= st.goal || timeLeft() <= 0 || serverNow() < st.startAt) return;
+  const t = performance.now();
+  if (t - lastTap < 25) return;        // 사람이 낼 수 없는 속도(초당 40회 이상)는 무시
+  lastTap = t;
+  localCount++; pending++;
+  $('#tapCount').textContent = localCount;
+  $('#tapProg').style.width = (localCount / st.goal * 100) + '%';
+  tapZone.classList.add('hit'); setTimeout(() => tapZone.classList.remove('hit'), 60);
+  if (localCount >= st.goal) {
+    finishAt = Math.round(serverNow() - st.startAt);
+    $('#tapMsg').textContent = '🏁 완주!'; vibrate(200); flush();
+  }
+});
+tapZone.addEventListener('contextmenu', e => e.preventDefault());
+
+// ---------------- 순발력 ----------------
+function setReact(cls, msg, sub) {
+  $('#reaction').className = 'view on ' + cls;
+  $('#reactMsg').textContent = msg; $('#reactSub').textContent = sub;
+}
+function onGo() {
+  if (!playing('reaction') || react.sent || react.phase === 'go') return;
+  react.phase = 'go'; react.t0 = performance.now();
+  setReact('go', '지금!!', '터치!');
+}
+$('#reaction').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (!playing('reaction') || react.sent) return;
+  react.sent = true;
+  const body = { r:code, pid:me.id };
+  if (react.phase !== 'go') { body.kind = 'false'; setReact('done', '부정출발 😅', '너무 빨랐어요!'); }
+  else {
+    body.kind = 'react'; body.ms = Math.round(performance.now() - react.t0);
+    setReact('done', `${body.ms}ms`, body.ms < 250 ? '번개 같은 반응! ⚡' : '좋아요!');
+  }
+  sendReliable(body);
+});
+async function sendReliable(body, tries = 5) {       // 데이터가 불안정해도 몇 번 더 보내본다
+  for (let i = 0; i < tries; i++) {
+    try { return await post('/api/input', body); } catch (_) { await new Promise(r => setTimeout(r, 400)); }
+  }
+}
+
+// ---------------- 흔들기/연타 횟수 묶어서 전송 (0.2초마다) ----------------
+async function flush() {
+  if (sending || pending <= 0 || !me) return;
+  const n = pending, myRound = roundId; pending = 0; sending = true;
+  try {
+    const body = { r:code, pid:me.id, kind:'count', n };
+    if (finishAt != null) body.at = finishAt;
+    const j = await post('/api/input', body, 5000);
+    // 서버가 너무 빠른 입력을 일부 잘랐다면 남은 만큼 더 달리게 한다
+    if (playing('tap') && finishAt != null && myRound === roundId && !j.finished && j.score < st.goal && timeLeft() > 0) {
+      finishAt = null; localCount = j.score;
+      $('#tapCount').textContent = localCount; $('#tapProg').style.width = (localCount / st.goal * 100) + '%';
+      $('#tapMsg').textContent = '조금만 더!!';
+    }
+  } catch (_) { if (myRound === roundId) pending += n; }   // 실패하면 다음에 다시 보냄
+  sending = false;
+}
+setInterval(flush, 200);
+
+// ---------------- 카운트다운 / 남은 시간 ----------------
+function tick() {
+  if (st.state === 'countdown') {
+    const n = Math.max(1, Math.ceil((st.startAt - serverNow()) / 1000));
+    if (n !== lastCd) { lastCd = n; $('#cdNum').textContent = n; vibrate(60); }
+  }
+  if (st.state === 'playing' && st.endAt) {
+    const left = timeLeft();
+    document.querySelectorAll('.timer').forEach(el => el.textContent = Math.max(0, left / 1000).toFixed(1));
+    if (left <= 0) {
+      if (st.game === 'shake') $('#shakeMsg').textContent = '그만! 집계 중…';
+      if (st.game === 'tap' && localCount < st.goal) $('#tapMsg').textContent = '그만! 집계 중…';
+      flush();
+    }
+  }
+  requestAnimationFrame(tick);
+}
+tick();
+
+// 게임 중 화면이 꺼지지 않게
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && (!wakeLock || wakeLock.released)) wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
+}
+
+// 새로고침해도 자동으로 다시 입장
+const savedPid = code && sessionStorage.getItem(pidKey());
+const savedName = localStorage.getItem('pg_name');
+if (savedPid && savedName) { show('join'); join(savedName, true); }
+else show('join');
+</script>
+</body>
+</html>
