@@ -1,0 +1,10 @@
+# Render.com 무료 서버 설정 (README의 "인터넷 서버에 올리기" 참고)
+services:
+  - type: web
+    name: party-game
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    autoDeploy: true

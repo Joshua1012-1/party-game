@@ -1,0 +1,8 @@
+{
+  "name": "qr-party-game",
+  "version": "1.0.0",
+  "description": "QR로 입장하는 실시간 멀티플레이 파티게임",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
