@@ -101,9 +101,11 @@
   @keyframes blink { 50% { opacity:.9 } }
   #gBar.in #gFill { background:#2ee59d; opacity:1; }
   #gaugeZone.press { background:#ffffff08; }
-  .ginfo { display:flex; flex-direction:column; gap:10px; align-items:flex-start; text-align:left; max-width:46vw; }
+  /* 글씨 영역 크기를 고정해서 문구가 바뀌어도 게이지 막대가 움직이지 않게 */
+  .ginfo { display:flex; flex-direction:column; gap:10px; align-items:flex-start; text-align:left; width:44vw; flex:none; word-break:keep-all; }
   .ginfo .big2 { font-size:12vw; font-weight:900; font-variant-numeric:tabular-nums; line-height:1; }
-  .ginfo .st { font-size:20px; font-weight:900; }
+  .ginfo .st { font-size:19px; font-weight:900; line-height:1.35; height:2.7em; overflow:hidden; }
+  .ginfo .dim { line-height:1.35; min-height:2.7em; }
   .joinbar { position:fixed; left:0; right:0; bottom:0; padding:10px 16px max(12px, env(safe-area-inset-bottom));
              background:linear-gradient(transparent, var(--bg) 30%); display:flex; flex-direction:column; align-items:center; gap:6px; z-index:4; }
   .pulse { animation:pulse 1.6s infinite; }
@@ -786,7 +788,7 @@ function renderGauge() {
   $('#gBar').classList.toggle('in', inZone);
   $('#gHold').textContent = (gauge.hold / 1000).toFixed(1);
   const left = timeLeft();
-  $('#gState').textContent = left <= 0 ? '그만! 집계 중…' : inZone ? '좋아요! 유지! 👍' : gauge.level > hi ? '너무 높아요! 손을 떼요 ⬇️' : '꾹 눌러요! ⬆️';
+  $('#gState').textContent = left <= 0 ? '그만! 집계 중…' : inZone ? '좋아요! 유지! 👍' : gauge.level > hi ? '너무 높아요! ⬇️' : '꾹 눌러요! ⬆️';
   gz.classList.toggle('press', held.size > 0);
   const toNext = st.phaseMs - ((serverNow() - st.startAt) % st.phaseMs);
   const nx = $('#gNext');
