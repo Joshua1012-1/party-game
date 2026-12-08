@@ -30,13 +30,19 @@
     ['#a16207', '갈색'], ['#9f1239', '와인색'], ['#94a3b8', '회색'], ['#f1f5f9', '흰색'], ['#556b2f', '올리브색'],
   ].map(([c, n]) => ({ c, n }));
 
+  // 팀전용 팀 (2~4팀)
+  const TEAMS = [
+    { n: '레드팀', c: '#ff4d4d', e: '🔥' }, { n: '블루팀', c: '#3b82f6', e: '🌊' },
+    { n: '그린팀', c: '#22c55e', e: '🍀' }, { n: '옐로팀', c: '#facc15', e: '⭐' },
+  ];
+
   // 동물 + 색 동그라미 아이콘 HTML
   function avatar(p, size, extraClass) {
-    const a = ANIMALS[p.animal] || { e: '❔' }, col = (COLORS[p.color] || { c: '#888' }).c;
+    const a = ANIMALS[p.animal] || { e: '❔' }, col = p.hex || (COLORS[p.color] || { c: '#888' }).c;
     const s = size || 32;
     return `<span class="ava ${extraClass || ''}" style="width:${s}px;height:${s}px;font-size:${Math.round(s * 0.62)}px;background:${col}">${a.e}</span>`;
   }
-  const api = { ANIMALS, COLORS, avatar };
+  const api = { ANIMALS, COLORS, TEAMS, avatar };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PG = api;
 })(typeof window !== 'undefined' ? window : globalThis);
