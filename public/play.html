@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#12101f">
 <meta name="format-detection" content="telephone=no">
 <title>파티게임 참가</title>
+<!-- 오래된 기기에서 일부 동물 이모지가 안 보일 때를 위한 대체 글꼴 (없어도 동작) -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<script src="/animals.js"></script>
 <style>
   :root { --bg:#12101f; --card:#1e1a33; --line:#2e2850; --text:#f4f1ff; --dim:#9a93c0; --accent:#ffd23f; --me:#ffd23f; }
   * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
@@ -26,8 +29,38 @@
   .err { color:#ff8fa3; min-height:1.4em; max-width:320px; }
   .dim { color:var(--dim); }
   h1 { font-size:32px; }
-  .badge { display:inline-flex; align-items:center; gap:10px; background:var(--card); padding:12px 20px; border-radius:999px; font-weight:900; font-size:22px; }
-  .badge i { width:22px; height:22px; border-radius:50%; background:var(--me); }
+  .ava { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; flex:none; line-height:1;
+         font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; box-shadow:0 0 0 3px #ffffff22; }
+  .meCard { display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .meCard .nm { font-size:26px; font-weight:900; }
+  .meCard .sub { color:var(--dim); font-size:16px; }
+  #meTag { position:fixed; top:max(10px, env(safe-area-inset-top)); left:12px; display:none; align-items:center; gap:8px;
+           background:#0008; padding:4px 12px 4px 4px; border-radius:999px; font-weight:900; font-size:15px; z-index:5; }
+  #meTag.on { display:flex; }
+
+  /* 입장 화면 (스크롤) */
+  #join { justify-content:flex-start; overflow-y:auto; -webkit-overflow-scrolling:touch; padding-bottom:120px; gap:14px; }
+  .pick { display:flex; align-items:center; gap:14px; width:100%; max-width:420px; background:var(--card); border:1px solid var(--line);
+          border-radius:20px; padding:12px 16px; text-align:left; }
+  .pick .t b { display:block; font-size:20px; }
+  .pick .t span { color:var(--dim); font-size:14px; }
+  .sec { width:100%; max-width:420px; text-align:left; font-weight:900; font-size:17px; margin-top:4px; }
+  .sec small { color:var(--dim); font-weight:400; font-size:13px; margin-left:6px; }
+  .colors { display:grid; grid-template-columns:repeat(10, 1fr); gap:8px; width:100%; max-width:420px; }
+  .sw { aspect-ratio:1; border-radius:50%; border:3px solid transparent; position:relative; padding:0; }
+  .sw.sel { border-color:#fff; transform:scale(1.12); }
+  .sw.taken::after { content:'✕'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#000a; font-weight:900; font-size:15px; }
+  .sw.taken { opacity:.35; }
+  .animals { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; width:100%; max-width:420px; }
+  .an { background:var(--card); border:2px solid var(--line); border-radius:16px; padding:8px 2px 6px; color:var(--text);
+        display:flex; flex-direction:column; align-items:center; gap:4px; font:inherit; }
+  .an .e { font-size:34px; line-height:1.1; font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
+  .an .n { font-size:13px; font-weight:700; white-space:nowrap; }
+  .an.sel { border-color:#fff; background:var(--pick, #3b6cff); }
+  .an.taken { opacity:.28; }
+  .an.taken .n::after { content:' ✕'; }
+  .joinbar { position:fixed; left:0; right:0; bottom:0; padding:10px 16px max(12px, env(safe-area-inset-bottom));
+             background:linear-gradient(transparent, var(--bg) 30%); display:flex; flex-direction:column; align-items:center; gap:6px; z-index:4; }
   .pulse { animation:pulse 1.6s infinite; }
   @keyframes pulse { 50% { opacity:.4 } }
   #cdNum { font-size:40vw; color:var(--accent); line-height:1; font-weight:900; }
@@ -55,19 +88,24 @@
 </style>
 </head>
 <body>
+<div id="meTag"><span class="meAva" data-size="32"></span><span class="myname"></span></div>
 <div id="net">연결이 끊겼어요. 다시 연결하는 중…</div>
 
 <section id="join" class="view">
   <h1 class="title">🎮 파티게임</h1>
   <div class="dim" id="roomInfo"></div>
+  <div class="pick"><span id="pvAva"></span><div class="t"><b id="pvName">닉네임을 입력하세요</b><span id="pvDesc">색상과 동물을 골라주세요</span></div></div>
   <input id="codeIn" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="입장 코드 4자리" hidden>
-  <input id="nameIn" maxlength="12" placeholder="닉네임" autocomplete="off" enterkeyhint="go">
-  <button class="btn" id="joinBtn">입장하기</button>
-  <div class="err" id="err"></div>
+  <input id="nameIn" maxlength="12" placeholder="닉네임" autocomplete="off" enterkeyhint="done">
+  <div class="sec">① 색상 고르기<small id="colorNote">✕ 표시는 다른 사람이 고른 색</small></div>
+  <div class="colors" id="colorGrid"></div>
+  <div class="sec">② 동물 고르기<small id="animalNote">남은 동물 100종</small></div>
+  <div class="animals" id="animalGrid"></div>
+  <div class="joinbar"><div class="err" id="err"></div><button class="btn" id="joinBtn" disabled>입장하기</button></div>
 </section>
 
 <section id="wait" class="view">
-  <div class="badge"><i></i><span class="myname"></span></div>
+  <div class="meCard"><span class="meAva" data-size="110"></span><div class="nm myname"></div><div class="sub myDesc"></div></div>
   <h1 class="title pulse" id="waitMsg">곧 게임이 시작돼요!</h1>
   <p class="dim" id="waitSub">진행자 화면을 봐주세요 👀</p>
   <div class="sensor" id="sensorBox">📳 흔들기 센서 확인 중… 폰을 한 번 흔들어 보세요</div>
@@ -82,7 +120,7 @@
 
 <section id="shake" class="view">
   <div class="timer"></div>
-  <div style="font-size:64px">📳</div>
+  <span class="meAva" data-size="96"></span>
   <div class="big" id="shakeCount">0</div>
   <h1 class="title" id="shakeMsg">흔들어!!</h1>
   <p class="hint" id="shakeWarn"></p>
@@ -91,7 +129,7 @@
 <section id="tap" class="view">
   <div class="timer"></div>
   <div id="tapZone">
-    <div style="font-size:64px">🏃</div>
+    <span class="meAva" data-size="96"></span>
     <div class="big" id="tapCount">0</div>
     <div class="prog"><div id="tapProg"></div></div>
     <h1 class="title" id="tapMsg">연타!!</h1>
@@ -104,6 +142,7 @@
 </section>
 
 <section id="result" class="view">
+  <span class="meAva" data-size="80"></span>
   <div class="dim title" id="resGame" style="font-size:24px"></div>
   <div id="rank"></div>
   <div class="title" id="resLabel" style="font-size:28px"></div>
@@ -113,7 +152,7 @@
 
 <section id="final" class="view">
   <div class="dim title" style="font-size:24px">🏆 종합 대회 최종 결과</div>
-  <div id="fMedal" style="font-size:80px;line-height:1"></div>
+  <div style="position:relative"><span class="meAva" data-size="110"></span><div id="fMedal" style="position:absolute;right:-24px;bottom:-12px;font-size:56px;line-height:1"></div></div>
   <div id="fRank"></div>
   <div class="title" id="fTotal" style="font-size:28px"></div>
   <div class="tourbox" id="fPer"></div>
@@ -130,7 +169,11 @@ let react = { phase:'wait', t0:0, sent:false };
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타! 👆', reaction:'초록색이 되면 터치! ⚡' };
 const pidKey = () => 'pg_pid_' + code;
 
-function show(id) { document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id)); }
+function show(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
+  $('#meTag').classList.toggle('on', !!me && ['countdown', 'shake', 'tap', 'reaction'].includes(id));
+  if (id === 'join') refreshTaken();
+}
 function netBanner(on) { $('#net').classList.toggle('on', on); }
 async function post(path, body, timeout = 8000) {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeout);
@@ -145,36 +188,106 @@ const serverNow = () => Date.now() + offset;
 
 // ---------------- 입장 ----------------
 if (!code) $('#codeIn').hidden = false; else $('#roomInfo').textContent = `방 ${code}에 입장합니다`;
+const { ANIMALS, COLORS, avatar } = window.PG;
+let touched = false;   // 사용자가 직접 고르기 전(지난번 선택 자동 채움)에는 충돌 안내를 띄우지 않음
+let pickA = null, pickC = null, taken = { animals: [], colors: {}, allColorsUsed: false }, joining = false;
 $('#nameIn').value = localStorage.getItem('pg_name') || '';
-$('#nameIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#joinBtn').click(); });
+$('#nameIn').addEventListener('input', updatePick);
+$('#nameIn').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+
+// 색상 20개, 동물 100개 버튼 만들기
+$('#colorGrid').innerHTML = COLORS.map((c, i) => `<button class="sw" data-c="${i}" style="background:${c.c}" aria-label="${c.n}"></button>`).join('');
+$('#animalGrid').innerHTML = ANIMALS.map((a, i) => `<button class="an" data-a="${i}"><span class="e">${a.e}</span><span class="n">${a.n}</span></button>`).join('');
+$('#colorGrid').onclick = e => {
+  const b = e.target.closest('.sw'); if (!b) return;
+  const i = +b.dataset.c;
+  if (taken.colors[i] && !taken.allColorsUsed) return flashErr(`'${COLORS[i].n}'은 이미 다른 사람이 골랐어요`);
+  pickC = i; touched = true; updatePick();
+};
+$('#animalGrid').onclick = e => {
+  const b = e.target.closest('.an'); if (!b) return;
+  const i = +b.dataset.a;
+  if (taken.animals.includes(i)) return flashErr(`'${ANIMALS[i].n}'는 이미 다른 사람이 골랐어요`);
+  pickA = i; touched = true; updatePick();
+};
+function flashErr(msg) { $('#err').textContent = msg; vibrate(40); }
+
+function updatePick() {
+  // 다른 사람이 먼저 가져간 선택은 풀어준다
+  if (pickA != null && taken.animals.includes(pickA)) { if (touched) flashErr(`앗, 방금 다른 사람이 '${ANIMALS[pickA].n}'를 골랐어요. 다른 동물을 골라주세요.`); pickA = null; }
+  if (pickC != null && taken.colors[pickC] && !taken.allColorsUsed) { if (touched) flashErr(`앗, 방금 다른 사람이 '${COLORS[pickC].n}'을 골랐어요. 다른 색을 골라주세요.`); pickC = null; }
+  document.querySelectorAll('.sw').forEach(b => {
+    const i = +b.dataset.c;
+    b.classList.toggle('sel', i === pickC);
+    b.classList.toggle('taken', !!taken.colors[i] && !taken.allColorsUsed);
+  });
+  document.querySelectorAll('.an').forEach(b => {
+    const i = +b.dataset.a;
+    b.classList.toggle('sel', i === pickA);
+    b.classList.toggle('taken', taken.animals.includes(i));
+  });
+  document.documentElement.style.setProperty('--pick', pickC != null ? COLORS[pickC].c : '#3b6cff');
+  const left = ANIMALS.length - taken.animals.length;
+  $('#animalNote').textContent = `남은 동물 ${left}종 · ✕ 표시는 다른 사람이 고른 동물`;
+  $('#colorNote').textContent = taken.allColorsUsed ? '색은 모두 사용 중이라 겹쳐도 돼요' : '✕ 표시는 다른 사람이 고른 색';
+  const name = $('#nameIn').value.trim();
+  $('#pvAva').innerHTML = avatar({ animal: pickA ?? -1, color: pickC ?? -1 }, 64);
+  $('#pvName').textContent = name || '닉네임을 입력하세요';
+  $('#pvDesc').textContent = [pickA != null ? ANIMALS[pickA].n : '동물 선택 전', pickC != null ? COLORS[pickC].n : '색상 선택 전'].join(' · ');
+  $('#joinBtn').disabled = joining || !name || pickA == null || pickC == null;
+  $('#joinBtn').textContent = !name ? '닉네임을 입력해 주세요' : pickC == null ? '색상을 골라주세요' : pickA == null ? '동물을 골라주세요' : '입장하기';
+}
+
+// 입장 화면이 보이는 동안 2.5초마다 다른 사람이 고른 동물/색을 새로 받아온다
+async function refreshTaken() {
+  if (!code || !$('#join').classList.contains('on')) return;
+  try {
+    const r = await fetch(`/api/taken?r=${code}&pid=${sessionStorage.getItem(pidKey()) || ''}`, { cache:'no-store' });
+    if (r.status === 404) { $('#err').textContent = '방을 찾을 수 없어요. 진행자 화면의 QR을 다시 찍어주세요.'; return; }
+    taken = await r.json();
+    updatePick();
+    if (taken.count >= taken.max) $('#err').textContent = `인원이 가득 찼어요. (최대 ${taken.max}명)`;
+  } catch (_) {}
+}
+setInterval(refreshTaken, 2500);
 
 $('#joinBtn').onclick = async () => {
   if (!code) code = $('#codeIn').value.replace(/\D/g, '');
   const name = $('#nameIn').value.trim();
   if (!/^\d{4}$/.test(code)) { code = ''; $('#codeIn').hidden = false; return $('#err').textContent = '입장 코드 4자리를 입력해 주세요'; }
-  if (!name) return $('#err').textContent = '닉네임을 입력해 주세요';
+  if (!name || pickA == null || pickC == null) return updatePick();
   askMotionPermission();                 // 아이폰은 버튼을 누른 이 순간에만 센서 권한을 물어볼 수 있어요
-  join(name);
+  join(name, false, true);
 };
 
-async function join(name, auto) {
-  $('#joinBtn').disabled = true; $('#err').textContent = auto ? '다시 입장하는 중…' : '';
+async function join(name, auto, withPick) {
+  joining = true; $('#joinBtn').disabled = true; $('#err').textContent = auto ? '다시 입장하는 중…' : '';
   try {
-    me = await post('/api/join', { r:code, name, pid:sessionStorage.getItem(pidKey()) });
+    const body = { r:code, name, pid:sessionStorage.getItem(pidKey()) };
+    if (withPick) Object.assign(body, { animal:pickA, color:pickC });
+    me = await post('/api/join', body);
     localStorage.setItem('pg_name', name);
+    localStorage.setItem('pg_pick', JSON.stringify({ a:me.animal, c:me.color }));
     sessionStorage.setItem(pidKey(), me.id);
     history.replaceState(null, '', `?r=${code}`);
     applyMe(); connect(); keepAwake();
     if (st.state === 'lobby') show('wait');
   } catch (e) {
+    if (e.status === 409 && e.taken) taken = e.taken;      // 동시에 같은 걸 골랐을 때: 최신 목록으로 갱신
+    if (auto) sessionStorage.removeItem(pidKey());
+    show('join');
     $('#err').textContent = e.name === 'AbortError' || !e.status ? '인터넷 연결을 확인하고 다시 눌러주세요.' : e.message;
-    $('#joinBtn').disabled = false; show('join');
+    if (e.status === 409) { if (/동물/.test(e.message)) pickA = null; if (/색/.test(e.message)) pickC = null; }
+    refreshTaken();
   }
+  joining = false; updatePick();
 }
 
 function applyMe() {
-  document.documentElement.style.setProperty('--me', me.color);
+  document.documentElement.style.setProperty('--me', me.hex);
   document.querySelectorAll('.myname').forEach(el => el.textContent = me.name);
+  document.querySelectorAll('.myDesc').forEach(el => el.textContent = `${ANIMALS[me.animal].n} · ${COLORS[me.color].n}`);
+  document.querySelectorAll('.meAva').forEach(el => el.innerHTML = avatar(me, +el.dataset.size || 40));
 }
 
 // ---------------- 실시간 연결 (끊기면 자동 재연결) ----------------
@@ -439,6 +552,8 @@ async function keepAwake() {
 }
 
 // 새로고침해도 자동으로 다시 입장
+try { const last = JSON.parse(localStorage.getItem('pg_pick') || 'null'); if (last) { pickA = last.a; pickC = last.c; } } catch (_) {}
+updatePick();
 const savedPid = code && sessionStorage.getItem(pidKey());
 const savedName = localStorage.getItem('pg_name');
 if (savedPid && savedName) { show('join'); join(savedName, true); }

@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>파티게임 - 진행자</title>
+<!-- 윈도우10 등에서 일부 동물 이모지가 안 보일 때를 위한 대체 글꼴 (없어도 동작) -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<script src="/animals.js"></script>
 <!-- 글꼴은 없어도 화면이 바로 뜨도록 비동기로 불러옴 -->
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -33,8 +36,13 @@
   .count { color:var(--accent); }
   #players { flex:1; display:flex; flex-wrap:wrap; align-content:flex-start; gap:10px; overflow:auto; padding:4px; }
   .chip { display:flex; align-items:center; gap:8px; background:var(--card); border:1px solid var(--line);
-          padding:10px 16px 10px 10px; border-radius:999px; font-size:2.1vh; font-weight:700; animation:pop .35s; }
+          padding:10px 16px 10px 10px; border-radius:999px; font-size:2.1vh; font-weight:700; }
+  .chip.new { animation:pop .35s; }
   .chip .dot { width:2.6vh; height:2.6vh; border-radius:50%; }
+  .ava { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; flex:none; line-height:1;
+         font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; box-shadow:0 0 0 2px #ffffff30; }
+  .chip { padding:6px 16px 6px 6px; }
+  .chip .nm2 { font-weight:900; }
   .chip.off { opacity:.35; }
   .chip .x { background:none; color:var(--dim); font-size:1.8vh; margin-left:2px; display:none; }
   .chip:hover .x { display:inline; }
@@ -71,7 +79,9 @@
   .lane .track { background:repeating-linear-gradient(90deg,#ffffff08 0 40px,#ffffff12 40px 80px); overflow:visible; }
   .lane .track::after { content:''; position:absolute; right:0; top:0; bottom:0; width:12px;
      background:repeating-conic-gradient(#fff 0 25%, #000 0 50%) 0 0/12px 12px; }
-  .runner { position:absolute; top:50%; transform:translate(-50%,-50%) scaleX(-1); font-size:4.5vh; transition:left .5s linear; }
+  .runner { position:absolute; top:50%; transform:translate(-50%,-50%); transition:left .5s linear; display:flex; }
+  .row .nm { display:flex; align-items:center; justify-content:flex-end; gap:.6vw; }
+  .pod .ava { margin-bottom:.5vh; }
   .lane.done .nm { color:var(--green); }
   #react { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3vh; border-radius:30px; transition:background .1s; }
   #reactMsg { font-size:12vh; }
@@ -103,6 +113,8 @@
   .game.tour:hover:not(:disabled) { border-color:var(--accent); }
   #players.many .chip { font-size:1.6vh; padding:6px 12px 6px 6px; }
   #players.many .chip .dot { width:1.8vh; height:1.8vh; }
+  #players.lots { gap:6px; }
+  #players.lots .chip { font-size:1.35vh; padding:3px 9px 3px 3px; gap:5px; }
   .tourtag { display:inline-block; background:var(--accent); color:#1a1300; border-radius:999px; padding:.3vh 1.2vw; font-size:2.2vh; font-weight:900; margin-bottom:1vh; }
   .resWrap { display:flex; align-items:center; justify-content:center; gap:3vw; width:100%; flex:1; min-height:0; }
   .standings { max-height:62vh; }
@@ -189,6 +201,8 @@
 
 <script>
 const $ = s => document.querySelector(s);
+const { ANIMALS, COLORS } = window.PG;
+const av = (p, vh) => PG.avatar(p, Math.round(innerHeight * vh / 100));   // 화면 높이에 맞춘 동물 아이콘
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타하세요! 👆', reaction:'초록색이 되면 바로 터치! ⚡' };
 
@@ -300,14 +314,17 @@ function onState() {
   if (st.state === 'final') { renderFinal(); show('final'); }
 }
 
+const seenChips = new Set();   // 이미 보여준 참가자는 다시 애니메이션 하지 않음
 function renderLobbyPlayers() {
   const box = $('#players');
   const online = players.filter(p => p.online);
   box.classList.toggle('many', players.length > 40);
+  box.classList.toggle('lots', players.length > 70);
   $('#pcount').textContent = `${online.length}명`;
   box.innerHTML = players.length ? players.map(p =>
-    `<div class="chip ${p.online ? '' : 'off'}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}<button class="x" data-kick="${p.id}" title="내보내기">✕</button></div>`
+    `<div class="chip ${p.online ? '' : 'off'} ${seenChips.has(p.id) ? '' : 'new'}">${av(p, players.length > 70 ? 2.6 : players.length > 40 ? 3.2 : 4.6)}<span class="nm2">${esc(p.name)}</span><button class="x" data-kick="${p.id}" title="내보내기">✕</button></div>`
   ).join('') : '<div class="empty">아직 아무도 없어요. 폰 카메라로 QR을 찍어보세요 📷</div>';
+  players.forEach(p => seenChips.add(p.id));
   document.querySelectorAll('.game').forEach(b => b.disabled = online.length === 0);
 }
 
@@ -321,8 +338,8 @@ function renderArena(reset) {
     list.sort((a, b) => b.score - a.score);
     const max = Math.max(10, ...list.map(p => p.score));
     arena.innerHTML = `<div class="rows">${list.slice(0, 12).map((p, i) => `
-      <div class="row"><div class="nm">${i + 1}. ${esc(p.name)}</div>
-        <div class="track"><div class="fill" style="width:${p.score / max * 100}%;background:${p.color}"></div></div>
+      <div class="row"><div class="nm">${i + 1}. ${esc(p.name)} ${av(p, 5)}</div>
+        <div class="track"><div class="fill" style="width:${p.score / max * 100}%;background:${p.hex}"></div></div>
         <div class="val">${p.score}</div></div>`).join('')}</div>`;
   }
   if (st.game === 'tap') {
@@ -330,7 +347,7 @@ function renderArena(reset) {
     arena.innerHTML = `<div class="rows">${shown.map(p => {
       const pct = Math.min(100, (p.score || 0) / st.goal * 100);
       return `<div class="row lane ${p.finishedAt != null ? 'done' : ''}"><div class="nm">${esc(p.name)}</div>
-        <div class="track"><div class="runner" style="left:calc(${pct}% * 0.96 + 2%)">🏃</div></div>
+        <div class="track"><div class="runner" style="left:calc(${pct}% * 0.94 + 3%)">${av(p, shown.length > 8 ? 5 : 6.5)}</div></div>
         <div class="val">${p.finishedAt != null ? '🏁 ' + (p.finishedAt / 1000).toFixed(1) + 's' : p.score || 0}</div></div>`;
     }).join('')}</div>`;
   }
@@ -338,7 +355,7 @@ function renderArena(reset) {
     const done = list.filter(p => p.reaction != null || p.falseStart).sort((a, b) => (a.reaction ?? 9e9) - (b.reaction ?? 9e9));
     arena.innerHTML = `<div id="react" style="background:${reactGo ? '#1fbf74' : '#b3203d'}">
       <div id="reactMsg" class="title">${reactGo ? '지금!!' : '기다리세요…'}</div>
-      <div id="reactList">${done.map(p => `<div class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} · ${p.falseStart ? '부정출발 😅' : p.reaction + 'ms'}</div>`).join('')}</div></div>`;
+      <div id="reactList">${done.map(p => `<div class="chip">${av(p, 4)}${esc(p.name)} · ${p.falseStart ? '부정출발 😅' : p.reaction + 'ms'}</div>`).join('')}</div></div>`;
   }
 }
 
@@ -348,11 +365,11 @@ function renderPodium(podEl, restEl, list, labelOf) {
   const pod = list.filter(x => x.rank <= 3).slice(0, 3);
   const order = [pod[1], pod[0], pod[2]].filter(Boolean);
   podEl.innerHTML = order.map(p => `
-    <div class="pod r${Math.min(p.rank, 3)}"><div class="who" style="color:${p.color}">${esc(p.name)}</div>
+    <div class="pod r${Math.min(p.rank, 3)}">${av(p, p.rank === 1 ? 11 : 9)}<div class="who" style="color:${p.hex}">${esc(p.name)}</div>
       <div class="lab">${labelOf(p)}</div><div class="block">${MEDAL[p.rank] || ''}</div></div>`).join('')
     || '<div class="empty">참가자가 없었어요</div>';
   restEl.innerHTML = list.slice(pod.length).map(p =>
-    `<div class="chip"><span class="dot" style="background:${p.color}"></span>${p.rank}위 ${esc(p.name)} · ${labelOf(p)}</div>`).join('');
+    `<div class="chip">${av(p, 3.6)}${p.rank}위 ${esc(p.name)} · ${labelOf(p)}</div>`).join('');
 }
 
 function renderResult() {
@@ -367,7 +384,7 @@ function renderResult() {
   const gained = Object.fromEntries(r.map(x => [x.id, x.points]));
   const top = t.standings.slice(0, 10);
   $('#standList').innerHTML = top.map(e => `
-    <li><span class="rk">${e.rank}</span><span class="dot" style="background:${e.color}"></span>
+    <li><span class="rk">${e.rank}</span>${av(e, 3.6)}
       <span class="nm">${esc(e.name)}</span><span class="plus">${gained[e.id] ? '+' + gained[e.id] : ''}</span>
       <span class="tt">${e.total}점</span></li>`).join('')
     + (t.standings.length > 10 ? `<li class="more">… 외 ${t.standings.length - 10}명</li>` : '');
