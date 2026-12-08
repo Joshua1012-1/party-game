@@ -1,0 +1,2 @@
+QR 인코더(lib/qrcode)는 Kazuhiko Arase의 "QRCode for JavaScript"(MIT 라이선스)로,
+qrcode-terminal 패키지(Apache-2.0)에 포함된 버전을 그대로 가져왔습니다.
