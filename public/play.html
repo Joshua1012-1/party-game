@@ -44,6 +44,9 @@
   #reaction.wait { background:#b3203d; } #reaction.go { background:#1fbf74; } #reaction.done { background:var(--bg); }
   #reactMsg { font-size:13vw; font-weight:900; }
   #rank { font-size:30vw; color:var(--accent); line-height:1; font-weight:900; }
+  .tourbox { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 20px; font-size:18px; line-height:1.6; max-width:320px; }
+  .tourbox b { color:var(--accent); }
+  #fRank { font-size:26vw; color:var(--accent); line-height:1; font-weight:900; }
   .hint { font-size:14px; color:var(--dim); max-width:320px; line-height:1.5; }
   .sensor { font-size:14px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 14px; max-width:320px; line-height:1.5; }
   #net { position:fixed; top:0; left:0; right:0; padding:8px; padding-top:max(8px, env(safe-area-inset-top)); background:#ff4d6d; color:#fff;
@@ -104,7 +107,16 @@
   <div class="dim title" id="resGame" style="font-size:24px"></div>
   <div id="rank"></div>
   <div class="title" id="resLabel" style="font-size:28px"></div>
-  <p class="dim">진행자가 다음 게임을 준비 중이에요</p>
+  <div class="tourbox" id="tourBox" hidden></div>
+  <p class="dim" id="resNext">진행자가 다음 게임을 준비 중이에요</p>
+</section>
+
+<section id="final" class="view">
+  <div class="dim title" style="font-size:24px">🏆 종합 대회 최종 결과</div>
+  <div id="fMedal" style="font-size:80px;line-height:1"></div>
+  <div id="fRank"></div>
+  <div class="title" id="fTotal" style="font-size:28px"></div>
+  <div class="tourbox" id="fPer"></div>
 </section>
 
 <script>
@@ -226,13 +238,14 @@ function onState(s) {
     $('#waitSub').textContent = '진행자 화면을 봐주세요 👀';
     updateSensorBox(); return show('wait');
   }
+  if (st.state === 'final') return showFinal();
   if (!me.inGame) {
     $('#waitMsg').textContent = '게임이 진행 중이에요';
     $('#waitSub').textContent = '다음 판부터 함께해요!';
     return show('wait');
   }
   if (st.state === 'countdown') {
-    $('#cdGame').textContent = st.gameName; $('#cdHint').textContent = HINT[st.game];
+    $('#cdGame').textContent = (st.tour ? `종합 대회 ${st.tour.idx + 1}/${st.tour.count} · ` : '') + st.gameName; $('#cdHint').textContent = HINT[st.game];
     return show('countdown');
   }
   if (st.state === 'playing') {
@@ -258,8 +271,27 @@ function onState(s) {
     $('#rank').textContent = r ? `${r.rank}위` : '-';
     $('#resLabel').textContent = r ? `${r.rank === 1 ? '🏆 ' : ''}${r.label}` : '';
     if (r && r.rank === 1) vibrate([100, 60, 100, 60, 300]);
+    const t = st.tour, box = $('#tourBox');
+    box.hidden = !t;
+    if (t) {
+      const mine = (t.standings || []).find(e => e.id === me.id);
+      box.innerHTML = `이번 판 <b>+${r ? r.points : 0}점</b><br>종합 <b>${mine ? mine.rank : '-'}위</b> · 총 <b>${mine ? mine.total : 0}점</b>`;
+      $('#resNext').textContent = t.last ? '곧 최종 결과가 발표돼요! 🥁' : `다음 게임: ${t.order[t.idx + 1]}`;
+    } else $('#resNext').textContent = '진행자가 다음 게임을 준비 중이에요';
     show('result');
   }
+}
+
+function showFinal() {
+  const t = st.tour || {}, s = t.standings || [];
+  const mine = s.find(e => e.id === me.id);
+  if (!mine) { $('#waitMsg').textContent = '대회가 끝났어요'; $('#waitSub').textContent = '다음 대회에 함께해요!'; return show('wait'); }
+  $('#fMedal').textContent = ({ 1:'🥇', 2:'🥈', 3:'🥉' })[mine.rank] || '🎖️';
+  $('#fRank').textContent = `${mine.rank}위`;
+  $('#fTotal').textContent = `총 ${mine.total}점 · ${s.length}명 중`;
+  $('#fPer').innerHTML = (t.order || []).map((g, i) => `${g} <b>${mine.per[i] != null ? mine.per[i] + '점' : '불참'}</b>`).join('<br>');
+  if (mine.rank === 1) vibrate([200, 80, 200, 80, 600]);
+  show('final');
 }
 
 const playing = game => st.state === 'playing' && st.game === game && me && me.inGame;
@@ -380,7 +412,7 @@ async function flush() {
   } catch (_) { if (myRound === roundId) pending += n; }   // 실패하면 다음에 다시 보냄
   sending = false;
 }
-setInterval(flush, 200);
+(function loop() { flush(); setTimeout(loop, (st && st.flushMs) || 200); })();  // 인원이 많으면 서버가 간격을 늘려줌
 
 // ---------------- 카운트다운 / 남은 시간 ----------------
 function tick() {
