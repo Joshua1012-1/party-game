@@ -72,7 +72,7 @@ function stateMsg(room) {
   const g = GAMES[room.game] || {};
   return {
     state: room.state, game: room.game, gameName: g.name, type: g.type, goal: g.goal, unit: g.unit,
-    target: g.target, showUntil: g.showUntil, zones: room.zones, phaseMs: g.phases ? g.duration / g.phases : null,
+    target: g.target, showUntil: g.showUntil, zones: room.zones, seed: room.seed, phaseMs: g.phases ? g.duration / g.phases : null,
     startAt: room.startAt, endAt: room.endAt, go: !!room.goAt, serverNow: Date.now(),
     results: room.results, teamResults: room.teamResults,
     flushMs: flushMsFor(room), tour: tourInfo(room), mode: room.mode, teams: teamsInfo(room),
@@ -101,6 +101,7 @@ function startGame(room, gameId) {
   }
   Object.assign(room, {
     game: gameId, state: 'countdown', results: null, teamResults: null, goAt: null, endingSoon: false, zones,
+    seed: Math.floor(Math.random() * 2 ** 31),       // 색깔 맞추기: 모두 같은 문제를 풀도록 같은 번호를 나눠줌
     startAt: now + COUNTDOWN_MS, endAt: g.duration ? now + COUNTDOWN_MS + g.duration : null,
   });
   for (const p of room.players.values()) {
