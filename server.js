@@ -49,11 +49,17 @@ const playerList = room => [...room.players.values()]
 const scoreList = room => [...room.players.values()].filter(p => p.inGame)
   .map(p => ({ id: p.id, score: p.score, finishedAt: p.finishedAt, reaction: p.reaction, falseStart: p.falseStart }));
 
+// 참가자가 많을수록 폰이 기록을 덜 자주 보내게 해서 서버 부담을 줄인다 (100명 기준 약 1/2.5)
+function flushMsFor(room) {
+  const n = [...room.players.values()].filter(p => p.inGame || p.conn).length;
+  return n <= 30 ? 200 : n <= 60 ? 300 : n <= 80 ? 450 : 600;
+}
 function stateMsg(room) {
   const g = GAMES[room.game] || {};
   return {
     state: room.state, game: room.game, gameName: g.name, goal: g.goal,
     startAt: room.startAt, endAt: room.endAt, go: !!room.goAt, serverNow: Date.now(), results: room.results,
+    flushMs: flushMsFor(room), tour: tourInfo(room),
   };
 }
 const youMsg = p => ({ id: p.id, name: p.name, color: p.color, inGame: p.inGame, score: p.score, finishedAt: p.finishedAt, reacted: p.reaction != null || p.falseStart });
@@ -67,7 +73,7 @@ function startGame(room, gameId) {
   clearTimers(room);
   const now = Date.now();
   Object.assign(room, {
-    game: gameId, state: 'countdown', results: null, goAt: null,
+    game: gameId, state: 'countdown', results: null, goAt: null, endingSoon: false,
     startAt: now + COUNTDOWN_MS, endAt: g.duration ? now + COUNTDOWN_MS + g.duration : null,
   });
   for (const p of room.players.values()) {
@@ -119,16 +125,71 @@ function endGame(room) {
     prevKey = k; prevRank = rank;
     return { id: p.id, name: p.name, color: p.color, rank, score: p.score, label: label(room.game, p) };
   });
+  if (room.tour) addTourPoints(room, sorted);
   toHost(room, 'scores', scoreList(room));
   toAll(room, 'state', stateMsg(room));
 }
 
 function backToLobby(room) {
   clearTimers(room);
-  Object.assign(room, { state: 'lobby', game: null, results: null, startAt: null, endAt: null, goAt: null });
+  Object.assign(room, { state: 'lobby', game: null, results: null, startAt: null, endAt: null, goAt: null, tour: null });
   for (const p of room.players.values()) p.inGame = false;
   toAll(room, 'state', stateMsg(room));
   toHost(room, 'players', playerList(room));
+}
+
+// ---------------- 종합 대회 (3종목 연속, 순위별 점수 합산) ----------------
+const TOUR_ORDER = ['shake', 'tap', 'reaction'];
+
+function startTour(room) {
+  room.tour = { order: TOUR_ORDER.slice(), idx: 0, totals: new Map(), done: false };
+  return startGame(room, room.tour.order[0]);
+}
+// 이번 판 점수: 참가 인원이 N명이면 1위 N점, 2위 N-1점 ... 꼴찌 1점. 부정출발/무응답/0회는 0점
+function gamePoints(game, p, rank, n) {
+  if (game === 'reaction' && (p.falseStart || p.reaction == null)) return 0;
+  if (game === 'shake' && p.score === 0) return 0;
+  if (game === 'tap' && p.score === 0) return 0;
+  return n - rank + 1;
+}
+function addTourPoints(room, sorted) {
+  const t = room.tour, n = sorted.length;
+  room.results.forEach((r, i) => {
+    const p = sorted[i];
+    const pts = gamePoints(room.game, p, r.rank, n);
+    r.points = pts;
+    let e = t.totals.get(p.id);
+    if (!e) { e = { id: p.id, name: p.name, color: p.color, total: 0, per: [] }; t.totals.set(p.id, e); }
+    e.name = p.name; e.total += pts; e.per[t.idx] = pts;
+  });
+  t.standings = rankStandings(t);
+}
+function rankStandings(t) {
+  const list = [...t.totals.values()].sort((a, b) => b.total - a.total);
+  let prev = null, prevRank = 0;
+  return list.map((e, i) => {
+    const rank = e.total === prev ? prevRank : i + 1;
+    prev = e.total; prevRank = rank;
+    return { id: e.id, name: e.name, color: e.color, total: e.total, per: e.per, rank };
+  });
+}
+function tourInfo(room) {
+  const t = room.tour;
+  if (!t) return null;
+  return {
+    idx: t.idx, count: t.order.length, order: t.order.map(g => GAMES[g].name),
+    last: t.idx >= t.order.length - 1, done: t.done, standings: t.standings || [],
+  };
+}
+function nextTourGame(room) {
+  const t = room.tour;
+  if (!t || room.state !== 'result') return false;
+  if (t.idx < t.order.length - 1) { t.idx++; return startGame(room, t.order[t.idx]); }
+  t.done = true;                          // 마지막 게임까지 끝 → 최종 결과
+  room.state = 'final';
+  room.results = null;
+  toAll(room, 'state', stateMsg(room));
+  return true;
 }
 
 function handleInput(room, p, body) {
@@ -168,8 +229,13 @@ function handleInput(room, p, body) {
 
 // 진행 중 점수를 0.15초마다 진행자 화면으로 전송
 setInterval(() => {
+  const now = Date.now();
   for (const room of rooms.values()) {
-    if (room.dirty && room.state === 'playing') { room.dirty = false; toHost(room, 'scores', scoreList(room)); }
+    if (!room.dirty || room.state !== 'playing') continue;
+    const gap = room.players.size > 50 ? 300 : 150;
+    if (now - (room.lastScores || 0) < gap) continue;
+    room.dirty = false; room.lastScores = now;
+    toHost(room, 'scores', scoreList(room));
   }
 }, 150);
 
@@ -334,7 +400,9 @@ const server = http.createServer(async (req, res) => {
       const room = rooms.get(String(b.r));
       if (!room || b.key !== room.hostKey) return json(res, 403, { error: 'host' });
       room.lastActive = Date.now();
-      if (b.action === 'start') return json(res, startGame(room, b.game) ? 200 : 400, { ok: true });
+      if (b.action === 'start') { room.tour = null; return json(res, startGame(room, b.game) ? 200 : 400, { ok: true }); }
+      if (b.action === 'tour') return json(res, startTour(room) ? 200 : 400, { ok: true });
+      if (b.action === 'next') return json(res, nextTourGame(room) ? 200 : 400, { ok: true });
       if (b.action === 'lobby') { backToLobby(room); return json(res, 200, { ok: true }); }
       if (b.action === 'kick') {
         const pl = room.players.get(b.pid);
