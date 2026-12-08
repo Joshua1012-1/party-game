@@ -22,9 +22,8 @@ const GAMES = {
   tap:      { name: '연타 달리기',   duration: 30000, maxPerSec: 30, goal: 150 },
   reaction: { name: '순발력 테스트', duration: 0 },
 };
-const COLORS = ['#ff5a5f', '#ffb400', '#00c2a8', '#3d7eff', '#a55eea', '#ff7a45', '#2ecc71',
-  '#e84393', '#00bcd4', '#c0ca33', '#b0855f', '#ff4081'];
-const MAX_PLAYERS = 200;
+const { ANIMALS, COLORS } = require('./public/animals.js');   // 동물 100종, 색상 20가지
+const MAX_PLAYERS = ANIMALS.length;                             // 동물이 겹치지 않으니 최대 100명
 
 const rooms = new Map();
 
@@ -44,8 +43,9 @@ const toAll = (room, ev, data) => { toHost(room, ev, data); toPlayers(room, ev, 
 // 최근 15초 안에 연결돼 있었으면 '접속 중'으로 본다 (데이터가 잠깐 끊겨도 게임에서 빠지지 않게)
 const isActive = p => !!p.conn || Date.now() - p.lastSeen < 15000;
 
+const look = p => ({ animal: p.animal, color: p.color, hex: COLORS[p.color].c });   // 동물·색 정보
 const playerList = room => [...room.players.values()]
-  .map(p => ({ id: p.id, name: p.name, color: p.color, online: !!p.conn, inGame: p.inGame }));
+  .map(p => ({ id: p.id, name: p.name, ...look(p), online: !!p.conn, inGame: p.inGame }));
 const scoreList = room => [...room.players.values()].filter(p => p.inGame)
   .map(p => ({ id: p.id, score: p.score, finishedAt: p.finishedAt, reaction: p.reaction, falseStart: p.falseStart }));
 
@@ -62,7 +62,7 @@ function stateMsg(room) {
     flushMs: flushMsFor(room), tour: tourInfo(room),
   };
 }
-const youMsg = p => ({ id: p.id, name: p.name, color: p.color, inGame: p.inGame, score: p.score, finishedAt: p.finishedAt, reacted: p.reaction != null || p.falseStart });
+const youMsg = p => ({ id: p.id, name: p.name, ...look(p), inGame: p.inGame, score: p.score, finishedAt: p.finishedAt, reacted: p.reaction != null || p.falseStart });
 function clearTimers(room) { room.timers.forEach(clearTimeout); room.timers = []; }
 function later(room, ms, fn) { room.timers.push(setTimeout(fn, Math.max(0, ms))); }
 
@@ -123,7 +123,7 @@ function endGame(room) {
     const k = rankKey(room.game, p);
     const rank = k === prevKey ? prevRank : i + 1;
     prevKey = k; prevRank = rank;
-    return { id: p.id, name: p.name, color: p.color, rank, score: p.score, label: label(room.game, p) };
+    return { id: p.id, name: p.name, ...look(p), rank, score: p.score, label: label(room.game, p) };
   });
   if (room.tour) addTourPoints(room, sorted);
   toHost(room, 'scores', scoreList(room));
@@ -159,8 +159,8 @@ function addTourPoints(room, sorted) {
     const pts = gamePoints(room.game, p, r.rank, n);
     r.points = pts;
     let e = t.totals.get(p.id);
-    if (!e) { e = { id: p.id, name: p.name, color: p.color, total: 0, per: [] }; t.totals.set(p.id, e); }
-    e.name = p.name; e.total += pts; e.per[t.idx] = pts;
+    if (!e) { e = { id: p.id, total: 0, per: [] }; t.totals.set(p.id, e); }
+    Object.assign(e, { name: p.name, ...look(p) }); e.total += pts; e.per[t.idx] = pts;
   });
   t.standings = rankStandings(t);
 }
@@ -170,7 +170,7 @@ function rankStandings(t) {
   return list.map((e, i) => {
     const rank = e.total === prev ? prevRank : i + 1;
     prev = e.total; prevRank = rank;
-    return { id: e.id, name: e.name, color: e.color, total: e.total, per: e.per, rank };
+    return { id: e.id, name: e.name, animal: e.animal, color: e.color, hex: e.hex, total: e.total, per: e.per, rank };
   });
 }
 function tourInfo(room) {
@@ -298,6 +298,26 @@ function openStream(req, res) {
   req.on('close', () => clearInterval(ping));
 }
 
+function takenInfo(room, exceptPid) {
+  const animals = [], colors = {};
+  for (const p of room.players.values()) {
+    if (p.id === exceptPid) continue;
+    animals.push(p.animal);
+    colors[p.color] = (colors[p.color] || 0) + 1;
+  }
+  return { animals, colors, allColorsUsed: Object.keys(colors).length >= COLORS.length, count: room.players.size, max: MAX_PLAYERS };
+}
+// 고른 동물/색이 가능한지 확인 (서버는 한 번에 한 요청씩 처리하므로 동시에 눌러도 한 명만 성공)
+const josa = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? '을' : '를'; };
+function checkPick(room, pid, animal, color) {
+  if (!Number.isInteger(animal) || !ANIMALS[animal]) return '동물을 골라주세요.';
+  if (!Number.isInteger(color) || !COLORS[color]) return '색상을 골라주세요.';
+  const t = takenInfo(room, pid);
+  if (t.animals.includes(animal)) return `앗, 방금 다른 사람이 '${ANIMALS[animal].n}'${josa(ANIMALS[animal].n)} 골랐어요. 다른 동물을 골라주세요.`;
+  if (t.colors[color] && !t.allColorsUsed) return `앗, '${COLORS[color].n}'은 이미 다른 사람이 골랐어요. 다른 색을 골라주세요.`;
+  return null;
+}
+
 const server = http.createServer(async (req, res) => {
   let url;
   try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400); return res.end(); }
@@ -323,6 +343,13 @@ const server = http.createServer(async (req, res) => {
       if (key && key !== room.hostKey) return json(res, 403, { room: true, host: false });
       room.lastActive = Date.now();
       return json(res, 200, { ok: true });
+    }
+
+    // 입장 화면에서 이미 다른 사람이 고른 동물/색을 보여주기 위한 조회
+    if (p === '/api/taken') {
+      const room = rooms.get(url.searchParams.get('r'));
+      if (!room) return json(res, 404, { error: 'room' });
+      return json(res, 200, takenInfo(room, url.searchParams.get('pid')));
     }
 
     if (p === '/api/events') {
@@ -362,7 +389,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/room') {
       const code = newCode();
       const room = { code, hostKey: crypto.randomBytes(12).toString('hex'), hosts: new Set(), players: new Map(),
-        state: 'lobby', game: null, results: null, timers: [], lastActive: Date.now(), colorIdx: 0 };
+        state: 'lobby', game: null, results: null, timers: [], lastActive: Date.now() };
       rooms.set(code, room);
       return json(res, 200, { code, hostKey: room.hostKey });
     }
@@ -374,10 +401,19 @@ const server = http.createServer(async (req, res) => {
       room.lastActive = Date.now();
       const name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 12) || '익명';
       let pl = b.pid && room.players.get(b.pid);
-      if (pl) { pl.name = name; pl.lastSeen = Date.now(); }
-      else {
-        if (room.players.size >= MAX_PLAYERS) return json(res, 403, { error: '인원이 가득 찼어요.' });
-        pl = { id: crypto.randomBytes(8).toString('hex'), name, color: COLORS[room.colorIdx++ % COLORS.length],
+      const animal = b.animal == null ? undefined : Number(b.animal), color = b.color == null ? undefined : Number(b.color);
+      if (pl) {                       // 다시 입장 (새로고침 등): 동물/색을 새로 골랐을 때만 바꿈
+        if (animal !== undefined && (animal !== pl.animal || color !== pl.color)) {
+          const err = checkPick(room, pl.id, animal, color);
+          if (err) return json(res, 409, { error: err, taken: takenInfo(room, pl.id) });
+          pl.animal = animal; pl.color = color;
+        }
+        pl.name = name; pl.lastSeen = Date.now();
+      } else {
+        if (room.players.size >= MAX_PLAYERS) return json(res, 403, { error: `인원이 가득 찼어요. (최대 ${MAX_PLAYERS}명)` });
+        const err = checkPick(room, null, animal, color);
+        if (err) return json(res, 409, { error: err, taken: takenInfo(room, null) });
+        pl = { id: crypto.randomBytes(8).toString('hex'), name, animal, color,
           conn: null, lastSeen: Date.now(), score: 0, finishedAt: null, reaction: null, falseStart: false, inGame: false };
         room.players.set(pl.id, pl);
       }
