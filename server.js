@@ -17,13 +17,23 @@ const runtime = { publicUrl: (process.env.PUBLIC_URL || '').replace(/\/$/, '') |
 
 const COUNTDOWN_MS = 3000;
 const GRACE_MS = 1500;       // 시간 종료 후, 데이터 지연으로 늦게 도착하는 입력을 받아주는 시간
+
+// 게임 목록. type 별로 진행/채점 방식이 정해진다
+//  count   : 횟수 겨루기 (많을수록 1등)          race   : 목표 횟수에 먼저 도착
+//  reaction: 신호 후 반응속도                      timing : 목표 시간에 가장 가깝게 멈추기
+//  hold    : 구역 안에 머문 시간 (길수록 1등)
 const GAMES = {
-  shake:    { name: '흔들기 대결',   duration: 20000, maxPerSec: 12 },
-  tap:      { name: '연타 달리기',   duration: 30000, maxPerSec: 30, goal: 150 },
-  reaction: { name: '순발력 테스트', duration: 0 },
+  shake:    { name: '흔들기 대결',     type: 'count', duration: 20000, maxPerSec: 12, unit: '회' },
+  tap:      { name: '연타 달리기',     type: 'race', duration: 30000, maxPerSec: 30, goal: 150 },
+  reaction: { name: '순발력 테스트',   type: 'reaction' },
+  rub:      { name: '문질문질',        type: 'count', duration: 15000, maxPerSec: 20, unit: '회' },
+  color:    { name: '색깔 맞추기',     type: 'count', duration: 30000, maxPerSec: 4, unit: '개 정답' },
+  tensec:   { name: '10초 맞추기',     type: 'timing', duration: 20000, target: 10000, showUntil: 3000 },
+  gauge:    { name: '게이지 유지하기', type: 'hold', duration: 30000, phases: 3 },
 };
-const { ANIMALS, COLORS } = require('./public/animals.js');   // 동물 100종, 색상 20가지
-const MAX_PLAYERS = ANIMALS.length;                             // 동물이 겹치지 않으니 최대 100명
+const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge'];
+const { ANIMALS, COLORS, TEAMS } = require('./public/animals.js');   // 동물 100종, 색상 20가지, 팀 4개
+const MAX_PLAYERS = ANIMALS.length;                                    // 동물이 겹치지 않으니 최대 100명
 
 const rooms = new Map();
 
@@ -43,28 +53,40 @@ const toAll = (room, ev, data) => { toHost(room, ev, data); toPlayers(room, ev, 
 // 최근 15초 안에 연결돼 있었으면 '접속 중'으로 본다 (데이터가 잠깐 끊겨도 게임에서 빠지지 않게)
 const isActive = p => !!p.conn || Date.now() - p.lastSeen < 15000;
 
-const look = p => ({ animal: p.animal, color: p.color, hex: COLORS[p.color].c });   // 동물·색 정보
+const look = p => ({ animal: p.animal, color: p.color, team: p.team, hex: p.hex });   // 동물·색·팀 정보
 const playerList = room => [...room.players.values()]
   .map(p => ({ id: p.id, name: p.name, ...look(p), online: !!p.conn, inGame: p.inGame }));
 const scoreList = room => [...room.players.values()].filter(p => p.inGame)
-  .map(p => ({ id: p.id, score: p.score, finishedAt: p.finishedAt, reaction: p.reaction, falseStart: p.falseStart }));
+  .map(p => ({ id: p.id, score: p.score, finishedAt: p.finishedAt, reaction: p.reaction, falseStart: p.falseStart, stopped: p.stopMs != null }));
 
 // 참가자가 많을수록 폰이 기록을 덜 자주 보내게 해서 서버 부담을 줄인다 (100명 기준 약 1/2.5)
 function flushMsFor(room) {
   const n = [...room.players.values()].filter(p => p.inGame || p.conn).length;
   return n <= 30 ? 200 : n <= 60 ? 300 : n <= 80 ? 450 : 600;
 }
+function teamsInfo(room) {
+  if (room.mode !== 'team') return null;
+  return TEAMS.slice(0, room.teamCount).map((t, i) => ({ ...t, i, count: [...room.players.values()].filter(p => p.team === i).length }));
+}
 function stateMsg(room) {
   const g = GAMES[room.game] || {};
   return {
-    state: room.state, game: room.game, gameName: g.name, goal: g.goal,
-    startAt: room.startAt, endAt: room.endAt, go: !!room.goAt, serverNow: Date.now(), results: room.results,
-    flushMs: flushMsFor(room), tour: tourInfo(room),
+    state: room.state, game: room.game, gameName: g.name, type: g.type, goal: g.goal, unit: g.unit,
+    target: g.target, showUntil: g.showUntil, zones: room.zones, phaseMs: g.phases ? g.duration / g.phases : null,
+    startAt: room.startAt, endAt: room.endAt, go: !!room.goAt, serverNow: Date.now(),
+    results: room.results, teamResults: room.teamResults,
+    flushMs: flushMsFor(room), tour: tourInfo(room), mode: room.mode, teams: teamsInfo(room),
   };
 }
-const youMsg = p => ({ id: p.id, name: p.name, ...look(p), inGame: p.inGame, score: p.score, finishedAt: p.finishedAt, reacted: p.reaction != null || p.falseStart });
+const youMsg = p => ({ id: p.id, name: p.name, ...look(p), inGame: p.inGame, score: p.score, finishedAt: p.finishedAt,
+  reacted: p.reaction != null || p.falseStart, stopMs: p.stopMs });
 function clearTimers(room) { room.timers.forEach(clearTimeout); room.timers = []; }
 function later(room, ms, fn) { room.timers.push(setTimeout(fn, Math.max(0, ms))); }
+function endSoon(room, ms) {
+  if (room.endingSoon) return;
+  room.endingSoon = true;
+  later(room, ms, () => { room.endingSoon = false; endGame(room); });
+}
 
 // ---------------- 게임 진행 ----------------
 function startGame(room, gameId) {
@@ -72,12 +94,17 @@ function startGame(room, gameId) {
   if (!g) return false;
   clearTimers(room);
   const now = Date.now();
+  let zones = null;
+  if (g.type === 'hold') {             // 게이지 구역: 아래/가운데/위 구역을 섞어서 3번 (2번 바뀜)
+    const base = [[12, 32], [40, 60], [66, 86]].sort(() => Math.random() - 0.5);
+    zones = base.map(([lo, hi]) => { const d = Math.round(Math.random() * 8 - 4); return [lo + d, hi + d]; });
+  }
   Object.assign(room, {
-    game: gameId, state: 'countdown', results: null, goAt: null, endingSoon: false,
+    game: gameId, state: 'countdown', results: null, teamResults: null, goAt: null, endingSoon: false, zones,
     startAt: now + COUNTDOWN_MS, endAt: g.duration ? now + COUNTDOWN_MS + g.duration : null,
   });
   for (const p of room.players.values()) {
-    Object.assign(p, { score: 0, finishedAt: null, claimAt: null, reaction: null, falseStart: false, inGame: isActive(p) });
+    Object.assign(p, { score: 0, finishedAt: null, claimAt: null, reaction: null, falseStart: false, stopMs: null, inGame: isActive(p) });
     if (p.conn) sse(p.conn, 'you', youMsg(p));
   }
   toAll(room, 'state', stateMsg(room));
@@ -86,7 +113,7 @@ function startGame(room, gameId) {
   later(room, COUNTDOWN_MS, () => {
     room.state = 'playing';
     toAll(room, 'state', stateMsg(room));
-    if (gameId === 'reaction') {
+    if (g.type === 'reaction') {
       later(room, 2000 + Math.random() * 4000, () => {          // 2~6초 랜덤 대기 후 신호
         room.goAt = Date.now();
         toAll(room, 'go', {});
@@ -99,32 +126,92 @@ function startGame(room, gameId) {
   return true;
 }
 
-function rankKey(game, p) { // 작을수록 상위
-  if (game === 'shake') return -p.score;
-  if (game === 'tap') return p.finishedAt != null ? p.finishedAt : 1e9 - p.score;
-  if (game === 'reaction') return p.falseStart ? 2e9 : (p.reaction ?? 1e9);
+// 순위 기준 (작을수록 상위)
+function rankKey(g, p) {
+  switch (g.type) {
+    case 'count': case 'hold': return -p.score;
+    case 'race': return p.finishedAt != null ? p.finishedAt : 1e9 - p.score;
+    case 'reaction': return p.falseStart ? 2e9 : (p.reaction ?? 1e9);
+    case 'timing': return p.stopMs == null ? 1e9 : p.score;
+  }
   return 0;
 }
-function label(game, p) {
-  if (game === 'shake') return `${p.score}회`;
-  if (game === 'tap') return p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(2)}초 완주` : `${p.score} / ${GAMES.tap.goal}`;
-  if (game === 'reaction') return p.falseStart ? '부정출발' : p.reaction == null ? '무응답' : `${p.reaction}ms`;
+// 결과 표시 문구
+function label(g, p) {
+  switch (g.type) {
+    case 'count': return `${p.score}${g.unit}`;
+    case 'hold': return `${(p.score / 1000).toFixed(1)}초 유지`;
+    case 'race': return p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(2)}초 완주` : `${p.score} / ${g.goal}`;
+    case 'reaction': return p.falseStart ? '부정출발' : p.reaction == null ? '무응답' : `${p.reaction}ms`;
+    case 'timing': {
+      if (p.stopMs == null) return '무응답';
+      const d = p.stopMs - g.target;
+      return `${(p.stopMs / 1000).toFixed(2)}초 (${d >= 0 ? '+' : '-'}${(Math.abs(d) / 1000).toFixed(2)})`;
+    }
+  }
   return '';
+}
+// 기록이 없는 경우 (종합 대회에서 0점)
+function noRecord(g, p) {
+  switch (g.type) {
+    case 'reaction': return p.falseStart || p.reaction == null;
+    case 'timing': return p.stopMs == null;
+    default: return p.score === 0;
+  }
+}
+// 팀전 평균에 쓰는 개인 값 + 낮을수록 좋은지 여부
+function teamValue(g, p) {
+  switch (g.type) {
+    case 'count': return p.score;
+    case 'hold': return p.score / 1000;
+    case 'race': return p.finishedAt != null ? p.finishedAt / 1000 : Math.min(60, (g.duration / 1000) * g.goal / Math.max(p.score, 1));
+    case 'reaction': return (!p.falseStart && p.reaction != null) ? p.reaction : 1000;     // 부정출발·무응답은 1초로 계산
+    case 'timing': return p.stopMs != null ? p.score / 1000 : 10;                           // 무응답은 오차 10초로 계산
+  }
+  return 0;
+}
+const lowerBetter = g => ['race', 'reaction', 'timing'].includes(g.type);
+function teamLabel(g, v) {
+  switch (g.type) {
+    case 'count': return `평균 ${v.toFixed(1)}${g.unit}`;
+    case 'hold': return `평균 ${v.toFixed(1)}초 유지`;
+    case 'race': return `평균 ${v.toFixed(2)}초`;
+    case 'reaction': return `평균 ${Math.round(v)}ms`;
+    case 'timing': return `평균 오차 ${v.toFixed(2)}초`;
+  }
+  return '';
+}
+function withRanks(list, keyOf) {       // 같은 기록은 같은 순위
+  let prevKey = null, prevRank = 0;
+  return list.map((x, i) => {
+    const k = keyOf(x), rank = k === prevKey ? prevRank : i + 1;
+    prevKey = k; prevRank = rank;
+    return { x, rank };
+  });
 }
 
 function endGame(room) {
   if (room.state !== 'playing') return;
   clearTimers(room);
   room.state = 'result';
-  const sorted = [...room.players.values()].filter(p => p.inGame)
-    .sort((a, b) => rankKey(room.game, a) - rankKey(room.game, b));
-  let prevKey = null, prevRank = 0;
-  room.results = sorted.map((p, i) => {
-    const k = rankKey(room.game, p);
-    const rank = k === prevKey ? prevRank : i + 1;
-    prevKey = k; prevRank = rank;
-    return { id: p.id, name: p.name, ...look(p), rank, score: p.score, label: label(room.game, p) };
-  });
+  const g = GAMES[room.game];
+  const sorted = [...room.players.values()].filter(p => p.inGame).sort((a, b) => rankKey(g, a) - rankKey(g, b));
+  room.results = withRanks(sorted, p => rankKey(g, p)).map(({ x: p, rank }) =>
+    ({ id: p.id, name: p.name, ...look(p), rank, score: p.score, label: label(g, p) }));
+
+  // 팀전: 팀원 기록의 평균으로 팀 순위
+  room.teamResults = null;
+  if (room.mode === 'team') {
+    const teams = TEAMS.slice(0, room.teamCount).map((t, i) => {
+      const members = sorted.filter(p => p.team === i);
+      if (!members.length) return null;
+      const avg = members.reduce((s, p) => s + teamValue(g, p), 0) / members.length;
+      const best = members[0];
+      return { i, n: t.n, c: t.c, e: t.e, avg: Math.round(avg * 1000) / 1000, label: teamLabel(g, avg), members: members.length,
+        mvp: { name: best.name, animal: best.animal, hex: best.hex, label: label(g, best) } };
+    }).filter(Boolean).sort((a, b) => lowerBetter(g) ? a.avg - b.avg : b.avg - a.avg);
+    room.teamResults = withRanks(teams, t => t.avg).map(({ x, rank }) => ({ ...x, rank }));
+  }
   if (room.tour) addTourPoints(room, sorted);
   toHost(room, 'scores', scoreList(room));
   toAll(room, 'state', stateMsg(room));
@@ -132,53 +219,53 @@ function endGame(room) {
 
 function backToLobby(room) {
   clearTimers(room);
-  Object.assign(room, { state: 'lobby', game: null, results: null, startAt: null, endAt: null, goAt: null, tour: null });
+  Object.assign(room, { state: 'lobby', game: null, results: null, teamResults: null, zones: null,
+    startAt: null, endAt: null, goAt: null, tour: null });
   for (const p of room.players.values()) p.inGame = false;
   toAll(room, 'state', stateMsg(room));
   toHost(room, 'players', playerList(room));
 }
 
-// ---------------- 종합 대회 (3종목 연속, 순위별 점수 합산) ----------------
-const TOUR_ORDER = ['shake', 'tap', 'reaction'];
-
-function startTour(room) {
-  room.tour = { order: TOUR_ORDER.slice(), idx: 0, totals: new Map(), done: false };
-  return startGame(room, room.tour.order[0]);
+// ---------------- 종합 대회 (여러 종목 연속, 순위별 점수 합산) ----------------
+function startTour(room, games) {
+  const order = (Array.isArray(games) ? games : GAME_ORDER).filter((g, i, a) => GAMES[g] && a.indexOf(g) === i);
+  if (!order.length) return false;
+  room.tour = { order, idx: 0, totals: new Map(), teamTotals: new Map(), done: false };
+  return startGame(room, order[0]);
 }
-// 이번 판 점수: 참가 인원이 N명이면 1위 N점, 2위 N-1점 ... 꼴찌 1점. 부정출발/무응답/0회는 0점
-function gamePoints(game, p, rank, n) {
-  if (game === 'reaction' && (p.falseStart || p.reaction == null)) return 0;
-  if (game === 'shake' && p.score === 0) return 0;
-  if (game === 'tap' && p.score === 0) return 0;
-  return n - rank + 1;
-}
+// 이번 판 점수: 참가 인원(팀전은 팀 수)이 N이면 1위 N점, 2위 N-1점 ... 꼴찌 1점. 기록 없음은 0점
 function addTourPoints(room, sorted) {
-  const t = room.tour, n = sorted.length;
+  const t = room.tour, g = GAMES[room.game], n = sorted.length;
   room.results.forEach((r, i) => {
     const p = sorted[i];
-    const pts = gamePoints(room.game, p, r.rank, n);
+    const pts = noRecord(g, p) ? 0 : n - r.rank + 1;
     r.points = pts;
     let e = t.totals.get(p.id);
     if (!e) { e = { id: p.id, total: 0, per: [] }; t.totals.set(p.id, e); }
     Object.assign(e, { name: p.name, ...look(p) }); e.total += pts; e.per[t.idx] = pts;
   });
-  t.standings = rankStandings(t);
+  t.standings = rankStandings(t.totals);
+  if (room.teamResults) {
+    const tn = room.teamResults.length;
+    for (const tr of room.teamResults) {
+      tr.points = tn - tr.rank + 1;
+      let e = t.teamTotals.get(tr.i);
+      if (!e) { e = { i: tr.i, n: tr.n, c: tr.c, e: tr.e, total: 0, per: [] }; t.teamTotals.set(tr.i, e); }
+      e.total += tr.points; e.per[t.idx] = tr.points;
+    }
+    t.teamStandings = rankStandings(t.teamTotals);
+  }
 }
-function rankStandings(t) {
-  const list = [...t.totals.values()].sort((a, b) => b.total - a.total);
-  let prev = null, prevRank = 0;
-  return list.map((e, i) => {
-    const rank = e.total === prev ? prevRank : i + 1;
-    prev = e.total; prevRank = rank;
-    return { id: e.id, name: e.name, animal: e.animal, color: e.color, hex: e.hex, total: e.total, per: e.per, rank };
-  });
+function rankStandings(map) {
+  const list = [...map.values()].sort((a, b) => b.total - a.total);
+  return withRanks(list, e => e.total).map(({ x, rank }) => ({ ...x, rank }));
 }
 function tourInfo(room) {
   const t = room.tour;
   if (!t) return null;
   return {
     idx: t.idx, count: t.order.length, order: t.order.map(g => GAMES[g].name),
-    last: t.idx >= t.order.length - 1, done: t.done, standings: t.standings || [],
+    last: t.idx >= t.order.length - 1, done: t.done, standings: t.standings || [], teamStandings: t.teamStandings || null,
   };
 }
 function nextTourGame(room) {
@@ -187,47 +274,68 @@ function nextTourGame(room) {
   if (t.idx < t.order.length - 1) { t.idx++; return startGame(room, t.order[t.idx]); }
   t.done = true;                          // 마지막 게임까지 끝 → 최종 결과
   room.state = 'final';
-  room.results = null;
+  room.results = null; room.teamResults = null;
   toAll(room, 'state', stateMsg(room));
   return true;
 }
 
+// ---------------- 입력 처리 ----------------
 function handleInput(room, p, body) {
   if (room.state !== 'playing' || !p.inGame) return;
   const now = Date.now();
   const g = GAMES[room.game];
 
-  if (room.game === 'reaction') {
+  if (g.type === 'reaction') {
     if (p.reaction != null || p.falseStart) return;
     const ms = Math.round(Number(body.ms));
     if (body.kind === 'react' && room.goAt && ms >= 100 && ms <= 3000) p.reaction = ms;
     else p.falseStart = true;
     room.dirty = true;
     const waiting = [...room.players.values()].some(q => q.inGame && isActive(q) && q.reaction == null && !q.falseStart);
-    if (!waiting && room.goAt && !room.endingSoon) { room.endingSoon = true; later(room, 800, () => { room.endingSoon = false; endGame(room); }); }
+    if (!waiting && room.goAt) endSoon(room, 800);
     return;
   }
 
-  // 흔들기/연타 : 0.2초마다 묶어 보낸 횟수(n)를 누적. 초당 최대치로 상한을 둬서 조작 방지
+  if (g.type === 'timing') {            // 10초 맞추기: 폰에서 잰 시간 (한 번만)
+    const ms = Math.round(Number(body.ms));
+    if (body.kind !== 'stop' || p.stopMs != null || !(ms >= 300 && ms <= g.duration + 500)) return;
+    p.stopMs = ms; p.score = Math.abs(ms - g.target);
+    room.dirty = true;
+    const waiting = [...room.players.values()].some(q => q.inGame && isActive(q) && q.stopMs == null);
+    if (!waiting) endSoon(room, 800);
+    return;
+  }
+
+  if (now < room.startAt - 500 || now > room.endAt + GRACE_MS) return;
+  const elapsed = Math.max(0, Math.min(now, room.endAt) - room.startAt);
+
+  if (g.type === 'hold') {              // 게이지: 구역 안에 있었던 누적 시간(ms). 지난 시간보다 길 수는 없음
+    const ms = Math.round(Number(body.ms));
+    if (body.kind !== 'hold' || !Number.isFinite(ms)) return;
+    p.score = Math.max(p.score, Math.min(ms, elapsed + 300));
+    room.dirty = true;
+    return;
+  }
+
+  // 횟수형 (흔들기/연타/문질문질/색깔): 묶어 보낸 횟수(n)를 누적. 초당 최대치로 상한을 둬서 조작 방지
   const n = Math.max(0, Math.min(60, Math.floor(Number(body.n) || 0)));
-  if (!n || now < room.startAt - 500 || now > room.endAt + GRACE_MS || p.finishedAt != null) return;
-  const elapsed = Math.min(now, room.endAt) - room.startAt;
-  const cap = Math.floor((Math.max(0, elapsed) / 1000) * g.maxPerSec) + g.maxPerSec;
+  if (!n || p.finishedAt != null) return;
+  const cap = Math.floor((elapsed / 1000) * g.maxPerSec) + g.maxPerSec;
   p.score = Math.max(p.score, Math.min(p.score + n, cap));
   if (Number.isFinite(Number(body.at)) && body.at !== null) p.claimAt = Number(body.at); // 순서가 뒤바뀌어 도착해도 기억
-  if (room.game === 'tap' && p.score >= g.goal) {
+  if (g.type === 'race' && p.score >= g.goal) {
     p.score = g.goal;
     // 폰에서 잰 완주 시간을 우선 사용 (통신 지연 차이로 억울하지 않게). 단, 물리적으로 불가능한 기록은 막는다
     const minAt = ((g.goal - g.maxPerSec) / g.maxPerSec) * 1000;
     const at = p.claimAt;
     p.finishedAt = Math.round(Number.isFinite(at) ? Math.min(Math.max(at, minAt), elapsed) : elapsed);
     const allDone = [...room.players.values()].every(q => !q.inGame || !isActive(q) || q.finishedAt != null);
-    if (allDone && !room.endingSoon) { room.endingSoon = true; later(room, 1500, () => { room.endingSoon = false; endGame(room); }); }
+    if (allDone) endSoon(room, 1500);
   }
   room.dirty = true;
 }
 
-// 진행 중 점수를 0.15초마다 진행자 화면으로 전송
+// 진행 중 점수를 진행자 화면으로 전송 (인원이 많으면 0.3초마다)
 setInterval(() => {
   const now = Date.now();
   for (const room of rooms.values()) {
@@ -303,9 +411,10 @@ function takenInfo(room, exceptPid) {
   for (const p of room.players.values()) {
     if (p.id === exceptPid) continue;
     animals.push(p.animal);
-    colors[p.color] = (colors[p.color] || 0) + 1;
+    if (p.color != null) colors[p.color] = (colors[p.color] || 0) + 1;
   }
-  return { animals, colors, allColorsUsed: Object.keys(colors).length >= COLORS.length, count: room.players.size, max: MAX_PLAYERS };
+  return { mode: room.mode, teams: teamsInfo(room), animals, colors, allColorsUsed: Object.keys(colors).length >= COLORS.length,
+    count: room.players.size, max: MAX_PLAYERS };
 }
 // 고른 동물/색이 가능한지 확인 (서버는 한 번에 한 요청씩 처리하므로 동시에 눌러도 한 명만 성공)
 const josa = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? '을' : '를'; };
@@ -317,6 +426,22 @@ function checkPick(room, pid, animal, color) {
   if (t.colors[color] && !t.allColorsUsed) return `앗, '${COLORS[color].n}'은 이미 다른 사람이 골랐어요. 다른 색을 골라주세요.`;
   return null;
 }
+// 팀전: 아무도 안 쓰는 동물을 자동으로 하나 배정 (화면에서 사람을 구분하기 위해)
+function freeAnimal(room) {
+  const used = new Set([...room.players.values()].map(p => p.animal));
+  const free = ANIMALS.map((_, i) => i).filter(i => !used.has(i));
+  return free[Math.floor(Math.random() * free.length)];
+}
+function setTeam(room, p, team) {
+  p.team = team; p.hex = TEAMS[team].c;
+}
+// 팀 랜덤 배정 (인원이 고르게)
+function shuffleTeams(room) {
+  const list = [...room.players.values()].sort(() => Math.random() - 0.5);
+  list.forEach((p, i) => { setTeam(room, p, i % room.teamCount); if (p.conn) sse(p.conn, 'you', youMsg(p)); });
+  toAll(room, 'state', stateMsg(room));
+  toHost(room, 'players', playerList(room));
+}
 
 const server = http.createServer(async (req, res) => {
   let url;
@@ -324,7 +449,7 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
   try {
     if (p === '/healthz') return json(res, 200, { ok: true, rooms: rooms.size });
-    if (p === '/api/config') return json(res, 200, { publicUrl: runtime.publicUrl, lanUrl: lanUrl(), games: GAMES });
+    if (p === '/api/config') return json(res, 200, { publicUrl: runtime.publicUrl, lanUrl: lanUrl(), games: GAMES, order: GAME_ORDER });
 
     if (p === '/api/qr.svg') {
       const text = String(url.searchParams.get('t') || '').slice(0, 500);
@@ -387,11 +512,14 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/ping') return json(res, 200, { ok: true, serverNow: Date.now() });
 
     if (p === '/api/room') {
+      const b = await readBody(req);
       const code = newCode();
+      const mode = b.mode === 'team' ? 'team' : 'solo';
+      const teamCount = Math.min(4, Math.max(2, Number(b.teams) || 2));
       const room = { code, hostKey: crypto.randomBytes(12).toString('hex'), hosts: new Set(), players: new Map(),
-        state: 'lobby', game: null, results: null, timers: [], lastActive: Date.now() };
+        mode, teamCount, state: 'lobby', game: null, results: null, teamResults: null, timers: [], lastActive: Date.now() };
       rooms.set(code, room);
-      return json(res, 200, { code, hostKey: room.hostKey });
+      return json(res, 200, { code, hostKey: room.hostKey, mode, teamCount });
     }
 
     if (p === '/api/join') {
@@ -401,20 +529,38 @@ const server = http.createServer(async (req, res) => {
       room.lastActive = Date.now();
       const name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 12) || '익명';
       let pl = b.pid && room.players.get(b.pid);
+      if (!pl && room.players.size >= MAX_PLAYERS) return json(res, 403, { error: `인원이 가득 찼어요. (최대 ${MAX_PLAYERS}명)` });
+
+      if (room.mode === 'team') {     // 팀전: 닉네임 + 팀만 고름 (동물은 자동 배정)
+        const team = b.team == null ? undefined : Number(b.team);
+        const okTeam = Number.isInteger(team) && team >= 0 && team < room.teamCount;
+        if (!pl && !okTeam) return json(res, 409, { error: '팀을 골라주세요.', taken: takenInfo(room, null) });
+        if (!pl) {
+          pl = { id: crypto.randomBytes(8).toString('hex'), name, animal: freeAnimal(room), color: null,
+            conn: null, lastSeen: Date.now(), score: 0, finishedAt: null, reaction: null, falseStart: false, stopMs: null, inGame: false };
+          room.players.set(pl.id, pl);
+        }
+        if (okTeam) setTeam(room, pl, team);
+        pl.name = name; pl.lastSeen = Date.now();
+        if (pl.conn) sse(pl.conn, 'you', youMsg(pl));
+        toHost(room, 'players', playerList(room));
+        if (room.state === 'lobby') toAll(room, 'state', stateMsg(room));   // 팀별 인원 갱신
+        return json(res, 200, youMsg(pl));
+      }
+
       const animal = b.animal == null ? undefined : Number(b.animal), color = b.color == null ? undefined : Number(b.color);
       if (pl) {                       // 다시 입장 (새로고침 등): 동물/색을 새로 골랐을 때만 바꿈
         if (animal !== undefined && (animal !== pl.animal || color !== pl.color)) {
           const err = checkPick(room, pl.id, animal, color);
           if (err) return json(res, 409, { error: err, taken: takenInfo(room, pl.id) });
-          pl.animal = animal; pl.color = color;
+          pl.animal = animal; pl.color = color; pl.hex = COLORS[color].c;
         }
         pl.name = name; pl.lastSeen = Date.now();
       } else {
-        if (room.players.size >= MAX_PLAYERS) return json(res, 403, { error: `인원이 가득 찼어요. (최대 ${MAX_PLAYERS}명)` });
         const err = checkPick(room, null, animal, color);
         if (err) return json(res, 409, { error: err, taken: takenInfo(room, null) });
-        pl = { id: crypto.randomBytes(8).toString('hex'), name, animal, color,
-          conn: null, lastSeen: Date.now(), score: 0, finishedAt: null, reaction: null, falseStart: false, inGame: false };
+        pl = { id: crypto.randomBytes(8).toString('hex'), name, animal, color, team: null, hex: COLORS[color].c,
+          conn: null, lastSeen: Date.now(), score: 0, finishedAt: null, reaction: null, falseStart: false, stopMs: null, inGame: false };
         room.players.set(pl.id, pl);
       }
       toHost(room, 'players', playerList(room));
@@ -437,13 +583,15 @@ const server = http.createServer(async (req, res) => {
       if (!room || b.key !== room.hostKey) return json(res, 403, { error: 'host' });
       room.lastActive = Date.now();
       if (b.action === 'start') { room.tour = null; return json(res, startGame(room, b.game) ? 200 : 400, { ok: true }); }
-      if (b.action === 'tour') return json(res, startTour(room) ? 200 : 400, { ok: true });
+      if (b.action === 'tour') return json(res, startTour(room, b.games) ? 200 : 400, { ok: true });
+      if (b.action === 'shuffle' && room.mode === 'team') { shuffleTeams(room); return json(res, 200, { ok: true }); }
       if (b.action === 'next') return json(res, nextTourGame(room) ? 200 : 400, { ok: true });
       if (b.action === 'lobby') { backToLobby(room); return json(res, 200, { ok: true }); }
       if (b.action === 'kick') {
         const pl = room.players.get(b.pid);
         if (pl) { room.players.delete(b.pid); if (pl.conn) { sse(pl.conn, 'kicked', {}); pl.conn.end(); } }
         toHost(room, 'players', playerList(room));
+        if (room.mode === 'team' && room.state === 'lobby') toAll(room, 'state', stateMsg(room));
         return json(res, 200, { ok: true });
       }
       return json(res, 400, { error: 'action' });
