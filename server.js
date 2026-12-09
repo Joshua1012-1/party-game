@@ -30,9 +30,12 @@ const GAMES = {
   color:    { name: '색깔 맞추기',     type: 'count', duration: 30000, maxPerSec: 4, unit: '개 정답' },
   tensec:   { name: '10초 맞추기',     type: 'timing', duration: 20000, target: 10000, showUntil: 3000 },
   gauge:    { name: '게이지 유지하기', type: 'hold', duration: 30000, phases: 3 },
+  numbers:  { name: '숫자 순서',       type: 'race', duration: 60000, maxPerSec: 10, goal: 32, unit: '장' },   // 1→16 다음 16→1 (총 32장)
+  hurdle:   { name: '허들 달리기',     type: 'race', duration: 40000, maxPerSec: 16, goal: 100, unit: 'm' },
 };
-const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge'];
-const { ANIMALS, COLORS, TEAMS } = require('./public/animals.js');   // 동물 100종, 색상 20가지, 팀 4개
+const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle'];
+const { ANIMALS, COLORS, TEAMS } = require('./public/animals.js');   // 동물 100종, 색상 20가지, 팀 10개
+const MAX_TEAMS = TEAMS.length;
 const MAX_PLAYERS = ANIMALS.length;                                    // 동물이 겹치지 않으니 최대 100명
 
 const rooms = new Map();
@@ -57,22 +60,34 @@ const look = p => ({ animal: p.animal, color: p.color, team: p.team, hex: p.hex 
 const playerList = room => [...room.players.values()]
   .map(p => ({ id: p.id, name: p.name, ...look(p), online: !!p.conn, inGame: p.inGame }));
 const scoreList = room => [...room.players.values()].filter(p => p.inGame)
-  .map(p => ({ id: p.id, score: p.score, finishedAt: p.finishedAt, reaction: p.reaction, falseStart: p.falseStart, stopped: p.stopMs != null }));
+  .map(p => ({ id: p.id, score: p.score, finishedAt: p.finishedAt, reaction: p.reaction, falseStart: p.falseStart, stopped: p.stopMs != null,
+    trip: p.tripAt && Date.now() - p.tripAt < 1500 ? 1 : 0, trips: p.trips || 0 }));
 
 // 참가자가 많을수록 폰이 기록을 덜 자주 보내게 해서 서버 부담을 줄인다 (100명 기준 약 1/2.5)
 function flushMsFor(room) {
   const n = [...room.players.values()].filter(p => p.inGame || p.conn).length;
   return n <= 30 ? 200 : n <= 60 ? 300 : n <= 80 ? 450 : 600;
 }
+// 팀장: 그 팀에 가장 먼저 들어온 사람
+function teamLeader(room, i) {
+  let best = null;
+  for (const p of room.players.values()) if (p.team === i && (!best || (p.teamAt || 0) < (best.teamAt || 0))) best = p;
+  return best;
+}
+const teamName = (room, i) => (room.teamNames && room.teamNames[i]) || TEAMS[i].n;
 function teamsInfo(room) {
   if (room.mode !== 'team') return null;
-  return TEAMS.slice(0, room.teamCount).map((t, i) => ({ ...t, i, count: [...room.players.values()].filter(p => p.team === i).length }));
+  return TEAMS.slice(0, room.teamCount).map((t, i) => {
+    const lead = teamLeader(room, i);
+    return { ...t, n: teamName(room, i), i, count: [...room.players.values()].filter(p => p.team === i).length,
+      leader: lead ? lead.id : null, leaderName: lead ? lead.name : null };
+  });
 }
 function stateMsg(room) {
   const g = GAMES[room.game] || {};
   return {
     state: room.state, game: room.game, gameName: g.name, type: g.type, goal: g.goal, unit: g.unit,
-    target: g.target, showUntil: g.showUntil, zones: room.zones, seed: room.seed, phaseMs: g.phases ? g.duration / g.phases : null,
+    target: g.target, showUntil: g.showUntil, zones: room.zones, hurdles: room.game === 'hurdle' ? room.hurdles : null, seed: room.seed, phaseMs: g.phases ? g.duration / g.phases : null,
     startAt: room.startAt, endAt: room.endAt, go: !!room.goAt, serverNow: Date.now(), finalAt: room.state === 'final' ? room.finalAt : null,
     results: room.results, teamResults: room.teamResults,
     flushMs: flushMsFor(room), tour: tourInfo(room), mode: room.mode, teams: teamsInfo(room),
@@ -103,13 +118,18 @@ function startGame(room, gameId) {
       return [Math.round((mid - half) * 10) / 10, Math.round((mid + half) * 10) / 10];
     });
   }
+  let hurdles = null;
+  if (gameId === 'hurdle') {           // 허들 위치 (모두 같은 코스): 10~13m에서 시작해 8~12m 간격
+    hurdles = [];
+    for (let x = 10 + Math.floor(Math.random() * 4); x <= g.goal - 6; x += 8 + Math.floor(Math.random() * 5)) hurdles.push(x);
+  }
   Object.assign(room, {
-    game: gameId, state: 'countdown', results: null, teamResults: null, goAt: null, endingSoon: false, zones,
+    game: gameId, state: 'countdown', results: null, teamResults: null, goAt: null, endingSoon: false, zones, hurdles,
     seed: Math.floor(Math.random() * 2 ** 31),       // 색깔 맞추기: 모두 같은 문제를 풀도록 같은 번호를 나눠줌
     startAt: now + COUNTDOWN_MS, endAt: g.duration ? now + COUNTDOWN_MS + g.duration : null,
   });
   for (const p of room.players.values()) {
-    Object.assign(p, { score: 0, finishedAt: null, claimAt: null, reaction: null, falseStart: false, stopMs: null, inGame: isActive(p) });
+    Object.assign(p, { score: 0, finishedAt: null, claimAt: null, reaction: null, falseStart: false, stopMs: null, tripAt: 0, trips: 0, inGame: isActive(p) });
     if (p.conn) sse(p.conn, 'you', youMsg(p));
   }
   toAll(room, 'state', stateMsg(room));
@@ -146,7 +166,8 @@ function label(g, p) {
   switch (g.type) {
     case 'count': return `${p.score}${g.unit}`;
     case 'hold': return `${(p.score / 1000).toFixed(1)}초 유지`;
-    case 'race': return p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(2)}초 완주` : `${p.score} / ${g.goal}`;
+    case 'race': return (p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(2)}초 완주` : `${p.score} / ${g.goal}${g.unit === 'm' ? 'm' : ''}`)
+      + (p.trips ? ` · 넘어짐 ${p.trips}번` : '');
     case 'reaction': return p.falseStart ? '부정출발' : p.reaction == null ? '무응답' : `${p.reaction}ms`;
     case 'timing': {
       if (p.stopMs == null) return '무응답';
@@ -212,7 +233,7 @@ function endGame(room) {
       if (!members.length) return null;
       const avg = members.reduce((s, p) => s + teamValue(g, p), 0) / members.length;
       const best = members[0];
-      return { i, n: t.n, c: t.c, e: t.e, avg: Math.round(avg * 1000) / 1000, label: teamLabel(g, avg), members: members.length,
+      return { i, n: teamName(room, i), c: t.c, e: t.e, avg: Math.round(avg * 1000) / 1000, label: teamLabel(g, avg), members: members.length,
         mvp: { name: best.name, animal: best.animal, hex: best.hex, label: label(g, best) } };
     }).filter(Boolean).sort((a, b) => lowerBetter(g) ? a.avg - b.avg : b.avg - a.avg);
     room.teamResults = withRanks(teams, t => t.avg).map(({ x, rank }) => ({ ...x, rank }));
@@ -268,6 +289,7 @@ function addTourPoints(room, sorted) {
       tr.points = tn - tr.rank + 1;
       let e = t.teamTotals.get(tr.i);
       if (!e) { e = { i: tr.i, n: tr.n, c: tr.c, e: tr.e, total: 0, per: [] }; t.teamTotals.set(tr.i, e); }
+      e.n = tr.n;
       e.total += tr.points; e.per[t.idx] = tr.points;
     }
     t.teamStandings = rankStandings(t.teamTotals);
@@ -324,6 +346,10 @@ function handleInput(room, p, body) {
   }
 
   if (now < room.startAt - 500 || now > room.endAt + GRACE_MS) return;
+  if (body.kind === 'trip') {           // 허들에 걸려 넘어짐 (진행자 화면에 표시)
+    if (now - (p.tripAt || 0) > 800) { p.tripAt = now; p.trips = (p.trips || 0) + 1; room.dirty = true; }
+    return;
+  }
   const elapsed = Math.max(0, Math.min(now, room.endAt) - room.startAt);
 
   if (g.type === 'hold') {              // 게이지: 구역 안에 있었던 누적 시간(ms). 지난 시간보다 길 수는 없음
@@ -449,13 +475,15 @@ function freeAnimal(room) {
   const free = ANIMALS.map((_, i) => i).filter(i => !used.has(i));
   return free[Math.floor(Math.random() * free.length)];
 }
-function setTeam(room, p, team) {
+function setTeam(room, p, team, at) {
+  if (p.team !== team) p.teamAt = at || Date.now() + Math.random();   // 팀장 = 그 팀에 가장 먼저 들어온 사람
   p.team = team; p.hex = TEAMS[team].c;
 }
 // 팀 랜덤 배정 (인원이 고르게)
 function shuffleTeams(room) {
   const list = [...room.players.values()].sort(() => Math.random() - 0.5);
-  list.forEach((p, i) => { setTeam(room, p, i % room.teamCount); if (p.conn) sse(p.conn, 'you', youMsg(p)); });
+  const t0 = Date.now();
+  list.forEach((p, i) => { p.team = null; setTeam(room, p, i % room.teamCount, t0 + i); if (p.conn) sse(p.conn, 'you', youMsg(p)); });
   toAll(room, 'state', stateMsg(room));
   toHost(room, 'players', playerList(room));
 }
@@ -532,9 +560,9 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       const code = newCode();
       const mode = b.mode === 'team' ? 'team' : 'solo';
-      const teamCount = Math.min(4, Math.max(2, Number(b.teams) || 2));
+      const teamCount = Math.min(MAX_TEAMS, Math.max(2, Number(b.teams) || 2));
       const room = { code, hostKey: crypto.randomBytes(12).toString('hex'), hosts: new Set(), players: new Map(),
-        mode, teamCount, state: 'lobby', game: null, results: null, teamResults: null, timers: [], lastActive: Date.now() };
+        mode, teamCount, teamNames: [], state: 'lobby', game: null, results: null, teamResults: null, timers: [], lastActive: Date.now() };
       rooms.set(code, room);
       return json(res, 200, { code, hostKey: room.hostKey, mode, teamCount });
     }
@@ -582,6 +610,24 @@ const server = http.createServer(async (req, res) => {
       }
       toHost(room, 'players', playerList(room));
       return json(res, 200, youMsg(pl));
+    }
+
+    if (p === '/api/teamname') {          // 팀 이름 바꾸기 (팀장만, 대기실에서)
+      const b = await readBody(req);
+      const room = rooms.get(String(b.r));
+      const pl = room && room.players.get(b.pid);
+      if (!pl || room.mode !== 'team' || pl.team == null) return json(res, 404, { error: '팀을 찾을 수 없어요.' });
+      const lead = teamLeader(room, pl.team);
+      if (!lead || lead.id !== pl.id) return json(res, 403, { error: '팀 이름은 팀장만 바꿀 수 있어요.' });
+      if (room.state !== 'lobby') return json(res, 409, { error: '게임 중에는 팀 이름을 바꿀 수 없어요.' });
+      const name = String(b.name || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 10);
+      if (!name) return json(res, 400, { error: '팀 이름을 입력해 주세요.' });
+      const dup = TEAMS.slice(0, room.teamCount).some((_, i) => i !== pl.team && teamName(room, i).toLowerCase() === name.toLowerCase());
+      if (dup) return json(res, 409, { error: '다른 팀이 이미 쓰는 이름이에요.' });
+      room.teamNames[pl.team] = name;
+      toAll(room, 'state', stateMsg(room));
+      toHost(room, 'players', playerList(room));
+      return json(res, 200, { ok: true, name });
     }
 
     if (p === '/api/input') {
