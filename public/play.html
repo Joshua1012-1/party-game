@@ -160,23 +160,25 @@
   @keyframes shake { 25% { transform:translateX(-6px); } 75% { transform:translateX(6px); } }
   #nProg { background:var(--me); }
   #nMsg { font-size:16px; min-height:1.4em; }
-  /* 허들 달리기 */
+  /* 허들 달리기 (칸 이동) */
   #hurdle { justify-content:flex-start; padding:0; gap:0; }
   #hHud { position:absolute; top:max(14px, env(safe-area-inset-top)); left:50%; transform:translateX(-50%); font-size:16px; font-weight:700; z-index:2; white-space:nowrap; }
   #hHud b { font-size:30px; color:var(--accent); font-variant-numeric:tabular-nums; }
   #hTrips { margin-left:8px; color:#ff8a8a; }
-  #hCanvas { width:100%; height:56vh; display:block; margin-top:max(56px, calc(env(safe-area-inset-top) + 46px)); }
-  #hMsg { font-size:24px; height:36px; margin:6px 0; }
-  #hBtns { position:absolute; left:0; right:0; bottom:0; height:30vh; display:flex; gap:10px; padding:0 10px max(12px, env(safe-area-inset-bottom)); touch-action:none; }
-  #hBtns button { flex:1; border:none; border-radius:22px; font:inherit; font-size:44px; font-weight:900; color:#fff; display:flex; flex-direction:column;
-                  align-items:center; justify-content:center; gap:4px; box-shadow:0 8px 0 #0006; touch-action:none; }
-  #hBtns button span { font-size:24px; }
-  #hRun { background:linear-gradient(#2ee59d, #12a86a); }
-  #hJump { background:linear-gradient(#4cc9f0, #2563eb); }
-  #hBtns button.press { transform:translateY(5px); box-shadow:0 3px 0 #0006; }
-  #hJump.hint { animation:jumpHint .35s infinite alternate; }
-  @keyframes jumpHint { to { box-shadow:0 8px 0 #0006, 0 0 0 6px #ffd23f; } }
-  #hBtns.stun button { filter:grayscale(.8) brightness(.7); }
+  #hCanvas { width:100%; height:50vh; display:block; margin-top:max(58px, calc(env(safe-area-inset-top) + 48px)); }
+  #hMsg { font-size:22px; height:34px; margin:10px 0 0; white-space:nowrap; }
+  #hMsg.bad { color:#ff6b6b; }
+  /* 작고 동그란 버튼 두 개 (아래 양쪽 끝) */
+  #hBtns { position:absolute; left:0; right:0; bottom:max(22px, env(safe-area-inset-bottom)); display:flex; justify-content:space-between;
+           padding:0 8vw; pointer-events:none; touch-action:none; }
+  #hBtns button { pointer-events:auto; width:min(28vw, 118px); height:min(28vw, 118px); border-radius:50%; border:4px solid #ffffff55; font:inherit;
+                  font-size:min(9vw, 38px); font-weight:900; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center;
+                  gap:0; line-height:1.1; box-shadow:0 6px 0 #0006; touch-action:none; -webkit-tap-highlight-color:transparent; }
+  #hBtns button span { font-size:min(4.4vw, 17px); }
+  #hRun { background:radial-gradient(circle at 35% 30%, #4ff0b0, #12a86a); }
+  #hJump { background:radial-gradient(circle at 35% 30%, #6fd6ff, #2563eb); }
+  #hBtns button.press { transform:translateY(4px) scale(.96); box-shadow:0 2px 0 #0006; }
+  #hBtns.stun button { filter:grayscale(.8) brightness(.6); }
   #tapZone { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; touch-action:none; }
   #tapZone.hit { background:#ffffff0a; }
   .prog { width:80%; height:18px; background:#ffffff14; border-radius:9px; overflow:hidden; }
@@ -281,10 +283,10 @@
 
 <section id="hurdle" class="view">
   <div class="timer"></div>
-  <div id="hHud"><b id="hDist">0</b><span> / 100m</span><span id="hTrips"></span></div>
+  <div id="hHud"><b id="hDist">0</b><span> / 50칸</span><span id="hTrips"></span></div>
   <canvas id="hCanvas"></canvas>
-  <div id="hMsg" class="title">달려!!</div>
-  <div id="hBtns"><button id="hRun">🏃<span>달려!</span></button><button id="hJump">⤴️<span>점프!</span></button></div>
+  <div id="hMsg" class="title">평지는 달려! 허들은 점프!</div>
+  <div id="hBtns"><button id="hRun">🏃<span>달려</span></button><button id="hJump">⤴️<span>점프</span></button></div>
 </section>
 
 <section id="tap" class="view">
@@ -376,7 +378,7 @@ let gotMotion = false, wakeLock = null;
 let react = { phase:'wait', t0:0, sent:false };
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타! 👆', reaction:'초록색이 되면 터치! ⚡',
   rub:'손가락을 대고 좌우로 문질러! 👉👈', color:'글자 말고 네모 색깔을 골라! 🎨', tensec:'속으로 10초를 세고 멈춰! ⏱️', gauge:'꾹 누르면 올라가고, 떼면 내려가요! 📊',
-  numbers:'1 → 16, 그다음 16 → 1! 🔢', hurdle:'왼쪽 달려! · 오른쪽 점프! 🏃‍♂️' };
+  numbers:'1 → 16, 그다음 16 → 1! 🔢', hurdle:'평지는 달려! 허들은 점프! 🏃‍♂️' };
 const VIEW = { shake:'shake', tap:'tap', reaction:'reaction', rub:'rub', color:'colorgame', tensec:'tensec', gauge:'gauge', numbers:'numbers', hurdle:'hurdle' };
 const pidKey = () => 'pg_pid_' + code;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -913,7 +915,7 @@ function resetNewGames(s) {
   $('#tsTime').classList.remove('hidden'); $('#tsTime').textContent = '0.00';
   rub.id = null;
   num.boards = null; num.k = 0; num.lockUntil = 0;
-  Object.assign(hd, { pos: 0, disp: 0, airUntil: 0, airStart: 0, stunUntil: 0, lastTap: 0, step: 0, knocked: new Set(), cleared: new Set() });
+  Object.assign(hd, { pos: 0, disp: 0, stunUntil: 0, lastTap: 0, step: 0, trips: 0, streak: 0, moveAt: 0, failAt: 0 });
 }
 // 횟수 1 올리기 (흔들기·연타 외 새 게임 공용)
 function addCount(el) { localCount++; pending++; if (el) el.textContent = localCount; }
@@ -962,45 +964,43 @@ $('#nGrid').addEventListener('pointerdown', e => {
   }
 });
 
-// ---------------- 허들 달리기: 왼쪽 달리기 · 오른쪽 점프 ----------------
-const HUR = { AIR: 560, STUN: 1300 };            // 점프 체공 시간, 넘어졌을 때 멈추는 시간 (ms)
-const hd = { pos: 0, disp: 0, airUntil: 0, airStart: 0, stunUntil: 0, lastTap: 0, step: 0, knocked: new Set(), cleared: new Set(), raf: 0 };
+// ---------------- 허들 달리기: 천국의 계단처럼 한 칸씩 (평지=달려, 허들=점프) ----------------
+const HUR = { STUN: 1100 };                       // 잘못 누르면 넘어져서 멈추는 시간 (ms)
+const hd = { pos: 0, disp: 0, stunUntil: 0, lastTap: 0, step: 0, trips: 0, streak: 0, moveAt: 0, moveKind: 'run', failAt: 0, raf: 0 };
 const canRun = () => playing('hurdle') && hd.pos < st.goal && timeLeft() > 0 && serverNow() >= st.startAt;
+const isHurdle = c => (st.hurdles || []).includes(c);
 function hurdleUi() {
   $('#hDist').textContent = hd.pos;
-  $('#hTrips').textContent = hd.knocked.size ? `· 넘어짐 ${hd.knocked.size}번` : '';
+  $('#hTrips').textContent = hd.trips ? `· 넘어짐 ${hd.trips}번` : '';
 }
-function hurdleRun() {
+function hurdleMsg(t, bad) { $('#hMsg').textContent = t; $('#hMsg').classList.toggle('bad', !!bad); }
+function hurdleStep(kind) {
   if (!canRun()) return;
   const now = performance.now();
-  if (now - hd.lastTap < 25) return;
+  if (now - hd.lastTap < 45) return;
   hd.lastTap = now;
-  if (now < hd.stunUntil) return;                  // 넘어진 동안은 못 달려요
-  const next = hd.pos + 1, air = now < hd.airUntil;
-  hd.pos = next; localCount = next; pending++; hd.step++;
-  if ((st.hurdles || []).includes(next)) {
-    if (air) { hd.cleared.add(next); SND.fx.clear(); $('#hMsg').textContent = '나이스 점프! 👍'; }
-    else {
-      hd.knocked.add(next); hd.stunUntil = now + HUR.STUN; hd.airUntil = 0;
-      SND.fx.trip(); vibrate([80, 40, 200]); $('#hMsg').textContent = '으악! 넘어졌어요 😵';
-      post('/api/input', { r: code, pid: me.id, kind: 'trip' }, 4000).catch(() => {});
-    }
-  } else SND.fx.step(next / st.goal);
-  if (next >= st.goal) { finishAt = Math.round(serverNow() - st.startAt); SND.fx.finish(); vibrate(200); $('#hMsg').textContent = '🏁 완주!'; flush(); }
+  if (now < hd.stunUntil) return;                  // 넘어진 동안은 못 움직여요
+  const next = hd.pos + 1, need = isHurdle(next) ? 'jump' : 'run';
+  if (kind !== need) {                             // 잘못 누름 → 넘어짐
+    hd.stunUntil = now + HUR.STUN; hd.failAt = now; hd.trips++; hd.streak = 0;
+    SND.fx.trip(); vibrate([80, 40, 200]);
+    hurdleMsg(need === 'jump' ? '허들은 점프! 😵' : '평지는 달려! 😵', true);
+    post('/api/input', { r: code, pid: me.id, kind: 'trip' }, 4000).catch(() => {});
+    hurdleUi(); return;
+  }
+  hd.pos = next; localCount = next; pending++; hd.step++; hd.streak++; hd.moveAt = now; hd.moveKind = kind;
+  if (kind === 'jump') SND.fx.jump(); else SND.fx.step(next / st.goal);
+  if (next >= st.goal) { finishAt = Math.round(serverNow() - st.startAt); SND.fx.finish(); vibrate(200); hurdleMsg('🏁 완주!'); flush(); }
+  else hurdleMsg(hd.streak >= 5 ? `🔥 ${hd.streak}연속!` : kind === 'jump' ? '휙! 👍' : '');
   hurdleUi();
 }
-function hurdleJump() {
-  if (!canRun()) return;
-  const now = performance.now();
-  if (now < hd.stunUntil || now < hd.airUntil) return;
-  hd.airStart = now; hd.airUntil = now + HUR.AIR; SND.fx.jump();
-}
-[['#hRun', hurdleRun], ['#hJump', hurdleJump]].forEach(([sel, fn]) => {
+[['#hRun', 'run'], ['#hJump', 'jump']].forEach(([sel, kind]) => {
   const b = $(sel);
-  b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('press'); fn(); });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('press'); hurdleStep(kind); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.addEventListener(t, () => b.classList.remove('press')));
 });
 function startHurdleDraw() { if (!hd.raf) hd.raf = requestAnimationFrame(drawHurdle); }
+function rrect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function drawHurdle() {
   if (!$('#hurdle').classList.contains('on')) { hd.raf = 0; return; }
   hd.raf = requestAnimationFrame(drawHurdle);
@@ -1008,60 +1008,52 @@ function drawHurdle() {
   const W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const now = performance.now();
-  hd.disp += (hd.pos - hd.disp) * 0.3;
-  const unit = W / 8, rx = W * 0.26, ground = H * 0.8, d = hd.disp;
-  const X = m => rx + (m - d) * unit;
+  const now = performance.now(), goal = st.goal || 50;
+  hd.disp += (hd.pos - hd.disp) * 0.35;
+  const cw = W / 6.2, top = H * 0.68, th = H * 0.2, rx = cw * 1.1;      // 칸 너비, 칸 윗면 높이, 내 캐릭터 위치
+  const X = cell => rx + (cell - hd.disp) * cw;
   // 하늘 + 관중석
-  const sky = c.createLinearGradient(0, 0, 0, ground); sky.addColorStop(0, '#1b1446'); sky.addColorStop(1, '#3a2a7a');
-  c.fillStyle = sky; c.fillRect(0, 0, W, ground);
-  c.fillStyle = '#ffffff10';
-  for (let i = -1; i < 12; i++) { const x = ((i * 70 - d * unit * 0.3) % (W + 70) + W + 70) % (W + 70) - 35; c.beginPath(); c.arc(x, ground * 0.35, 24, 0, 7); c.fill(); }
-  // 트랙
-  c.fillStyle = '#c2512f'; c.fillRect(0, ground, W, H - ground);
-  c.fillStyle = '#ffffff55'; c.fillRect(0, ground, W, 3); c.fillRect(0, H - 6, W, 3);
-  // 10m 마다 표시
-  c.font = 'bold 13px system-ui'; c.textAlign = 'center';
-  for (let m = Math.floor(d / 10) * 10 - 10; m < d + 12; m += 10) {
-    if (m <= 0 || m >= st.goal) continue;
-    const x = X(m); c.fillStyle = '#ffffff40'; c.fillRect(x - 1, ground, 2, H - ground); c.fillStyle = '#ffffffaa'; c.fillText(m + 'm', x, H - 12);
-  }
-  // 결승선
-  const fx = X(st.goal);
-  if (fx < W + 20) { for (let y = 0; y < 12; y++) for (let k = 0; k < 2; k++) { c.fillStyle = (y + k) % 2 ? '#fff' : '#111'; c.fillRect(fx + k * 8, ground - 120 + y * 10, 8, 10); }
-    c.fillStyle = '#fff'; c.fillText('🏁 결승', fx + 8, ground - 128); }
-  // 허들
-  const hh = Math.min(70, H * 0.22);
-  for (const h of (st.hurdles || [])) {
-    const x = X(h) + unit * 0.15;
-    if (x < -60 || x > W + 60) continue;
-    if (hd.knocked.has(h)) {                         // 쓰러진 허들
-      c.save(); c.translate(x, ground - 6); c.rotate(-0.25); c.fillStyle = '#999'; c.fillRect(-20, -6, 44, 8); c.restore();
-      continue;
+  const sky = c.createLinearGradient(0, 0, 0, top); sky.addColorStop(0, '#1b1446'); sky.addColorStop(1, '#3a2a7a');
+  c.fillStyle = sky; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#ffffff0d';
+  for (let i = -1; i < 10; i++) { const x = ((i * 80 - hd.disp * cw * 0.3) % (W + 80) + W + 80) % (W + 80) - 40; c.beginPath(); c.arc(x, top * 0.4, 26, 0, 7); c.fill(); }
+  // 칸 (블록)
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  const stun = now < hd.stunUntil;
+  for (let k = Math.floor(hd.disp) - 1; k <= hd.disp + 6; k++) {
+    if (k < 0 || k > goal) continue;
+    const x = X(k) - cw / 2 + 3, w = cw - 6;
+    const isNext = k === hd.pos + 1;
+    c.fillStyle = k === goal ? '#ffd23f' : k % 2 ? '#c2512f' : '#d4623d';
+    rrect(c, x, top, w, th, 10); c.fill();
+    c.fillStyle = '#00000030'; c.fillRect(x, top + th - 8, w, 8);
+    if (isNext) { c.strokeStyle = stun ? '#ff4d4d' : '#ffffffcc'; c.lineWidth = 3; rrect(c, x, top, w, th, 10); c.stroke(); }
+    c.fillStyle = '#ffffffaa'; c.font = `bold ${Math.round(th * 0.32)}px system-ui`;
+    c.fillText(k === goal ? '🏁' : k === 0 ? '출발' : k, x + w / 2, top + th * 0.5);
+    if (isHurdle(k)) {                               // 허들
+      const hx = X(k), hh = Math.min(top * 0.42, cw * 0.75), hw = cw * 0.62;
+      const down = k <= hd.pos;
+      if (down) { c.globalAlpha = 0.35; }
+      c.fillStyle = '#eee'; c.fillRect(hx - hw / 2, top - hh, 5, hh); c.fillRect(hx + hw / 2 - 5, top - hh, 5, hh);
+      for (let j = 0; j < 4; j++) { c.fillStyle = j % 2 ? '#fff' : '#ff3b3b'; c.fillRect(hx - hw / 2 + j * hw / 4, top - hh - 4, hw / 4 + 0.5, 11); }
+      c.globalAlpha = 1;
     }
-    c.fillStyle = '#ddd'; c.fillRect(x - 18, ground - hh, 5, hh); c.fillRect(x + 14, ground - hh, 5, hh);
-    for (let k = 0; k < 4; k++) { c.fillStyle = k % 2 ? '#fff' : '#ff3b3b'; c.fillRect(x - 20 + k * 10, ground - hh - 4, 10, 12); }
-    const ahead = h - hd.pos;
-    if (ahead >= 1 && ahead <= 3 && now > hd.airUntil && now > hd.stunUntil) { c.fillStyle = '#ffd23f'; c.fillText('점프!', x, ground - hh - 14); }
   }
   // 내 캐릭터
-  const size = Math.min(64, H * 0.2), stun = now < hd.stunUntil, air = now < hd.airUntil;
-  let y = ground - size / 2;
-  if (air) { const t = (now - hd.airStart) / HUR.AIR; y -= Math.sin(Math.PI * t) * Math.min(130, H * 0.42); }
-  else if (!stun) y -= (hd.step % 2) * 4;
-  c.fillStyle = '#0005'; c.beginPath(); c.ellipse(rx, ground + 4, size * 0.45 * (air ? 0.6 : 1), 6, 0, 0, 7); c.fill();   // 그림자
+  const size = Math.min(cw * 0.8, top * 0.42);
+  let y = top - size / 2 - 2;
+  const t = (now - hd.moveAt) / 230;
+  if (t < 1) y -= hd.moveKind === 'jump' ? Math.sin(Math.PI * t) * Math.min(top * 0.55, cw * 1.1) : Math.sin(Math.PI * t) * 6;
+  c.fillStyle = '#0005'; c.beginPath(); c.ellipse(rx, top + 2, size * 0.42, 5, 0, 0, 7); c.fill();
   c.save(); c.translate(rx, y);
-  if (stun) c.rotate(Math.PI / 2);
+  if (stun) c.rotate(Math.PI / 2 * Math.min(1, (now - hd.failAt) / 120));
   c.fillStyle = me.hex || '#ffd23f'; c.beginPath(); c.arc(0, 0, size / 2, 0, 7); c.fill();
-  c.font = `${Math.round(size * 0.62)}px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif`; c.textBaseline = 'middle';
+  c.font = `${Math.round(size * 0.62)}px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif`;
   c.fillText(ANIMALS[me.animal] ? ANIMALS[me.animal].e : '🏃', 0, 2);
   c.restore();
-  if (stun) { c.font = '28px sans-serif'; c.fillText('💫', rx, y - size * 0.8); }
-  // 버튼 상태
-  const nextH = (st.hurdles || []).find(h => h > hd.pos && !hd.knocked.has(h));
-  $('#hJump').classList.toggle('hint', !!nextH && nextH - hd.pos <= 3 && !air && !stun && canRun());
+  if (stun) { c.font = '26px sans-serif'; c.fillText('💫', rx, y - size * 0.85); c.fillStyle = '#ff000018'; c.fillRect(0, 0, W, H); }
   $('#hBtns').classList.toggle('stun', stun);
-  if (!stun && !air && $('#hMsg').textContent.startsWith('으악')) $('#hMsg').textContent = '다시 달려!!';
+  if (!stun && $('#hMsg').classList.contains('bad') && canRun()) hurdleMsg('다시 출발!');
 }
 
 // ---------------- 문질문질: 좌우 방향이 바뀔 때마다 1회 ----------------

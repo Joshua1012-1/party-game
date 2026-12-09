@@ -94,7 +94,7 @@
   .lfill { position:absolute; left:0; top:12%; bottom:12%; border-radius:0 10px 10px 0; opacity:.75; transition:width .5s linear;
            box-shadow:0 0 12px currentColor; }
   .lane.lead .nm::before { content:'👑 '; }
-  .hmark { position:absolute; top:10%; bottom:10%; width:.5vw; margin-left:-.25vw; z-index:1; border-radius:3px;
+  .hmark { position:absolute; top:18%; bottom:18%; width:.35vw; margin-left:-.17vw; z-index:1; border-radius:3px;
            background:repeating-linear-gradient(#fff 0 6px, #ff4d4d 6px 12px); opacity:.85; }
   .hmark.numbers { background:#ffffff55; width:3px; top:0; bottom:0; }
   .runner.fall { transform:translate(-50%,-50%) rotate(90deg); filter:grayscale(.6); }
@@ -302,7 +302,7 @@
       <button class="game" data-game="tensec"><div class="ic">⏱️</div><b>10초 맞추기</b><span>3초 뒤 숨겨지는 시계, 10.00초에 멈추기</span></button>
       <button class="game" data-game="gauge"><div class="ic">📊</div><b>게이지 유지하기</b><span>꾹 눌러 게이지를 구역 안에 (30초)</span></button>
       <button class="game" data-game="numbers"><div class="ic">🔢</div><b>숫자 순서</b><span>1→16 다음 16→1, 숫자 카드를 순서대로 빨리!</span></button>
-      <button class="game" data-game="hurdle"><div class="ic">🏃‍♂️</div><b>허들 달리기</b><span>달리다가 점프! 허들에 걸리면 넘어져요</span></button>
+      <button class="game" data-game="hurdle"><div class="ic">🏃‍♂️</div><b>허들 달리기</b><span>평지는 달려, 허들은 점프! 50칸 먼저 도착</span></button>
       <button class="game tour" id="tourBtn"><div class="ic">🏆</div><div><b>종합 대회</b><span>여러 종목을 이어서! 점수 합산으로 최종 우승</span></div></button>
     </div>
   </div>
@@ -375,7 +375,7 @@ const av = (p, vh) => PG.avatar(p, Math.round(innerHeight * vh / 100));   // 화
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타하세요! 👆', reaction:'초록색이 되면 바로 터치! ⚡',
   rub:'손가락을 대고 좌우로 문질러요! 👉👈', color:'글자에 속지 말고 네모 색깔을 고르세요! 🎨', tensec:'속으로 10초를 세고 멈추세요! ⏱️', gauge:'꾹 누르면 올라가고 떼면 내려가요! 구역 안에 유지! 📊',
-  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', hurdle:'왼쪽 버튼으로 달리고, 허들 앞에서 오른쪽 버튼으로 점프! 🏃‍♂️' };
+  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', hurdle:'다음 칸이 평지면 달려, 허들이면 점프! 틀리면 넘어져요 🏃‍♂️' };
 
 let room = null, cfg = null, es = null, offset = 0;
 let players = [], scores = {}, st = { state:'lobby' };
@@ -631,7 +631,7 @@ function renderArena(reset) {
       const sc = p.score || 0;
       const val = p.finishedAt != null ? '🏁 ' + (p.finishedAt / 1000).toFixed(1) + 's'
         : st.game === 'numbers' ? (sc < 16 ? `⬆️ ${sc}/16` : `⬇️ ${sc - 16}/16`)
-        : st.game === 'hurdle' ? `${sc}m` : sc;
+        : st.game === 'hurdle' ? `${sc}칸` : sc;
       return `<div class="row lane ${p.finishedAt != null ? 'done' : ''} ${lead ? 'lead' : ''}"><div class="nm">${esc(p.name)}</div>
         <div class="track">${hurdleMarks}<div class="lfill" style="width:calc(${pct}% * 0.94 + 3%);background:${p.hex};color:${p.hex}"></div>
           <div class="runner ${p.trip ? 'fall' : ''}" style="left:calc(${pct}% * 0.94 + 3%)">${av(p, shown.length > 8 ? 5 : 6.5)}${p.trip ? '<span class="dizzy">💫</span>' : ''}</div></div>
