@@ -30,7 +30,7 @@ const GAMES = {
   color:    { name: '색깔 맞추기',     type: 'count', duration: 30000, maxPerSec: 4, unit: '개 정답' },
   tensec:   { name: '10초 맞추기',     type: 'timing', duration: 20000, target: 10000, showUntil: 3000 },
   gauge:    { name: '게이지 유지하기', type: 'hold', duration: 30000, phases: 3 },
-  numbers:  { name: '숫자 순서',       type: 'race', duration: 60000, maxPerSec: 10, goal: 32, unit: '장' },   // 1→16 다음 16→1 (총 32장)
+  numbers:  { name: '숫자 순서',       type: 'race', duration: 35000, maxPerSec: 10, goal: 32, unit: '장' },   // 1→16 다음 16→1 (총 32장)
   hurdle:   { name: '허들 달리기',     type: 'race', duration: 40000, maxPerSec: 12, goal: 50, unit: '칸' },     // 천국의 계단처럼 50칸: 평지=달려, 허들=점프
 };
 const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle'];
@@ -55,6 +55,8 @@ const toAll = (room, ev, data) => { toHost(room, ev, data); toPlayers(room, ev, 
 
 // 최근 15초 안에 연결돼 있었으면 '접속 중'으로 본다 (데이터가 잠깐 끊겨도 게임에서 빠지지 않게)
 const isActive = p => !!p.conn || Date.now() - p.lastSeen < 15000;
+// 게임 도중 나간 사람 (연결이 끊긴 지 3초 넘음) → 팀 평균에서 뺌
+const leftGame = p => !p.conn && Date.now() - (p.lastSeen || 0) > 3000;
 
 const look = p => ({ animal: p.animal, color: p.color, team: p.team, hex: p.hex });   // 동물·색·팀 정보
 const playerList = room => [...room.players.values()]
@@ -243,7 +245,7 @@ function endGame(room) {
   room.teamResults = null;
   if (room.mode === 'team') {
     const teams = TEAMS.slice(0, room.teamCount).map((t, i) => {
-      const members = sorted.filter(p => p.team === i);
+      const members = sorted.filter(p => p.team === i && !leftGame(p));     // 중간에 나간 사람은 평균에서 제외
       if (!members.length) return null;
       const avg = members.reduce((s, p) => s + teamValue(g, p), 0) / members.length;
       const best = members[0];
