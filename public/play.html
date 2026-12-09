@@ -11,6 +11,7 @@
 <script src="/animals.js"></script>
 <script src="/sound.js"></script>
 <script src="/games.js"></script>
+<script src="/fx.js"></script>
 <style>
   :root { --bg:#12101f; --card:#1e1a33; --line:#2e2850; --text:#f4f1ff; --dim:#9a93c0; --accent:#ffd23f; --me:#ffd23f; }
   * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
@@ -107,7 +108,6 @@
   #gNext.on { animation:blink .5s infinite; }
   @keyframes blink { 50% { opacity:.9 } }
   #gBar.in #gFill { background:#2ee59d; opacity:1; }
-  #gaugeZone.press { background:#ffffff08; }
   /* 글씨 영역 크기를 고정해서 문구가 바뀌어도 게이지 막대가 움직이지 않게 */
   .ginfo { display:flex; flex-direction:column; gap:10px; align-items:flex-start; text-align:left; width:44vw; flex:none; word-break:keep-all; }
   .ginfo .big2 { font-size:12vw; font-weight:900; font-variant-numeric:tabular-nums; line-height:1; }
@@ -140,6 +140,14 @@
   #rank { font-size:30vw; color:var(--accent); line-height:1; font-weight:900; }
   .tourbox { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 20px; font-size:18px; line-height:1.6; max-width:320px; }
   .tourbox b { color:var(--accent); }
+  #fWait, #fShow { display:flex; flex-direction:column; align-items:center; gap:14px; }
+  #fWait .drum { font-size:96px; line-height:1; animation:drumBeat .16s infinite alternate; }
+  @keyframes drumBeat { from { transform:scale(1) rotate(-6deg); } to { transform:scale(1.12) rotate(6deg); } }
+  #final.wait #fShow, #final:not(.wait) #fWait { display:none; }
+  #final.reveal #fShow { animation:revealPop .7s cubic-bezier(.2,1.7,.4,1) both; }
+  @keyframes revealPop { from { transform:scale(.3); opacity:0; } }
+  #final.champ #fRank { text-shadow:0 0 30px #ffd23f; animation:champGlow 1s ease-in-out infinite alternate; }
+  @keyframes champGlow { to { transform:scale(1.08); } }
   #fRank { font-size:26vw; color:var(--accent); line-height:1; font-weight:900; }
   .hint { font-size:14px; color:var(--dim); max-width:320px; line-height:1.5; }
   .sensor { font-size:14px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 14px; max-width:320px; line-height:1.5; }
@@ -273,11 +281,18 @@
 </section>
 
 <section id="final" class="view">
-  <div class="dim title" style="font-size:24px">🏆 종합 대회 최종 결과</div>
-  <div style="position:relative"><span class="meAva" data-size="110"></span><div id="fMedal" style="position:absolute;right:-24px;bottom:-12px;font-size:56px;line-height:1"></div></div>
-  <div id="fRank"></div>
-  <div class="title" id="fTotal" style="font-size:28px"></div>
-  <div class="tourbox" id="fPer"></div>
+  <div id="fWait">
+    <div class="drum">🥁</div>
+    <div class="title" id="fWaitTxt" style="font-size:26px">최종 순위 발표 중…</div>
+    <div class="dim" style="font-size:16px">진행자 화면을 봐주세요! 👀</div>
+  </div>
+  <div id="fShow">
+    <div class="dim title" style="font-size:24px">🏆 종합 대회 최종 결과</div>
+    <div style="position:relative"><span class="meAva" data-size="110"></span><div id="fMedal" style="position:absolute;right:-24px;bottom:-12px;font-size:56px;line-height:1"></div></div>
+    <div id="fRank"></div>
+    <div class="title" id="fTotal" style="font-size:28px"></div>
+    <div class="tourbox" id="fPer"></div>
+  </div>
 </section>
 
 <script>
@@ -511,15 +526,13 @@ function phoneSound() {
     // 10초 맞추기는 박자로 셀 수 있어서 음악 없음, 순발력은 긴장감 있는 소리
     return st.type === 'timing' ? SND.stopBgm() : SND.playBgm(st.type === 'reaction' ? 'tense' : 'game');
   }
-  if (st.state === 'result' || st.state === 'final') {
-    SND.stopBgm(); const at = st.state;
-    setTimeout(() => st.state === at && SND.playBgm('lobby'), at === 'final' ? 5000 : 3500);
-  }
+  if (st.state === 'result' || st.state === 'final') SND.stopBgm();   // 결과 화면은 음악 없이 팡파레만
 }
 setInterval(() => $('#sndHint').classList.toggle('on', !!me && !SND.isMuted() && !SND.isReady()), 500);
 
 function onState(s) {
   const prev = st; st = s;
+  if (s.state !== 'final' && finalKey !== null) { finalTimers.forEach(clearTimeout); finalTimers = []; finalKey = null; FX.clear(); }
   setTimeout(phoneSound, 0);
   const newRound = s.state === 'countdown' || (s.state === 'playing' && prev.startAt !== s.startAt);
   if (newRound && prev.startAt !== s.startAt) {
@@ -627,9 +640,7 @@ function showFinal() {
     $('#fRank').textContent = `${mt.rank}위`;
     $('#fTotal').textContent = `${mt.e} ${mt.n} · 총 ${mt.total}점`;
     $('#fPer').innerHTML = (t.order || []).map((g, i) => `${g} <b>${mt.per[i] != null ? mt.per[i] + '점' : '-'}</b>`).join('<br>');
-    if (mt.rank === 1) vibrate([200, 80, 200, 80, 600]);
-    if (resultSoundFor !== 'final' + st.startAt) { resultSoundFor = 'final' + st.startAt; mt.rank === 1 ? SND.fx.win() : SND.fx.fanfare(); }
-    return show('final');
+    return finalReveal(mt.rank);
   }
   const s = t.standings || [];
   const mine = s.find(e => e.id === me.id);
@@ -638,9 +649,35 @@ function showFinal() {
   $('#fRank').textContent = `${mine.rank}위`;
   $('#fTotal').textContent = `총 ${mine.total}점 · ${s.length}명 중`;
   $('#fPer').innerHTML = (t.order || []).map((g, i) => `${g} <b>${mine.per[i] != null ? mine.per[i] + '점' : '불참'}</b>`).join('<br>');
-  if (mine.rank === 1) vibrate([200, 80, 200, 80, 600]);
-  if (resultSoundFor !== 'final' + st.startAt) { resultSoundFor = 'final' + st.startAt; mine.rank === 1 ? SND.fx.win() : SND.fx.fanfare(); }
+  finalReveal(mine.rank);
+}
+// 최종 발표 연출 (진행자 화면과 같은 시각): 두구두구 → 내 순위가 공개되는 순간 같이 터짐
+// 3위는 3위 공개 때, 2위는 2위 공개 때, 1위와 나머지는 1위 공개 때
+const FINAL_T = { r3: 2600, r2: 3900, roll2: 5000, r1: 6400, end: 9500 };
+let finalKey = null, finalTimers = [];
+function finalReveal(rank) {
+  const fin = $('#final');
   show('final');
+  if (finalKey === st.finalAt) return;
+  finalKey = st.finalAt; finalTimers.forEach(clearTimeout); finalTimers = [];
+  fin.classList.remove('reveal', 'champ');
+  const el = serverNow() - (st.finalAt || 0);
+  const myT = rank === 3 ? FINAL_T.r3 : rank === 2 ? FINAL_T.r2 : FINAL_T.r1;
+  const open = () => { fin.classList.remove('wait'); fin.classList.add('reveal'); if (rank === 1) fin.classList.add('champ'); };
+  if (!st.finalAt || el > FINAL_T.end) { open(); return; }
+  fin.classList.add('wait');
+  const at = (ms, fn) => finalTimers.push(setTimeout(fn, Math.max(0, ms - el)));
+  at(0, () => { $('#fWaitTxt').textContent = '최종 순위 발표 중…'; SND.fx.bigDrumroll(2.4); vibrate(80); });
+  if (rank > 3 || rank === 1) at(FINAL_T.r3, () => $('#fWaitTxt').textContent = '두구두구… 🤞');
+  at(FINAL_T.roll2, () => { if (rank === 1 || rank > 3) { $('#fWaitTxt').textContent = '대망의 1위는…!'; SND.fx.bigDrumroll(1.35); } });
+  at(myT, () => {
+    open();
+    if (rank === 1) { SND.fx.champion(); FX.flash('#fff6d0'); FX.celebrate(6, 0.9); vibrate([300, 100, 300, 100, 800]); }
+    else if (rank <= 3) { SND.fx.reveal(rank); FX.confetti(110, { x: 0.5, y: 0.6 }); vibrate([150, 80, 300]); }
+    else { SND.fx.fanfare(); SND.fx.cheer(4); FX.confetti(90); vibrate(200); }
+  });
+  // 1위가 공개될 때는 2·3위 폰에서도 박수와 꽃가루
+  if (rank === 2 || rank === 3) at(FINAL_T.r1, () => { SND.fx.cheer(5); FX.confetti(80); });
 }
 
 function updateMuteBtn() { $('#muteBtn').textContent = SND.isMuted() ? '🔇' : '🔊'; }

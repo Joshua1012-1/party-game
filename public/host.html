@@ -9,6 +9,7 @@
 <script src="/animals.js"></script>
 <script src="/sound.js"></script>
 <script src="/games.js"></script>
+<script src="/fx.js"></script>
 <!-- 글꼴은 없어도 화면이 바로 뜨도록 비동기로 불러옴 -->
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -162,9 +163,40 @@
   .standings .tt { color:var(--accent); font-weight:900; font-variant-numeric:tabular-nums; }
   .standings .plus { color:var(--green); font-size:1.7vh; width:4vw; text-align:right; }
   .standings .more { color:var(--dim); font-size:1.8vh; }
-  #final { flex-direction:column; align-items:center; gap:2vh; }
+  #final { flex-direction:column; align-items:center; gap:2vh; position:relative; overflow:hidden; }
+  /* 최종 발표 연출 */
+  #final > * { position:relative; z-index:1; }
+  #fRays { position:absolute !important; z-index:0 !important; left:50%; top:58%; width:220vmax; height:220vmax; margin:-110vmax 0 0 -110vmax; opacity:0; pointer-events:none;
+           background:repeating-conic-gradient(from 0deg, #ffd23f22 0deg 8deg, transparent 8deg 20deg); transition:opacity 1.2s; animation:spin 30s linear infinite; }
+  #final.champ #fRays { opacity:1; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #fDrum { font-size:6vh; font-weight:900; color:var(--accent); height:8vh; display:flex; align-items:center; }
+  #fDrum.beat { animation:drumBeat .18s infinite alternate; }
+  @keyframes drumBeat { from { transform:scale(1) rotate(-2deg); } to { transform:scale(1.08) rotate(2deg); } }
+  #final .pod { opacity:0; transform:translateY(8vh) scale(.6); }
+  #final .pod .block { animation:none; }
+  #final .pod.show { opacity:1; transform:none; transition:transform .7s cubic-bezier(.2,1.7,.4,1), opacity .25s; }
+  #final .pod.show .block { animation:rise .7s ease-out both; }
+  #final .pod.r1.show { filter:drop-shadow(0 0 4vh #ffd23fcc); }
+  #final .pod.r1::before { content:'👑'; font-size:6.5vh; line-height:1; margin-bottom:-1.5vh; animation:bob 1s ease-in-out infinite alternate;
+                           font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
+  @keyframes bob { to { transform:translateY(-1.2vh) rotate(6deg); } }
+  #final.champ .pod.r1 .who { font-size:4.4vh; }
+  #fRest, #fActions { opacity:0; transition:opacity .8s; pointer-events:none; }
+  #fRest.on, #fActions.on { opacity:1; pointer-events:auto; }
   #final h2 { font-size:6vh; }
-  #final .podium { height:46vh; }
+  #final .podium { height:auto; min-height:44vh; }
+  #final .pod.r1 .block { height:20vh; } #final .pod.r2 .block { height:14vh; } #final .pod.r3 .block { height:10vh; }
+  #final .pod .block { font-size:6vh; padding-top:1.4vh; }
+  /* 두구두구 동안 무대 조명이 좌우로 훑음 */
+  #fSpot { position:absolute !important; z-index:0 !important; inset:0; pointer-events:none; opacity:0; transition:opacity .6s; }
+  #final.drumming #fSpot { opacity:1; }
+  #fSpot i { position:absolute; bottom:-10vh; width:34vw; height:110vh; transform-origin:50% 100%;
+             background:linear-gradient(to top, #fff3 0%, #fff1 60%, transparent); clip-path:polygon(40% 100%, 60% 100%, 100% 0, 0 0); }
+  #fSpot i:nth-child(1) { left:5vw; animation:sweepL 1.6s ease-in-out infinite alternate; }
+  #fSpot i:nth-child(2) { right:5vw; animation:sweepR 1.6s ease-in-out infinite alternate; }
+  @keyframes sweepL { from { transform:rotate(-25deg); } to { transform:rotate(30deg); } }
+  @keyframes sweepR { from { transform:rotate(25deg); } to { transform:rotate(-30deg); } }
   #fRest { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; max-width:90%; max-height:18vh; overflow:auto; }
   /* 모드 선택 */
   #mode { flex-direction:column; align-items:center; justify-content:center; gap:4vh; }
@@ -296,10 +328,13 @@
 </section>
 
 <section id="final" class="view">
+  <div id="fRays"></div>
+  <div id="fSpot"><i></i><i></i></div>
   <h2 class="title" id="finalTitle">🏆 종합 대회 최종 결과</h2>
+  <div id="fDrum"></div>
   <div class="podium" id="fPodium"></div>
   <div id="fRest"></div>
-  <div class="actions">
+  <div class="actions" id="fActions">
     <button class="btn" id="newTourBtn">새 대회 시작</button>
     <button class="btn ghost" id="fLobbyBtn">대기실로</button>
   </div>
@@ -447,8 +482,8 @@ function soundForState() {
     // 10초 맞추기는 음악 박자로 시간을 셀 수 있어서 음악 없음, 순발력은 긴장감 있는 소리
     if (st.type === 'timing') SND.stopBgm(); else SND.playBgm(st.type === 'reaction' ? 'tense' : 'game');
   }
-  if (st.state === 'result') { SND.stopBgm(); SND.fx.whistle(); setTimeout(() => SND.fx.fanfare(), 700); setTimeout(() => st.state === 'result' && SND.playBgm('lobby'), 3500); }
-  if (st.state === 'final') { SND.stopBgm(); SND.fx.win(); setTimeout(() => st.state === 'final' && SND.playBgm('lobby'), 5000); }
+  if (st.state === 'result') { SND.stopBgm(); SND.fx.whistle(); setTimeout(() => SND.fx.fanfare(), 700); }   // 결과 화면은 음악 없이 팡파레만
+  if (st.state === 'final') SND.stopBgm();            // 최종 발표 소리는 renderFinal 의 연출에서
 }
 function updateMuteBtn() { $('#muteBtn').textContent = SND.isMuted() ? '🔇' : '🔊'; }
 $('#muteBtn').onclick = e => { e.stopPropagation(); SND.unlock(); SND.setMuted(!SND.isMuted()); updateMuteBtn(); $('#muteBtn').classList.remove('hint'); };
@@ -465,6 +500,7 @@ function onState() {
   if (st.state === 'countdown') { scores = {}; reactGo = false; lastCd = null; $('#cdGame').textContent = tag + st.gameName; $('#cdHint').textContent = HINT[st.game]; show('countdown'); }
   if (st.state === 'playing') { $('#playTitle').textContent = tag + st.gameName; show('play'); renderArena(true); }
   if (st.state === 'result') { renderResult(); show('result'); }
+  if (st.state !== 'final' && finalKey !== null) { finalTimers.forEach(clearTimeout); finalTimers = []; finalKey = null; FX.clear(); }
   if (st.state === 'final') { renderFinal(); show('final'); }
 }
 
@@ -637,7 +673,32 @@ function renderFinal() {
     $('#finalTitle').textContent = '🏆 종합 대회 최종 결과';
     renderPodium($('#fPodium'), $('#fRest'), t.standings || [], p => `총 ${p.total}점`);
   }
-  confetti();
+  finalShow();
+}
+// 최종 순위 발표 연출: 두구두구 → 3위 → 2위 → 두구두구 → 1위 (쾅! 팡파레 + 박수 + 폭죽)
+// 진행자 화면과 모든 폰이 서버의 발표 시각(finalAt)에 맞춰 같은 순간에 터짐
+let finalKey = null, finalTimers = [];
+const FINAL_T = { r3: 2600, r2: 3900, roll2: 5000, r1: 6400, rest: 8400, end: 9500 };
+function finalShow() {
+  const fin = $('#final'), pod = r => $(`#fPodium .pod.r${r}`);
+  const showPod = r => { const p = pod(r); if (p) p.classList.add('show'); return !!p; };
+  const drum = (txt, beat) => { $('#fDrum').textContent = txt; $('#fDrum').classList.toggle('beat', !!beat); };
+  const restOn = () => { $('#fRest').classList.add('on'); $('#fActions').classList.add('on'); };
+  if (finalKey === st.finalAt) { [1, 2, 3].forEach(r => fin.dataset['r' + r] && showPod(r)); return; }   // 다시 그려도 공개 상태 유지
+  finalKey = st.finalAt; finalTimers.forEach(clearTimeout); finalTimers = [];
+  fin.classList.remove('champ', 'drumming'); $('#fRest').classList.remove('on'); $('#fActions').classList.remove('on');
+  [1, 2, 3].forEach(r => delete fin.dataset['r' + r]);
+  const el = Date.now() + offset - (st.finalAt || 0);
+  const mark = r => { fin.dataset['r' + r] = 1; return showPod(r); };
+  if (!st.finalAt || el > FINAL_T.end) { [1, 2, 3].forEach(mark); fin.classList.add('champ'); drum(''); restOn(); return; }
+  const at = (ms, fn) => finalTimers.push(setTimeout(fn, Math.max(0, ms - el)));
+  fin.classList.add('drumming');
+  at(0, () => { drum('🥁 최종 순위 발표!', true); SND.fx.bigDrumroll(2.4); });
+  at(FINAL_T.r3, () => { if (mark(3)) { SND.fx.reveal(3); FX.confetti(50, { x: 0.68, y: 0.75 }); } drum('2위는…?', false); });
+  at(FINAL_T.r2, () => { if (mark(2)) { SND.fx.reveal(2); FX.confetti(60, { x: 0.32, y: 0.72 }); } drum('🥁 대망의 1위는…!', true); });
+  at(FINAL_T.roll2, () => SND.fx.bigDrumroll(1.35));
+  at(FINAL_T.r1, () => { mark(1); drum('🎉 축하합니다! 🎉', false); fin.classList.remove('drumming'); fin.classList.add('champ'); FX.flash('#fff6d0'); SND.fx.champion(); FX.celebrate(7, 1.2); });
+  at(FINAL_T.rest, restOn);
 }
 function confetti() {
   const em = ['🎉', '🎊', '✨', '🏆', '⭐'];
