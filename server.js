@@ -31,7 +31,7 @@ const GAMES = {
   tensec:   { name: '10초 맞추기',     type: 'timing', duration: 20000, target: 10000, showUntil: 3000 },
   gauge:    { name: '게이지 유지하기', type: 'hold', duration: 30000, phases: 3 },
   numbers:  { name: '숫자 순서',       type: 'race', duration: 60000, maxPerSec: 10, goal: 32, unit: '장' },   // 1→16 다음 16→1 (총 32장)
-  hurdle:   { name: '허들 달리기',     type: 'race', duration: 40000, maxPerSec: 16, goal: 100, unit: 'm' },
+  hurdle:   { name: '허들 달리기',     type: 'race', duration: 40000, maxPerSec: 12, goal: 50, unit: '칸' },     // 천국의 계단처럼 50칸: 평지=달려, 허들=점프
 };
 const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle'];
 const { ANIMALS, COLORS, TEAMS } = require('./public/animals.js');   // 동물 100종, 색상 20가지, 팀 10개
@@ -104,6 +104,23 @@ function endSoon(room, ms) {
 }
 
 // ---------------- 게임 진행 ----------------
+// 허들 코스: 불규칙하게 — 허들이 연달아 2~3개 나오기도, 평지가 길게 이어지기도
+// (첫 2칸·마지막 칸은 평지, 허들은 최대 3연속, 평지는 최대 5연속)
+function makeCourse(n) {
+  for (let tries = 0; tries < 50; tries++) {
+    const out = []; let runH = 0, runF = 0;
+    for (let c = 1; c <= n; c++) {
+      let h = c > 2 && c < n && Math.random() < 0.42;
+      if (runH >= 3) h = false;
+      if (runF >= 5 && c > 2 && c < n) h = true;
+      if (h) { out.push(c); runH++; runF = 0; } else { runF++; runH = 0; }
+    }
+    const pairs = out.filter((c, i) => out[i + 1] === c + 1).length;
+    if (out.length >= n * 0.34 && out.length <= n * 0.48 && pairs >= 3) return out;   // 적당한 개수 + 연속 허들 포함
+  }
+  return Array.from({ length: n }, (_, i) => i + 1).filter(c => c > 2 && c < n && c % 3 === 0);
+}
+
 function startGame(room, gameId) {
   const g = GAMES[gameId];
   if (!g) return false;
@@ -119,10 +136,7 @@ function startGame(room, gameId) {
     });
   }
   let hurdles = null;
-  if (gameId === 'hurdle') {           // 허들 위치 (모두 같은 코스): 10~13m에서 시작해 8~12m 간격
-    hurdles = [];
-    for (let x = 10 + Math.floor(Math.random() * 4); x <= g.goal - 6; x += 8 + Math.floor(Math.random() * 5)) hurdles.push(x);
-  }
+  if (gameId === 'hurdle') hurdles = makeCourse(g.goal);   // 허들 칸 번호 (모두 같은 코스)
   Object.assign(room, {
     game: gameId, state: 'countdown', results: null, teamResults: null, goAt: null, endingSoon: false, zones, hurdles,
     seed: Math.floor(Math.random() * 2 ** 31),       // 색깔 맞추기: 모두 같은 문제를 풀도록 같은 번호를 나눠줌
@@ -166,7 +180,7 @@ function label(g, p) {
   switch (g.type) {
     case 'count': return `${p.score}${g.unit}`;
     case 'hold': return `${(p.score / 1000).toFixed(1)}초 유지`;
-    case 'race': return (p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(2)}초 완주` : `${p.score} / ${g.goal}${g.unit === 'm' ? 'm' : ''}`)
+    case 'race': return (p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(2)}초 완주` : `${p.score} / ${g.goal}${g.unit === '칸' ? '칸' : ''}`)
       + (p.trips ? ` · 넘어짐 ${p.trips}번` : '');
     case 'reaction': return p.falseStart ? '부정출발' : p.reaction == null ? '무응답' : `${p.reaction}ms`;
     case 'timing': {
