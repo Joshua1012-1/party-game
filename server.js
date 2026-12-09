@@ -73,7 +73,7 @@ function stateMsg(room) {
   return {
     state: room.state, game: room.game, gameName: g.name, type: g.type, goal: g.goal, unit: g.unit,
     target: g.target, showUntil: g.showUntil, zones: room.zones, seed: room.seed, phaseMs: g.phases ? g.duration / g.phases : null,
-    startAt: room.startAt, endAt: room.endAt, go: !!room.goAt, serverNow: Date.now(),
+    startAt: room.startAt, endAt: room.endAt, go: !!room.goAt, serverNow: Date.now(), finalAt: room.state === 'final' ? room.finalAt : null,
     results: room.results, teamResults: room.teamResults,
     flushMs: flushMsFor(room), tour: tourInfo(room), mode: room.mode, teams: teamsInfo(room),
   };
@@ -290,7 +290,7 @@ function nextTourGame(room, skipIntro) {
   if (!t || room.state !== 'result') return false;
   if (t.idx < t.order.length - 1) { t.idx++; return skipIntro ? startGame(room, t.order[t.idx]) : showIntro(room, t.order[t.idx]); }
   t.done = true;                          // 마지막 게임까지 끝 → 최종 결과
-  room.state = 'final';
+  room.state = 'final'; room.finalAt = Date.now();     // 최종 발표 시작 시각 (진행자·폰 연출을 같은 시간에 맞춤)
   room.results = null; room.teamResults = null;
   toAll(room, 'state', stateMsg(room));
   return true;
