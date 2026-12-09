@@ -657,7 +657,7 @@ function onState(s) {
       if (me.reacted) { react.sent = true; setReact('done', '기록 완료', '결과를 기다려 주세요'); }
       if (s.game === 'gauge') gauge.hold = me.score || 0;
       if (s.game === 'numbers') numStart(me.score || 0);
-      if (s.game === 'hurdle') hd.pos = hd.disp = me.score || 0;
+      if (s.game === 'hurdle') hd.pos = hd.disp = hd.from = me.score || 0;
       if (s.game === 'tensec' && me.stopMs != null) tsDone(me.stopMs);
     }
   }
@@ -699,7 +699,7 @@ function onState(s) {
     if (st.game === 'tensec') show('tensec');
     if (st.game === 'gauge') { renderGauge(); show('gauge'); }
     if (st.game === 'numbers') { if (!num.boards) numStart(localCount); renderNumbers(); show('numbers'); }
-    if (st.game === 'hurdle') { if (hd.pos < localCount) hd.pos = hd.disp = localCount; hurdleUi(); show('hurdle'); startHurdleDraw(); }
+    if (st.game === 'hurdle') { if (hd.pos < localCount) hd.pos = hd.disp = hd.from = localCount; hurdleUi(); show('hurdle'); startHurdleDraw(); }
     return;
   }
   if (st.state === 'result') {
@@ -915,7 +915,7 @@ function resetNewGames(s) {
   $('#tsTime').classList.remove('hidden'); $('#tsTime').textContent = '0.00';
   rub.id = null;
   num.boards = null; num.k = 0; num.lockUntil = 0;
-  Object.assign(hd, { pos: 0, disp: 0, stunUntil: 0, lastTap: 0, step: 0, trips: 0, streak: 0, moveAt: 0, failAt: 0 });
+  Object.assign(hd, { pos: 0, disp: 0, from: 0, stunUntil: 0, lastTap: 0, step: 0, trips: 0, streak: 0, moveAt: 0, failAt: 0 });
 }
 // 횟수 1 올리기 (흔들기·연타 외 새 게임 공용)
 function addCount(el) { localCount++; pending++; if (el) el.textContent = localCount; }
@@ -966,7 +966,8 @@ $('#nGrid').addEventListener('pointerdown', e => {
 
 // ---------------- 허들 달리기: 천국의 계단처럼 한 칸씩 (평지=달려, 허들=점프) ----------------
 const HUR = { STUN: 1100 };                       // 잘못 누르면 넘어져서 멈추는 시간 (ms)
-const hd = { pos: 0, disp: 0, stunUntil: 0, lastTap: 0, step: 0, trips: 0, streak: 0, moveAt: 0, moveKind: 'run', failAt: 0, raf: 0 };
+const hd = { pos: 0, disp: 0, from: 0, stunUntil: 0, lastTap: 0, step: 0, trips: 0, streak: 0, moveAt: 0, moveKind: 'run', failAt: 0, raf: 0 };
+const HOP_MS = 220;                                // 한 칸 이동(점프) 시간
 const canRun = () => playing('hurdle') && hd.pos < st.goal && timeLeft() > 0 && serverNow() >= st.startAt;
 const isHurdle = c => (st.hurdles || []).includes(c);
 function hurdleUi() {
@@ -988,6 +989,7 @@ function hurdleStep(kind) {
     post('/api/input', { r: code, pid: me.id, kind: 'trip' }, 4000).catch(() => {});
     hurdleUi(); return;
   }
+  hd.from = hd.disp;                               // 지금 보이는 위치에서 다음 칸까지 이어서 이동
   hd.pos = next; localCount = next; pending++; hd.step++; hd.streak++; hd.moveAt = now; hd.moveKind = kind;
   if (kind === 'jump') SND.fx.jump(); else SND.fx.step(next / st.goal);
   if (next >= st.goal) { finishAt = Math.round(serverNow() - st.startAt); SND.fx.finish(); vibrate(200); hurdleMsg('🏁 완주!'); flush(); }
@@ -1009,7 +1011,10 @@ function drawHurdle() {
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
   const now = performance.now(), goal = st.goal || 50;
-  hd.disp += (hd.pos - hd.disp) * 0.35;
+  // 한 칸 이동: 점프는 일정한 속도로(허들 바로 위에서 가장 높이), 달리기는 부드럽게
+  const mt = Math.min(1, (now - hd.moveAt) / HOP_MS);
+  hd.disp = hd.from + (hd.pos - hd.from) * (hd.moveKind === 'jump' ? mt : 1 - (1 - mt) * (1 - mt));
+  if (mt >= 1) hd.from = hd.pos;
   const cw = W / 6.2, top = H * 0.68, th = H * 0.2, rx = cw * 1.1;      // 칸 너비, 칸 윗면 높이, 내 캐릭터 위치
   const X = cell => rx + (cell - hd.disp) * cw;
   // 하늘 + 관중석
@@ -1030,9 +1035,9 @@ function drawHurdle() {
     if (isNext) { c.strokeStyle = stun ? '#ff4d4d' : '#ffffffcc'; c.lineWidth = 3; rrect(c, x, top, w, th, 10); c.stroke(); }
     c.fillStyle = '#ffffffaa'; c.font = `bold ${Math.round(th * 0.32)}px system-ui`;
     c.fillText(k === goal ? '🏁' : k === 0 ? '출발' : k, x + w / 2, top + th * 0.5);
-    if (isHurdle(k)) {                               // 허들
-      const hx = X(k), hh = Math.min(top * 0.42, cw * 0.75), hw = cw * 0.62;
-      const down = k <= hd.pos;
+    if (isHurdle(k)) {                               // 허들: k번 칸 바로 앞(칸과 칸 사이)에 세움 → 넘으면 k번 칸에 착지
+      const hx = X(k) - cw / 2, hh = Math.min(top * 0.42, cw * 0.75), hw = cw * 0.5;
+      const down = k - 0.5 < hd.disp - 0.08;         // 캐릭터가 실제로 넘어간 뒤에 흐리게
       if (down) { c.globalAlpha = 0.35; }
       c.fillStyle = '#eee'; c.fillRect(hx - hw / 2, top - hh, 5, hh); c.fillRect(hx + hw / 2 - 5, top - hh, 5, hh);
       for (let j = 0; j < 4; j++) { c.fillStyle = j % 2 ? '#fff' : '#ff3b3b'; c.fillRect(hx - hw / 2 + j * hw / 4, top - hh - 4, hw / 4 + 0.5, 11); }
@@ -1040,10 +1045,9 @@ function drawHurdle() {
     }
   }
   // 내 캐릭터
-  const size = Math.min(cw * 0.8, top * 0.42);
+  const size = Math.min(cw * 0.62, top * 0.4);       // 칸 안에 쏙 (앞 허들과 겹치지 않게)
   let y = top - size / 2 - 2;
-  const t = (now - hd.moveAt) / 230;
-  if (t < 1) y -= hd.moveKind === 'jump' ? Math.sin(Math.PI * t) * Math.min(top * 0.55, cw * 1.1) : Math.sin(Math.PI * t) * 6;
+  if (mt < 1) y -= hd.moveKind === 'jump' ? Math.sin(Math.PI * mt) * Math.min(top * 0.6, cw * 1.15) : Math.sin(Math.PI * mt) * 6;
   c.fillStyle = '#0005'; c.beginPath(); c.ellipse(rx, top + 2, size * 0.42, 5, 0, 0, 7); c.fill();
   c.save(); c.translate(rx, y);
   if (stun) c.rotate(Math.PI / 2 * Math.min(1, (now - hd.failAt) / 120));
@@ -1207,7 +1211,7 @@ async function flush() {
       $('#tapMsg').textContent = '조금만 더!!';
     }
     if (playing('hurdle') && finishAt != null && myRound === roundId && !j.finished && j.score < st.goal && timeLeft() > 0) {
-      finishAt = null; localCount = hd.pos = j.score; $('#hMsg').textContent = '조금만 더!!';
+      finishAt = null; localCount = hd.pos = hd.from = j.score; $('#hMsg').textContent = '조금만 더!!';
     }
   } catch (_) { if (myRound === roundId) pending += n; }   // 실패하면 다음에 다시 보냄
   sending = false;
