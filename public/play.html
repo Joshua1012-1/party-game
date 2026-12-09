@@ -9,10 +9,13 @@
 <!-- 오래된 기기에서 일부 동물 이모지가 안 보일 때를 위한 대체 글꼴 (없어도 동작) -->
 <link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <script src="/animals.js"></script>
+<script src="/sound.js"></script>
 <style>
   :root { --bg:#12101f; --card:#1e1a33; --line:#2e2850; --text:#f4f1ff; --dim:#9a93c0; --accent:#ffd23f; --me:#ffd23f; }
   * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
   [hidden] { display:none !important; }
+  #muteBtn { position:fixed; left:10px; bottom:max(10px, env(safe-area-inset-bottom)); z-index:6; background:#0007; border:1px solid var(--line);
+             color:#fff; border-radius:999px; font-size:18px; width:40px; height:40px; padding:0; opacity:.75; }
   html,body { height:100%; overscroll-behavior:none; }
   body { background:var(--bg); color:var(--text);
          font-family:-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
@@ -135,6 +138,7 @@
 </style>
 </head>
 <body>
+<button id="muteBtn" title="소리 켜기/끄기">🔊</button>
 <div id="meTag"><span class="meAva" data-size="32"></span><span class="myname"></span></div>
 <div id="net">연결이 끊겼어요. 다시 연결하는 중…</div>
 
@@ -269,6 +273,7 @@ const pidKey = () => 'pg_pid_' + code;
 function show(id) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
   $('#meTag').classList.toggle('on', !!me && ['countdown', 'shake', 'tap', 'reaction', 'rub', 'colorgame', 'tensec', 'gauge'].includes(id));
+  $('#muteBtn').hidden = !['wait', 'result', 'final'].includes(id);   // 게임 중에는 실수로 눌리지 않게 숨김
   if (id === 'join') refreshTaken();
 }
 function netBanner(on) { $('#net').classList.toggle('on', on); }
@@ -529,6 +534,7 @@ function onState(s) {
     if (r && r.rank === 1) vibrate([100, 60, 100, 60, 300]);
     const t = st.tour, box = $('#tourBox'), tb = $('#teamBox');
     const myTeam = (st.teamResults || []).find(x => x.i === me.team);
+    resultSound(myTeam ? myTeam.rank === 1 : !!(r && r.rank === 1));
     tb.hidden = !myTeam;
     if (myTeam) tb.innerHTML = `${myTeam.e} <b>${myTeam.n} ${myTeam.rank}위</b>${myTeam.rank === 1 ? ' 🏆' : ''}<br>${myTeam.label} (${myTeam.members}명)`;
     box.hidden = !t;
@@ -555,6 +561,7 @@ function showFinal() {
     $('#fTotal').textContent = `${mt.e} ${mt.n} · 총 ${mt.total}점`;
     $('#fPer').innerHTML = (t.order || []).map((g, i) => `${g} <b>${mt.per[i] != null ? mt.per[i] + '점' : '-'}</b>`).join('<br>');
     if (mt.rank === 1) vibrate([200, 80, 200, 80, 600]);
+    if (resultSoundFor !== 'final' + st.startAt) { resultSoundFor = 'final' + st.startAt; mt.rank === 1 ? SND.fx.win() : SND.fx.fanfare(); }
     return show('final');
   }
   const s = t.standings || [];
@@ -565,8 +572,15 @@ function showFinal() {
   $('#fTotal').textContent = `총 ${mine.total}점 · ${s.length}명 중`;
   $('#fPer').innerHTML = (t.order || []).map((g, i) => `${g} <b>${mine.per[i] != null ? mine.per[i] + '점' : '불참'}</b>`).join('<br>');
   if (mine.rank === 1) vibrate([200, 80, 200, 80, 600]);
+  if (resultSoundFor !== 'final' + st.startAt) { resultSoundFor = 'final' + st.startAt; mine.rank === 1 ? SND.fx.win() : SND.fx.fanfare(); }
   show('final');
 }
+
+function updateMuteBtn() { $('#muteBtn').textContent = SND.isMuted() ? '🔇' : '🔊'; }
+$('#muteBtn').addEventListener('pointerdown', e => { e.stopPropagation(); SND.unlock(); SND.setMuted(!SND.isMuted()); updateMuteBtn(); });
+updateMuteBtn();
+let resultSoundFor = null, goSoundFor = null;
+function resultSound(win) { if (resultSoundFor === st.startAt) return; resultSoundFor = st.startAt; win ? SND.fx.fanfare() : SND.fx.finish(); }
 
 const playing = game => st.state === 'playing' && st.game === game && me && me.inGame;
 const timeLeft = () => st.endAt ? st.endAt - serverNow() : Infinity;
@@ -592,7 +606,7 @@ window.addEventListener('devicemotion', e => {
   if (armed && mag > 18 && now - lastShake > 90) {
     armed = false; lastShake = now;
     if (playing('shake') && timeLeft() > 0) {
-      localCount++; pending++;
+      localCount++; pending++; SND.fx.tick();
       const el = $('#shakeCount'); el.textContent = localCount;
       el.classList.remove('shaking'); void el.offsetWidth; el.classList.add('shaking');
     }
@@ -630,13 +644,13 @@ tapZone.addEventListener('pointerdown', e => {
   const t = performance.now();
   if (t - lastTap < 25) return;        // 사람이 낼 수 없는 속도(초당 40회 이상)는 무시
   lastTap = t;
-  localCount++; pending++;
+  localCount++; pending++; SND.fx.tick();
   $('#tapCount').textContent = localCount;
   $('#tapProg').style.width = (localCount / st.goal * 100) + '%';
   tapZone.classList.add('hit'); setTimeout(() => tapZone.classList.remove('hit'), 60);
   if (localCount >= st.goal) {
     finishAt = Math.round(serverNow() - st.startAt);
-    $('#tapMsg').textContent = '🏁 완주!'; vibrate(200); flush();
+    $('#tapMsg').textContent = '🏁 완주!'; vibrate(200); SND.fx.finish(); flush();
   }
 });
 tapZone.addEventListener('contextmenu', e => e.preventDefault());
@@ -656,9 +670,9 @@ $('#reaction').addEventListener('pointerdown', e => {
   if (!playing('reaction') || react.sent) return;
   react.sent = true;
   const body = { r:code, pid:me.id };
-  if (react.phase !== 'go') { body.kind = 'false'; setReact('done', '부정출발 😅', '너무 빨랐어요!'); }
+  if (react.phase !== 'go') { body.kind = 'false'; setReact('done', '부정출발 😅', '너무 빨랐어요!'); SND.fx.wrong(); }
   else {
-    body.kind = 'react'; body.ms = Math.round(performance.now() - react.t0);
+    body.kind = 'react'; body.ms = Math.round(performance.now() - react.t0); SND.fx.stop();
     setReact('done', `${body.ms}ms`, body.ms < 250 ? '번개 같은 반응! ⚡' : '좋아요!');
   }
   sendReliable(body);
@@ -675,7 +689,7 @@ const gauge = { level: 0, hold: 0, sent: -1, last: 0 };
 let ts = { t0: 0, done: false };
 function resetNewGames(s) {
   cq = null; cLockUntil = 0; $('#cLock').classList.remove('on');
-  Object.assign(gauge, { level: 0, hold: 0, sent: -1, last: 0 }); held.clear();
+  Object.assign(gauge, { level: 0, hold: 0, sent: -1, last: 0, warned: -1, wasIn: false }); held.clear();
   ts = { t0: performance.now() + (s.startAt - serverNow()), done: false };
   $('#tsBtn').disabled = false; $('#tsBtn').textContent = '멈춰!'; $('#tsSub').textContent = '3초가 지나면 시간이 숨겨져요 🙈';
   $('#tsTime').classList.remove('hidden'); $('#tsTime').textContent = '0.00';
@@ -701,8 +715,8 @@ rubZone.addEventListener('pointermove', e => {
     if (Math.abs(x - rub.start) > RUB_TH) { rub.dir = x > rub.start ? 1 : -1; rub.ext = x; }
     return;
   }
-  if (rub.dir === 1) { if (x > rub.ext) rub.ext = x; else if (rub.ext - x > RUB_TH) { rub.dir = -1; rub.ext = x; addCount($('#rubCount')); } }
-  else { if (x < rub.ext) rub.ext = x; else if (x - rub.ext > RUB_TH) { rub.dir = 1; rub.ext = x; addCount($('#rubCount')); } }
+  if (rub.dir === 1) { if (x > rub.ext) rub.ext = x; else if (rub.ext - x > RUB_TH) { rub.dir = -1; rub.ext = x; addCount($('#rubCount')); SND.fx.tick(); } }
+  else { if (x < rub.ext) rub.ext = x; else if (x - rub.ext > RUB_TH) { rub.dir = 1; rub.ext = x; addCount($('#rubCount')); SND.fx.tick(); } }
 });
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => rubZone.addEventListener(t, e => { if (e.pointerId === rub.id) rub.id = null; }));
 
@@ -739,11 +753,11 @@ $('#cChoices').addEventListener('pointerdown', e => {
   e.preventDefault();
   if (!playing('color') || timeLeft() <= 0 || serverNow() < st.startAt || performance.now() < cLockUntil || !cq) return;
   if (+btn.dataset.i === cq.box) {
-    addCount($('#cScore')); vibrate(15);
+    addCount($('#cScore')); vibrate(15); SND.fx.correct();
     $('#cBox').classList.remove('ok-flash'); void $('#cBox').offsetWidth; $('#cBox').classList.add('ok-flash');
     newQuestion();
   } else {
-    cLockUntil = performance.now() + 1000; vibrate(200);
+    cLockUntil = performance.now() + 1000; vibrate(200); SND.fx.wrong();
     $('#cLock').classList.add('on'); setTimeout(() => { $('#cLock').classList.remove('on'); newQuestion(); }, 1000);
   }
 });
@@ -760,7 +774,7 @@ $('#tsBtn').addEventListener('pointerdown', e => {
   if (!playing('tensec') || ts.done) return;
   const ms = Math.round(performance.now() - ts.t0);
   if (ms < 300) return;
-  tsDone(ms); vibrate(80);
+  tsDone(ms); vibrate(80); SND.fx.stop();
   sendReliable({ r:code, pid:me.id, kind:'stop', ms });
 });
 
@@ -794,6 +808,7 @@ function renderGauge() {
   const nx = $('#gNext');
   if (ph < st.zones.length - 1 && toNext < 2000 && left > 0) {
     const [nlo, nhi] = st.zones[ph + 1]; nx.style.bottom = nlo + '%'; nx.style.height = (nhi - nlo) + '%'; nx.classList.add('on');
+    if (gauge.warned !== ph) { gauge.warned = ph; SND.fx.warn(); }
     $('#gPhase').textContent = `구역이 곧 바뀌어요! (${Math.ceil(toNext / 1000)}초)`;
   } else { nx.classList.remove('on'); $('#gPhase').textContent = `구역 ${ph + 1} / ${st.zones.length}`; }
 }
@@ -804,7 +819,10 @@ function gaugeStep(now) {
     if (serverNow() >= st.startAt && timeLeft() > 0) {
       gauge.level = Math.max(0, Math.min(100, gauge.level + (held.size ? GAUGE_RISE : -GAUGE_FALL) * dt));
       const [lo, hi] = st.zones[gaugePhase()];
-      if (gauge.level >= lo && gauge.level <= hi) gauge.hold += dt * 1000;
+      const inZ = gauge.level >= lo && gauge.level <= hi;
+      if (inZ) gauge.hold += dt * 1000;
+      if (inZ && !gauge.wasIn) SND.fx.zone();
+      gauge.wasIn = inZ;
     }
     renderGauge();
   } else gauge.last = 0;
@@ -838,7 +856,10 @@ async function flush() {
 function tick() {
   if (st.state === 'countdown') {
     const n = Math.max(1, Math.ceil((st.startAt - serverNow()) / 1000));
-    if (n !== lastCd) { lastCd = n; $('#cdNum').textContent = n; vibrate(60); }
+    if (n !== lastCd) { lastCd = n; $('#cdNum').textContent = n; vibrate(60); SND.fx.beep(); }
+  }
+  if ((st.state === 'countdown' || st.state === 'playing') && me && me.inGame && goSoundFor !== st.startAt && serverNow() >= st.startAt && serverNow() - st.startAt < 1000) {
+    goSoundFor = st.startAt; SND.fx.go();
   }
   if (st.state === 'playing' && st.endAt) {
     const left = timeLeft();

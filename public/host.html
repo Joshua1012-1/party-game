@@ -7,12 +7,18 @@
 <!-- 윈도우10 등에서 일부 동물 이모지가 안 보일 때를 위한 대체 글꼴 (없어도 동작) -->
 <link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <script src="/animals.js"></script>
+<script src="/sound.js"></script>
 <!-- 글꼴은 없어도 화면이 바로 뜨도록 비동기로 불러옴 -->
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
   :root { --bg:#12101f; --card:#1e1a33; --line:#2e2850; --text:#f4f1ff; --dim:#9a93c0; --accent:#ffd23f; --green:#2ee59d; --red:#ff4d6d; }
   * { box-sizing:border-box; margin:0; padding:0; }
   [hidden] { display:none !important; }
+  #muteBtn { position:fixed; right:1.2vw; top:1.2vh; z-index:30; background:#0006; border:1px solid var(--line); color:#fff; border-radius:999px;
+             font-size:2.4vh; padding:.6vh 1vw; opacity:.7; }
+  #muteBtn:hover { opacity:1; }
+  #muteBtn.hint { animation:pulse2 1.4s infinite; opacity:1; }
+  @keyframes pulse2 { 50% { box-shadow:0 0 0 8px #ffd23f55; } }
   html,body { height:100%; }
   body { background:radial-gradient(circle at 20% 0%, #2a1f55 0, var(--bg) 60%); color:var(--text);
          font-family:'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif; overflow:hidden; }
@@ -192,6 +198,7 @@
 </head>
 <body>
 <div id="net">서버와 연결이 끊겼어요. 다시 연결하는 중…</div>
+<button id="muteBtn" title="소리 켜기/끄기">🔊</button>
 
 <section id="mode" class="view">
   <h1 class="title">어떤 방식으로 진행할까요?</h1>
@@ -336,8 +343,9 @@ function connect() {
   es.onopen = () => { lastMsg = Date.now(); net(false); };
   es.addEventListener('ping', () => { lastMsg = Date.now(); });
   es.onerror = () => { net(true); if (es.readyState === EventSource.CLOSED) recover(); };
-  es.addEventListener('players', e => { players = JSON.parse(e.data); renderLobbyPlayers(); if (st.state === 'playing') renderArena(); });
-  es.addEventListener('scores', e => { scores = {}; for (const s of JSON.parse(e.data)) scores[s.id] = s; if (st.state === 'playing') renderArena(); });
+  es.addEventListener('players', e => { const before = players.length; players = JSON.parse(e.data); if (st.state === 'lobby' && players.length > before && before > 0) SND.fx.pop(); renderLobbyPlayers(); if (st.state === 'playing') renderArena(); });
+  es.addEventListener('scores', e => { scores = {}; for (const s of JSON.parse(e.data)) scores[s.id] = s;
+    if (st.state === 'playing' && st.type === 'race') { const f = Object.values(scores).filter(x => x.finishedAt != null).length; if (f > finishedSeen) { finishedSeen = f; SND.fx.finish(); } } if (st.state === 'playing') renderArena(); });
   es.addEventListener('go', () => { reactGo = true; renderArena(); });
   es.addEventListener('state', e => { lastMsg = Date.now(); st = JSON.parse(e.data); offset = st.serverNow - Date.now(); if (st.go) reactGo = true; onState(); });
   renderQR();
@@ -391,7 +399,32 @@ function renderQR() {
 
 function show(id) { document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id)); }
 
+// ---------------- 소리 ----------------
+let soundPrev = null, lastSec = null, finishedSeen = 0;
+function soundForState() {
+  const key = st.state + ':' + st.startAt;
+  if (key === soundPrev) return;
+  const first = soundPrev === null; soundPrev = key;
+  if (st.state === 'lobby') return SND.playBgm('lobby');
+  if (first) return;                                  // 새로고침 직후에는 효과음 생략
+  if (st.state === 'countdown') { SND.stopBgm(); finishedSeen = 0; lastSec = null; }
+  if (st.state === 'playing') {
+    SND.fx.go();
+    // 10초 맞추기는 음악 박자로 시간을 셀 수 있어서 음악 없음, 순발력은 긴장감 있는 소리
+    if (st.type === 'timing') SND.stopBgm(); else SND.playBgm(st.type === 'reaction' ? 'tense' : 'game');
+  }
+  if (st.state === 'result') { SND.stopBgm(); SND.fx.whistle(); setTimeout(() => SND.fx.fanfare(), 700); setTimeout(() => st.state === 'result' && SND.playBgm('lobby'), 3500); }
+  if (st.state === 'final') { SND.stopBgm(); SND.fx.win(); setTimeout(() => st.state === 'final' && SND.playBgm('lobby'), 5000); }
+}
+function updateMuteBtn() { $('#muteBtn').textContent = SND.isMuted() ? '🔇' : '🔊'; }
+$('#muteBtn').onclick = e => { e.stopPropagation(); SND.unlock(); SND.setMuted(!SND.isMuted()); updateMuteBtn(); $('#muteBtn').classList.remove('hint'); };
+updateMuteBtn();
+// 브라우저 정책상 진행자가 화면을 한 번 눌러야 소리가 나요 → 버튼을 반짝여서 알려줌
+$('#muteBtn').classList.add('hint');
+window.addEventListener('pointerdown', () => $('#muteBtn').classList.remove('hint'), { once: true });
+
 function onState() {
+  soundForState();
   if (st.state === 'lobby') { if (!$('#mode').classList.contains('on')) show('lobby'); renderLobbyPlayers(); }
   const tag = st.tour ? `🏆 종합 대회 ${st.tour.idx + 1}/${st.tour.count} · ` : '';
   if (st.state === 'countdown') { scores = {}; reactGo = false; lastCd = null; $('#cdGame').textContent = tag + st.gameName; $('#cdHint').textContent = HINT[st.game]; show('countdown'); }
@@ -567,7 +600,11 @@ function tick() {
   const now = Date.now() + offset;
   if (st.state === 'countdown') {
     const n = Math.max(1, Math.ceil((st.startAt - now) / 1000));
-    if (n !== lastCd) { lastCd = n; const el = $('#cdNum'); el.textContent = n; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+    if (n !== lastCd) { if (lastCd !== null || st.startAt - now > 2500) SND.fx.beep(); lastCd = n; const el = $('#cdNum'); el.textContent = n; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  }
+  if (st.state === 'playing' && st.endAt && st.type !== 'timing') {
+    const sec = Math.ceil((st.endAt - now) / 1000);
+    if (sec !== lastSec) { if (lastSec !== null && sec >= 1 && sec <= 5) SND.fx.clock(); lastSec = sec; }
   }
   if (st.state === 'playing') $('#timer').textContent = !st.endAt || st.type === 'timing' ? '' : now >= st.endAt ? '집계 중…' : ((st.endAt - now) / 1000).toFixed(1);
   const ht = document.getElementById('hostTs');
