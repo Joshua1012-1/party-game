@@ -232,11 +232,23 @@ function backToLobby(room) {
 }
 
 // ---------------- 종합 대회 (여러 종목 연속, 순위별 점수 합산) ----------------
-function startTour(room, games) {
-  const order = (Array.isArray(games) ? games : GAME_ORDER).filter((g, i, a) => GAMES[g] && a.indexOf(g) === i);
+// 게임 설명 화면: 진행자가 '시작'을 누르기 전까지 모두에게 게임 방법을 보여줌
+function showIntro(room, gameId) {
+  if (!GAMES[gameId]) return false;
+  clearTimers(room);
+  Object.assign(room, { state: 'intro', game: gameId, results: null, teamResults: null, zones: null,
+    startAt: null, endAt: null, goAt: null, endingSoon: false });
+  toAll(room, 'state', stateMsg(room));
+  return true;
+}
+function startTour(room, games, random, skipIntro) {
+  let order = (Array.isArray(games) ? games : GAME_ORDER).filter((g, i, a) => GAMES[g] && a.indexOf(g) === i);
   if (!order.length) return false;
-  room.tour = { order, idx: 0, totals: new Map(), teamTotals: new Map(), done: false };
-  return startGame(room, order[0]);
+  if (random) {                           // 순서 랜덤 (섞기)
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  }
+  room.tour = { order, idx: 0, totals: new Map(), teamTotals: new Map(), done: false, random: !!random };
+  return skipIntro ? startGame(room, order[0]) : showIntro(room, order[0]);
 }
 // 이번 판 점수: 참가 인원(팀전은 팀 수)이 N이면 1위 N점, 2위 N-1점 ... 꼴찌 1점. 기록 없음은 0점
 function addTourPoints(room, sorted) {
@@ -270,13 +282,13 @@ function tourInfo(room) {
   if (!t) return null;
   return {
     idx: t.idx, count: t.order.length, order: t.order.map(g => GAMES[g].name),
-    last: t.idx >= t.order.length - 1, done: t.done, standings: t.standings || [], teamStandings: t.teamStandings || null,
+    last: t.idx >= t.order.length - 1, done: t.done, random: t.random, keys: t.order, standings: t.standings || [], teamStandings: t.teamStandings || null,
   };
 }
-function nextTourGame(room) {
+function nextTourGame(room, skipIntro) {
   const t = room.tour;
   if (!t || room.state !== 'result') return false;
-  if (t.idx < t.order.length - 1) { t.idx++; return startGame(room, t.order[t.idx]); }
+  if (t.idx < t.order.length - 1) { t.idx++; return skipIntro ? startGame(room, t.order[t.idx]) : showIntro(room, t.order[t.idx]); }
   t.done = true;                          // 마지막 게임까지 끝 → 최종 결과
   room.state = 'final';
   room.results = null; room.teamResults = null;
@@ -588,9 +600,11 @@ const server = http.createServer(async (req, res) => {
       if (!room || b.key !== room.hostKey) return json(res, 403, { error: 'host' });
       room.lastActive = Date.now();
       if (b.action === 'start') { room.tour = null; return json(res, startGame(room, b.game) ? 200 : 400, { ok: true }); }
-      if (b.action === 'tour') return json(res, startTour(room, b.games) ? 200 : 400, { ok: true });
+      if (b.action === 'intro') { room.tour = null; return json(res, showIntro(room, b.game) ? 200 : 400, { ok: true }); }
+      if (b.action === 'begin') return json(res, room.state === 'intro' && startGame(room, room.game) ? 200 : 400, { ok: true });
+      if (b.action === 'tour') return json(res, startTour(room, b.games, b.random, b.skipIntro) ? 200 : 400, { ok: true });
       if (b.action === 'shuffle' && room.mode === 'team') { shuffleTeams(room); return json(res, 200, { ok: true }); }
-      if (b.action === 'next') return json(res, nextTourGame(room) ? 200 : 400, { ok: true });
+      if (b.action === 'next') return json(res, nextTourGame(room, b.skipIntro) ? 200 : 400, { ok: true });
       if (b.action === 'lobby') { backToLobby(room); return json(res, 200, { ok: true }); }
       if (b.action === 'kick') {
         const pl = room.players.get(b.pid);
