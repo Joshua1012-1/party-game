@@ -57,13 +57,13 @@
   .chip .x { background:none; color:var(--dim); font-size:1.8vh; margin-left:2px; display:none; }
   .chip:hover .x { display:inline; }
   .empty { color:var(--dim); font-size:2.2vh; }
-  .games { display:grid; grid-template-columns:repeat(4,1fr); gap:1vw; }
-  .game { background:var(--card); border:2px solid var(--line); border-radius:18px; padding:1.4vh 1vw; text-align:left; color:var(--text); transition:.15s; }
+  .games { display:grid; grid-template-columns:repeat(5,1fr); gap:.8vw; }
+  .game { background:var(--card); border:2px solid var(--line); border-radius:16px; padding:1.1vh .8vw; text-align:left; color:var(--text); transition:.15s; }
   .game:hover:not(:disabled) { transform:translateY(-4px); border-color:var(--accent); }
   .game:disabled { opacity:.4; cursor:not-allowed; }
-  .game .ic { font-size:3.6vh; }
-  .game b { display:block; font-size:2.2vh; margin:.4vh 0 .2vh; }
-  .game span { color:var(--dim); font-size:1.4vh; line-height:1.35; display:block; }
+  .game .ic { font-size:3.2vh; }
+  .game b { display:block; font-size:2vh; margin:.3vh 0 .2vh; white-space:nowrap; }
+  .game span { color:var(--dim); font-size:1.35vh; line-height:1.3; display:block; }
   @keyframes pop { from { transform:scale(.6); opacity:0 } }
 
   /* 카운트다운 */
@@ -94,6 +94,11 @@
   .lfill { position:absolute; left:0; top:12%; bottom:12%; border-radius:0 10px 10px 0; opacity:.75; transition:width .5s linear;
            box-shadow:0 0 12px currentColor; }
   .lane.lead .nm::before { content:'👑 '; }
+  .hmark { position:absolute; top:10%; bottom:10%; width:.5vw; margin-left:-.25vw; z-index:1; border-radius:3px;
+           background:repeating-linear-gradient(#fff 0 6px, #ff4d4d 6px 12px); opacity:.85; }
+  .hmark.numbers { background:#ffffff55; width:3px; top:0; bottom:0; }
+  .runner.fall { transform:translate(-50%,-50%) rotate(90deg); filter:grayscale(.6); }
+  .runner .dizzy { position:absolute; top:-2.6vh; left:50%; transform:translateX(-50%) rotate(-90deg); font-size:3vh; }
   .lane.done .lfill { opacity:1; }
   /* 게임 설명 화면 */
   #intro { flex-direction:column; align-items:center; justify-content:center; gap:2.4vh; }
@@ -136,10 +141,10 @@
   .stop { position:absolute; right:2vw; bottom:2vh; font-size:1.6vh; opacity:.6; }
 
   /* 종합 대회 */
-  .game.tour { grid-column:1 / -1; display:flex; align-items:center; gap:1.5vw; padding:1.8vh 1.6vw;
+  .game.tour { display:block; padding:1.1vh .8vw;
                background:linear-gradient(90deg,#3a2a00,#1e1a33 70%); border-color:#7a5c00; }
-  .game.tour .ic { font-size:5.5vh; }
-  .game.tour b { margin:0 0 .3vh; font-size:2.8vh; color:var(--accent); }
+  .game.tour .ic { font-size:3.2vh; }
+  .game.tour b { margin:.3vh 0 .2vh; font-size:2vh; color:var(--accent); }
   .game.tour:hover:not(:disabled) { border-color:var(--accent); }
   #players.many .chip { font-size:1.6vh; padding:6px 12px 6px 6px; }
   #players.many .chip .dot { width:1.8vh; height:1.8vh; }
@@ -209,8 +214,8 @@
   .mcard > b { font-size:4.4vh; }
   .mcard > span { color:var(--dim); font-size:2vh; line-height:1.5; }
   .mcard > span b { color:var(--text); }
-  .tcount { display:flex; gap:1vw; }
-  .tcount button { width:7vh; height:7vh; border-radius:50%; background:var(--line); color:var(--text); font-size:3vh; font-weight:900; }
+  .tcount { display:flex; gap:.8vh; flex-wrap:wrap; justify-content:center; max-width:30vw; }
+  .tcount button { width:5.6vh; height:5.6vh; border-radius:50%; background:var(--line); color:var(--text); font-size:2.4vh; font-weight:900; }
   .tcount button.sel { background:var(--accent); color:#1a1300; }
   .lobbyHead { display:flex; align-items:center; gap:1.2vw; flex-wrap:wrap; }
   .modeTag { background:var(--card); border:1px solid var(--line); border-radius:999px; padding:.6vh 1.2vw; font-size:1.8vh; font-weight:900; }
@@ -219,7 +224,13 @@
   /* 팀 대기실 */
   #players.teamcols { display:grid; gap:1vw; align-items:stretch; overflow:hidden; }
   .tcol { background:#ffffff08; border-radius:16px; border-top:6px solid; padding:1vh .6vw; display:flex; flex-direction:column; gap:.8vh; min-height:0; overflow:auto; }
-  .tcol h3 { font-size:2.4vh; display:flex; justify-content:space-between; align-items:center; }
+  .tcol h3 { font-size:2.4vh; display:flex; justify-content:space-between; align-items:center; gap:.5vw; }
+  .tcol h3 .tnm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #players.two .tcol h3 { font-size:2vh; }
+  #players.two .tcol { padding:.6vh .5vw; gap:.5vh; }
+  #players.two .tcol .chips { gap:4px; }
+  #players.two .tcol .chip { font-size:1.35vh; padding:2px 8px 2px 2px; }
+  .tcol .chip.lead { border-color:var(--accent); }
   .tcol .chips { display:flex; flex-wrap:wrap; gap:6px; }
   .tcol .chip { font-size:1.6vh; padding:3px 10px 3px 3px; }
   /* 진행 중 팀 현황 */
@@ -229,6 +240,10 @@
   .tsCard .tv { font-size:4.4vh; font-weight:900; font-variant-numeric:tabular-nums; }
   .tsCard .tb { height:1vh; background:#ffffff14; border-radius:6px; overflow:hidden; margin-top:.6vh; }
   .tsCard .tb div { height:100%; transition:width .5s; }
+  .teamstrip.many { flex-wrap:wrap; gap:.6vh .6vw; }
+  .teamstrip.many .tsCard { flex:1 1 18%; padding:.6vh .8vw; border-left-width:6px; }
+  .teamstrip.many .tsCard .tn { font-size:1.7vh; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .teamstrip.many .tsCard .tv { font-size:2.6vh; }
   #arena.withteam .bigtimer { top:16vh; }
   .bigtimer { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3vh; }
   .bigtimer .t { font-size:26vh; font-weight:900; font-variant-numeric:tabular-nums; line-height:1; }
@@ -259,7 +274,7 @@
   <div class="modes">
     <button class="mcard" id="soloCard"><div class="ic">🦁</div><b>개인전</b><span>참가자가 각자 <b>동물과 색깔</b>을 골라<br>개인 순위를 겨룹니다</span></button>
     <div class="mcard" id="teamCard" role="button"><div class="ic">👥</div><b>팀전</b><span>참가자가 <b>팀</b>을 골라 참여하고<br>팀원 기록의 <b>평균</b>으로 팀 순위를 겨룹니다</span>
-      <div class="tcount" id="tcount"><button data-n="2" class="sel">2</button><button data-n="3">3</button><button data-n="4">4</button></div>
+      <div class="tcount" id="tcount"><button data-n="2" class="sel">2</button><button data-n="3">3</button><button data-n="4">4</button><button data-n="5">5</button><button data-n="6">6</button><button data-n="7">7</button><button data-n="8">8</button><button data-n="9">9</button><button data-n="10">10</button></div>
       <span style="font-size:1.6vh">팀 수를 고른 뒤 아래 버튼을 누르세요</span>
       <button class="btn" id="teamStart">팀전으로 시작</button></div>
   </div>
@@ -286,7 +301,9 @@
       <button class="game" data-game="color"><div class="ic">🎨</div><b>색깔 맞추기</b><span>글자에 속지 말고 네모 색깔 고르기 (30초)</span></button>
       <button class="game" data-game="tensec"><div class="ic">⏱️</div><b>10초 맞추기</b><span>3초 뒤 숨겨지는 시계, 10.00초에 멈추기</span></button>
       <button class="game" data-game="gauge"><div class="ic">📊</div><b>게이지 유지하기</b><span>꾹 눌러 게이지를 구역 안에 (30초)</span></button>
-      <button class="game tour" id="tourBtn"><div class="ic">🏆</div><div><b>종합 대회</b><span>원하는 종목을 골라 이어서 진행하고, 판마다 순위별 점수를 합산해 최종 우승을 가립니다</span></div></button>
+      <button class="game" data-game="numbers"><div class="ic">🔢</div><b>숫자 순서</b><span>1→16 다음 16→1, 숫자 카드를 순서대로 빨리!</span></button>
+      <button class="game" data-game="hurdle"><div class="ic">🏃‍♂️</div><b>허들 달리기</b><span>달리다가 점프! 허들에 걸리면 넘어져요</span></button>
+      <button class="game tour" id="tourBtn"><div class="ic">🏆</div><div><b>종합 대회</b><span>여러 종목을 이어서! 점수 합산으로 최종 우승</span></div></button>
     </div>
   </div>
 </section>
@@ -352,12 +369,13 @@
 const $ = s => document.querySelector(s);
 const { ANIMALS, COLORS, TEAMS } = window.PG;
 const GAME_INFO = { shake:['📳','흔들기 대결'], tap:['🏃','연타 달리기'], reaction:['⚡','순발력 테스트'], rub:['👉👈','문질문질'],
-  color:['🎨','색깔 맞추기'], tensec:['⏱️','10초 맞추기'], gauge:['📊','게이지 유지하기'] };
+  color:['🎨','색깔 맞추기'], tensec:['⏱️','10초 맞추기'], gauge:['📊','게이지 유지하기'], numbers:['🔢','숫자 순서'], hurdle:['🏃‍♂️','허들 달리기'] };
 const teamAva = (t, vh) => { const s = Math.round(innerHeight * vh / 100); return `<span class="ava" style="width:${s}px;height:${s}px;font-size:${Math.round(s * .6)}px;background:${t.c}">${t.e}</span>`; };
 const av = (p, vh) => PG.avatar(p, Math.round(innerHeight * vh / 100));   // 화면 높이에 맞춘 동물 아이콘
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타하세요! 👆', reaction:'초록색이 되면 바로 터치! ⚡',
-  rub:'손가락을 대고 좌우로 문질러요! 👉👈', color:'글자에 속지 말고 네모 색깔을 고르세요! 🎨', tensec:'속으로 10초를 세고 멈추세요! ⏱️', gauge:'꾹 누르면 올라가고 떼면 내려가요! 구역 안에 유지! 📊' };
+  rub:'손가락을 대고 좌우로 문질러요! 👉👈', color:'글자에 속지 말고 네모 색깔을 고르세요! 🎨', tensec:'속으로 10초를 세고 멈추세요! ⏱️', gauge:'꾹 누르면 올라가고 떼면 내려가요! 구역 안에 유지! 📊',
+  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', hurdle:'왼쪽 버튼으로 달리고, 허들 앞에서 오른쪽 버튼으로 점프! 🏃‍♂️' };
 
 let room = null, cfg = null, es = null, offset = 0;
 let players = [], scores = {}, st = { state:'lobby' };
@@ -494,7 +512,7 @@ window.addEventListener('pointerdown', () => $('#muteBtn').classList.remove('hin
 
 function onState() {
   soundForState();
-  if (st.state === 'lobby') { if (!$('#mode').classList.contains('on')) show('lobby'); renderLobbyPlayers(); }
+  if (st.state === 'lobby') { if (!$('#mode').classList.contains('on')) show('lobby'); renderLobbyPlayers(); }   // 팀 이름이 바뀌어도 다시 그림
   const tag = st.tour ? `🏆 종합 대회 ${st.tour.idx + 1}/${st.tour.count} · ` : '';
   if (st.state === 'intro') { renderIntro(); show('intro'); }
   if (st.state === 'countdown') { scores = {}; reactGo = false; lastCd = null; $('#cdGame').textContent = tag + st.gameName; $('#cdHint').textContent = HINT[st.game]; show('countdown'); }
@@ -534,11 +552,16 @@ function renderLobbyPlayers() {
   $('#shuffleBtn').hidden = !team;
   box.classList.toggle('teamcols', team);
   if (team) {
-    box.style.gridTemplateColumns = `repeat(${room.teamCount}, 1fr)`;
-    box.innerHTML = TEAMS.slice(0, room.teamCount).map((t, i) => {
-      const mem = players.filter(p => p.team === i);
-      return `<div class="tcol" style="border-color:${t.c}"><h3><span>${t.e} ${t.n}</span><span style="color:${t.c}">${mem.length}명</span></h3>
-        <div class="chips">${mem.map(p => `<div class="chip ${p.online ? '' : 'off'}">${av(p, 2.8)}<span class="nm2">${esc(p.name)}</span><button class="x" data-kick="${p.id}" title="내보내기">✕</button></div>`).join('')}</div></div>`;
+    const n = room.teamCount, cols = n <= 5 ? n : Math.ceil(n / 2);
+    box.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+    box.style.gridTemplateRows = n > 5 ? '1fr 1fr' : '';
+    box.classList.toggle('two', n > 5);
+    const ts = (st.teams && st.teams.length === n) ? st.teams : TEAMS.slice(0, n).map((t, i) => ({ ...t, i }));
+    box.innerHTML = ts.map(t => {
+      const i = t.i, mem = players.filter(p => p.team === i);
+      mem.sort((a, b) => (b.id === t.leader) - (a.id === t.leader));     // 팀장이 맨 앞
+      return `<div class="tcol" style="border-color:${t.c}"><h3><span class="tnm">${t.e} ${esc(t.n)}</span><span style="color:${t.c}">${mem.length}명</span></h3>
+        <div class="chips">${mem.map(p => `<div class="chip ${p.online ? '' : 'off'} ${p.id === t.leader ? 'lead' : ''}">${av(p, n > 5 ? 2.2 : 2.8)}<span class="nm2">${p.id === t.leader ? '👑 ' : ''}${esc(p.name)}</span><button class="x" data-kick="${p.id}" title="내보내기">✕</button></div>`).join('')}</div></div>`;
     }).join('');
     players.forEach(p => seenChips.add(p.id));
     document.querySelectorAll('.game').forEach(b => b.disabled = online.length === 0);
@@ -563,15 +586,15 @@ function teamStrip(list) {
     if (mem.length) {
       if (st.type === 'count') { v = mem.reduce((a, p) => a + p.score, 0) / mem.length; txt = `평균 ${v.toFixed(1)}${st.unit}`; }
       else if (st.type === 'hold') { v = mem.reduce((a, p) => a + p.score, 0) / mem.length / 1000; txt = `평균 ${v.toFixed(1)}초`; }
-      else if (st.type === 'race') { v = mem.reduce((a, p) => a + (p.score || 0), 0) / mem.length; txt = `평균 ${Math.round(v)}걸음`; }
+      else if (st.type === 'race') { v = mem.reduce((a, p) => a + (p.score || 0), 0) / mem.length; txt = `평균 ${Math.round(v)}${st.unit || '걸음'}`; }
       else if (st.type === 'reaction') { v = mem.filter(p => p.reaction != null || p.falseStart).length; txt = `${v} / ${mem.length}명 완료`; }
       else if (st.type === 'timing') { v = mem.filter(p => p.stopped).length; txt = `${v} / ${mem.length}명 멈춤`; }
     }
     return { t, v, txt, n: mem.length };
   });
   const max = Math.max(1e-9, ...vals.map(x => x.v));
-  return `<div class="teamstrip">${vals.map(({ t, v, txt, n }) => `<div class="tsCard" style="border-color:${t.c}">
-    <div class="tn">${t.e} ${t.n} <span class="dim" style="font-size:1.6vh">${n}명</span></div><div class="tv">${txt}</div>
+  return `<div class="teamstrip ${vals.length > 5 ? 'many' : ''}">${vals.map(({ t, v, txt, n }) => `<div class="tsCard" style="border-color:${t.c}">
+    <div class="tn">${t.e} ${esc(t.n)} <span class="dim" style="font-size:1.6vh">${n}명</span></div><div class="tv">${txt}</div>
     <div class="tb"><div style="width:${v / max * 100}%;background:${t.c}"></div></div></div>`).join('')}</div>`;
 }
 function barRows(list, valOf, txtOf, limit) {
@@ -596,16 +619,23 @@ function renderArena(reset) {
       <div class="dim" style="font-size:2.6vh">멈춘 사람 ${done.length} / ${list.length}명 · 기록은 결과에서 공개!</div>
       <div id="reactList">${done.map(p => `<div class="chip">${av(p, 4)}${esc(p.name)}</div>`).join('')}</div></div>`;
   }
-  if (st.game === 'tap') {
+  if (st.type === 'race') {
     const shown = list.length > limit ? [...list].sort((a, b) => b.score - a.score).slice(0, limit) : list;
     const best = Math.max(0, ...shown.map(p => p.score || 0));
+    // 허들 위치 표시 (모든 레인 같은 코스) / 숫자 순서는 가운데(16장)에 반환점 표시
+    const marks = st.game === 'hurdle' ? (st.hurdles || []) : st.game === 'numbers' ? [16] : [];
+    const hurdleMarks = marks.map(h => `<i class="hmark ${st.game}" style="left:calc(${h / st.goal * 100}% * 0.94 + 3%)"></i>`).join('');
     arena.innerHTML = strip + `<div class="rows">${shown.map(p => {
       const pct = Math.min(100, (p.score || 0) / st.goal * 100);
       const lead = best > 0 && (p.score || 0) === best;
+      const sc = p.score || 0;
+      const val = p.finishedAt != null ? '🏁 ' + (p.finishedAt / 1000).toFixed(1) + 's'
+        : st.game === 'numbers' ? (sc < 16 ? `⬆️ ${sc}/16` : `⬇️ ${sc - 16}/16`)
+        : st.game === 'hurdle' ? `${sc}m` : sc;
       return `<div class="row lane ${p.finishedAt != null ? 'done' : ''} ${lead ? 'lead' : ''}"><div class="nm">${esc(p.name)}</div>
-        <div class="track"><div class="lfill" style="width:calc(${pct}% * 0.94 + 3%);background:${p.hex};color:${p.hex}"></div>
-          <div class="runner" style="left:calc(${pct}% * 0.94 + 3%)">${av(p, shown.length > 8 ? 5 : 6.5)}</div></div>
-        <div class="val">${p.finishedAt != null ? '🏁 ' + (p.finishedAt / 1000).toFixed(1) + 's' : p.score || 0}</div></div>`;
+        <div class="track">${hurdleMarks}<div class="lfill" style="width:calc(${pct}% * 0.94 + 3%);background:${p.hex};color:${p.hex}"></div>
+          <div class="runner ${p.trip ? 'fall' : ''}" style="left:calc(${pct}% * 0.94 + 3%)">${av(p, shown.length > 8 ? 5 : 6.5)}${p.trip ? '<span class="dizzy">💫</span>' : ''}</div></div>
+        <div class="val">${val}</div></div>`;
     }).join('')}</div>`;
   }
   if (st.game === 'reaction') {

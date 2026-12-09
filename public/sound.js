@@ -141,6 +141,10 @@
     },
     cheer(sec = 5) { applause(sec, 1); },                            // 박수만
     firework(d = 0) { firework({ delay: d }); },
+    card(k = 0) { tone(midi(64 + (k % 16)), 0.09, { type: 'triangle', vol: 0.22 }); tone(midi(76 + (k % 16)), 0.05, { type: 'square', vol: 0.05 }); },   // 숫자 카드: 갈수록 높은 음
+    jump() { tone(300, 0.25, { type: 'square', vol: 0.1, to: 900 }); },                                  // 점프: 뾰옹
+    clear() { tone(988, 0.08, { type: 'square', vol: 0.12 }); tone(1480, 0.14, { type: 'square', vol: 0.1, delay: 0.07 }); },   // 허들 통과
+    trip() { noise(0.25, { vol: 0.4, freq: 500, filter: 'lowpass' }); tone(400, 0.45, { type: 'sawtooth', vol: 0.12, to: 90 }); },  // 넘어짐: 쿵 + 뿌우웅
     combo(k = 1) { const base = 72 + Math.min(k, 8); tone(midi(base), 0.1, { type: 'triangle', vol: 0.22 }); tone(midi(base + 7), 0.16, { type: 'triangle', vol: 0.2, delay: 0.07 }); },
   };
 
