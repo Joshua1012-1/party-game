@@ -10,7 +10,7 @@
 <script src="/sound.js"></script>
 <script src="/games.js"></script>
 <!-- 글꼴은 없어도 화면이 바로 뜨도록 비동기로 불러옴 -->
-<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
   :root { --bg:#12101f; --card:#1e1a33; --line:#2e2850; --text:#f4f1ff; --dim:#9a93c0; --accent:#ffd23f; --green:#2ee59d; --red:#ff4d6d; }
   * { box-sizing:border-box; margin:0; padding:0; }
@@ -23,7 +23,8 @@
   html,body { height:100%; }
   body { background:radial-gradient(circle at 20% 0%, #2a1f55 0, var(--bg) 60%); color:var(--text);
          font-family:'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif; overflow:hidden; }
-  .title { font-family:'Black Han Sans','Noto Sans KR','Malgun Gothic',sans-serif; letter-spacing:.5px; }
+  .title { font-family:'Noto Sans KR','Malgun Gothic','Apple SD Gothic Neo',sans-serif; font-weight:700; letter-spacing:-.5px; }
+  #cdNum, #timer { font-weight:900; letter-spacing:0; }
   .view { position:absolute; inset:0; display:none; padding:3vh 4vw; }
   .view.on { display:flex; }
   button { font:inherit; cursor:pointer; border:0; }
@@ -66,7 +67,7 @@
 
   /* 카운트다운 */
   #countdown { align-items:center; justify-content:center; flex-direction:column; gap:2vh; }
-  #cdGame { font-size:5vh; color:var(--dim); }
+  #cdGame { font-size:5vh; color:var(--text); opacity:.9; }
   #cdNum { font-size:30vh; color:var(--accent); line-height:1; }
   #cdHint { font-size:3vh; }
   .bump { animation:bump .5s; }

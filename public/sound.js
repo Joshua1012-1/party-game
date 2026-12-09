@@ -4,7 +4,30 @@
   let ctx = null, master = null, sfxBus = null, bgmBus = null;
   let muted = false;
   try { muted = localStorage.getItem('pg_mute') === '1'; } catch (_) {}
-  const MASTER = 0.9, SFX_VOL = 0.55, BGM_VOL = 0.16;
+  // 진행자(큰 스피커)용 기본값. 폰은 setProfile('phone')으로 더 크게.
+  let MASTER = 0.9, SFX_VOL = 0.55, BGM_VOL = 0.16;
+  function setProfile(name) {
+    if (name === 'phone') { MASTER = 1.0; SFX_VOL = 0.95; BGM_VOL = 0.42; }
+    if (ctx) { master.gain.value = muted ? 0 : MASTER; sfxBus.gain.value = SFX_VOL; bgmBus.gain.value = BGM_VOL; }
+  }
+
+  // 아이폰 무음(진동) 모드에서도 소리가 나게: '재생' 모드로 전환 + 무음 오디오를 함께 틀어둠
+  let silentEl = null;
+  function silentWav() {
+    const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+    const w = (o, str) => [...str].forEach((c, i) => b[o + i] = c.charCodeAt(0));
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+    b.fill(128, 44);
+    let bin = ''; b.forEach(x => bin += String.fromCharCode(x)); return 'data:audio/wav;base64,' + btoa(bin);
+  }
+  function playbackMode() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
+    try {
+      if (!silentEl) { silentEl = document.createElement('audio'); silentEl.src = silentWav(); silentEl.loop = true; silentEl.setAttribute('playsinline', ''); silentEl.volume = 0.01; }
+      if (silentEl.paused) { const p = silentEl.play(); p && p.catch && p.catch(() => {}); }
+    } catch (_) {}
+  }
 
   function unlock() {
     try {
@@ -12,15 +35,21 @@
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         ctx = new AC();
-        master = ctx.createGain(); master.gain.value = muted ? 0 : MASTER; master.connect(ctx.destination);
+        // 압축기: 소리를 크게 키워도 찢어지지 않게
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.2;
+        comp.connect(ctx.destination);
+        master = ctx.createGain(); master.gain.value = muted ? 0 : MASTER; master.connect(comp);
         sfxBus = ctx.createGain(); sfxBus.gain.value = SFX_VOL; sfxBus.connect(master);
         bgmBus = ctx.createGain(); bgmBus.gain.value = BGM_VOL; bgmBus.connect(master);
       }
-      if (ctx.state === 'suspended') ctx.resume();
+      if (!muted) playbackMode();
+      if (ctx.state !== 'running') ctx.resume();
     } catch (_) {}
   }
-  // 첫 터치/클릭에서 자동으로 소리 켜기
-  ['pointerdown', 'keydown', 'touchend'].forEach(t => window.addEventListener(t, unlock, { capture: true, passive: true }));
+  // 첫 터치/클릭에서 자동으로 소리 켜기 (매 터치마다 다시 확인 → 화면이 꺼졌다 켜져도 복구)
+  ['pointerdown', 'keydown', 'touchend', 'click'].forEach(t => window.addEventListener(t, unlock, { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ctx) unlock(); });
 
   const midi = n => 440 * Math.pow(2, (n - 69) / 12);
   const ready = () => ctx && ctx.state === 'running';
@@ -80,6 +109,15 @@
     },
     drumroll(sec = 1.6) { for (let i = 0; i < sec / 0.05; i++) noise(0.05, { vol: 0.05 + i * 0.002, freq: 1800, filter: 'bandpass', delay: i * 0.05 }); },
     win() { fx.drumroll(1.4); setTimeout(() => fx.fanfare(), 1450); },
+    // ---- 폰 게임용 효과음 ----
+    step(p = 0) { const n = performance.now(); if (n - lastTick < 35) return; lastTick = n;          // 연타: 갈수록 음이 올라감
+      tone(330 + p * 660, 0.07, { type: 'square', vol: 0.16 }); noise(0.03, { vol: 0.06, freq: 4000 }); },
+    shake() { const n = performance.now(); if (n - lastTick < 50) return; lastTick = n;              // 흔들기: 마라카스
+      noise(0.09, { vol: 0.35, freq: 5000 }); tone(500 + Math.random() * 300, 0.05, { type: 'triangle', vol: 0.12 }); },
+    swish(dir = 1) { const n = performance.now(); if (n - lastTick < 40) return; lastTick = n;       // 문질문질: 슥슥
+      noise(0.12, { vol: 0.3, freq: dir > 0 ? 2500 : 1800, filter: 'bandpass' }); tone(dir > 0 ? 700 : 520, 0.06, { type: 'triangle', vol: 0.1 }); },
+    out() { tone(300, 0.12, { type: 'sawtooth', vol: 0.08, to: 220 }); },                       // 게이지 구역 이탈
+    combo(k = 1) { const base = 72 + Math.min(k, 8); tone(midi(base), 0.1, { type: 'triangle', vol: 0.22 }); tone(midi(base + 7), 0.16, { type: 'triangle', vol: 0.2, delay: 0.07 }); },
   };
 
   // ---------------- 배경음악 (간단한 반복 곡을 즉석에서 연주) ----------------
@@ -129,7 +167,8 @@
     muted = m;
     try { localStorage.setItem('pg_mute', m ? '1' : '0'); } catch (_) {}
     if (master) master.gain.setTargetAtTime(m ? 0 : MASTER, ctx.currentTime, 0.05);
+    try { if (silentEl) m ? silentEl.pause() : playbackMode(); } catch (_) {}
   }
 
-  root.SND = { unlock, fx, playBgm, stopBgm, setMuted, isMuted: () => muted, bgmStyle: () => bgm && bgm.style, _ctx: () => ctx };
+  root.SND = { unlock, fx, playBgm, stopBgm, setMuted, setProfile, isReady: () => ready(), isMuted: () => muted, bgmStyle: () => bgm && bgm.style, _ctx: () => ctx };
 })(window);
