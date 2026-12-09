@@ -95,9 +95,13 @@ function startGame(room, gameId) {
   clearTimers(room);
   const now = Date.now();
   let zones = null;
-  if (g.type === 'hold') {             // 게이지 구역: 아래/가운데/위 구역을 섞어서 3번 (2번 바뀜)
-    const base = [[12, 32], [40, 60], [66, 86]].sort(() => Math.random() - 0.5);
-    zones = base.map(([lo, hi]) => { const d = Math.round(Math.random() * 8 - 4); return [lo + d, hi + d]; });
+  if (g.type === 'hold') {             // 게이지 구역: 아래/가운데/위를 섞어서 3구역(2번 바뀜), 갈수록 좁아짐
+    const centers = [22, 50, 76].sort(() => Math.random() - 0.5);
+    const widths = [20, 13, 8];        // 1구역 20칸 → 2구역 13칸 → 3구역 8칸
+    zones = centers.map((c, i) => {
+      const mid = c + Math.round(Math.random() * 8 - 4), half = widths[i] / 2;
+      return [Math.round((mid - half) * 10) / 10, Math.round((mid + half) * 10) / 10];
+    });
   }
   Object.assign(room, {
     game: gameId, state: 'countdown', results: null, teamResults: null, goAt: null, endingSoon: false, zones,
