@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <script src="/animals.js"></script>
 <script src="/sound.js"></script>
+<script src="/games.js"></script>
 <!-- 글꼴은 없어도 화면이 바로 뜨도록 비동기로 불러옴 -->
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -86,7 +87,27 @@
   .lane .track { background:repeating-linear-gradient(90deg,#ffffff08 0 40px,#ffffff12 40px 80px); overflow:visible; }
   .lane .track::after { content:''; position:absolute; right:0; top:0; bottom:0; width:12px;
      background:repeating-conic-gradient(#fff 0 25%, #000 0 50%) 0 0/12px 12px; }
-  .runner { position:absolute; top:50%; transform:translate(-50%,-50%); transition:left .5s linear; display:flex; }
+  .runner { position:absolute; top:50%; transform:translate(-50%,-50%); transition:left .5s linear; display:flex; z-index:2; }
+  /* 연타 달리기: 달린 거리만큼 각자 색깔 막대가 차오름 */
+  .lfill { position:absolute; left:0; top:12%; bottom:12%; border-radius:0 10px 10px 0; opacity:.75; transition:width .5s linear;
+           box-shadow:0 0 12px currentColor; }
+  .lane.lead .nm::before { content:'👑 '; }
+  .lane.done .lfill { opacity:1; }
+  /* 게임 설명 화면 */
+  #intro { flex-direction:column; align-items:center; justify-content:center; gap:2.4vh; }
+  #intro .itag { font-size:2.4vh; }
+  #intro .iicon { font-size:13vh; line-height:1; }
+  #intro h2 { font-size:7vh; }
+  .ihow { display:flex; flex-direction:column; gap:1.4vh; width:min(70vw, 1100px); }
+  .ihow div { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:1.6vh 1.6vw; font-size:3vh; font-weight:700; display:flex; gap:1.2vw; align-items:center; }
+  .ihow b { flex:none; width:4.6vh; height:4.6vh; border-radius:50%; background:var(--accent); color:#1a1300; display:flex; align-items:center; justify-content:center; font-size:2.6vh; }
+  .iinfo { display:flex; gap:1.2vw; flex-wrap:wrap; justify-content:center; }
+  .iinfo span { background:#ffffff10; border-radius:999px; padding:1vh 1.6vw; font-size:2.4vh; font-weight:700; }
+  #introStart { font-size:3.4vh; padding:2vh 5vw; }
+  #intro .actions .ghost { font-size:2vh; }
+  .tmRandom { display:flex; align-items:center; gap:1vw; font-size:2.2vh; font-weight:900; background:var(--card); border:2px solid var(--line);
+              border-radius:999px; padding:1vh 1.8vw; color:var(--text); }
+  .tmRandom.on { border-color:var(--accent); color:var(--accent); }
   .row .nm { display:flex; align-items:center; justify-content:flex-end; gap:.6vw; }
   .pod .ava { margin-bottom:.5vh; }
   .lane.done .nm { color:var(--green); }
@@ -237,6 +258,16 @@
   </div>
 </section>
 
+<section id="intro" class="view">
+  <div class="itag dim" id="introTag"></div>
+  <div class="iicon" id="introIcon"></div>
+  <h2 class="title" id="introName"></h2>
+  <div class="ihow" id="introHow"></div>
+  <div class="iinfo" id="introInfo"></div>
+  <div class="dim" id="introReady" style="font-size:2vh"></div>
+  <div class="actions"><button class="btn" id="introStart">▶ 시작!</button><button class="btn ghost" id="introBack">다른 게임 고르기</button></div>
+</section>
+
 <section id="countdown" class="view">
   <div id="cdGame" class="title"></div>
   <div id="cdNum" class="title">3</div>
@@ -275,8 +306,9 @@
 
 <div id="tourModal"><div class="tmBox">
   <h2 class="title">🏆 대회 종목 고르기</h2>
-  <div class="dim">누른 종목만 순서대로 진행돼요</div>
+  <div class="dim" id="tmSub">누른 종목만 순서대로 진행돼요</div>
   <div class="tmGames" id="tmGames"></div>
+  <button class="tmRandom" id="tmRandom">🔀 순서 랜덤 <span id="tmRandomTxt">꺼짐</span></button>
   <div class="tmBtns"><button class="btn ghost" id="tmAll">전체 선택</button><button class="btn" id="tmStart">대회 시작</button><button class="btn ghost" id="tmCancel">취소</button></div>
 </div></div>
 
@@ -343,7 +375,7 @@ function connect() {
   es.onopen = () => { lastMsg = Date.now(); net(false); };
   es.addEventListener('ping', () => { lastMsg = Date.now(); });
   es.onerror = () => { net(true); if (es.readyState === EventSource.CLOSED) recover(); };
-  es.addEventListener('players', e => { const before = players.length; players = JSON.parse(e.data); if (st.state === 'lobby' && players.length > before && before > 0) SND.fx.pop(); renderLobbyPlayers(); if (st.state === 'playing') renderArena(); });
+  es.addEventListener('players', e => { const before = players.length; players = JSON.parse(e.data); if (st.state === 'lobby' && players.length > before && before > 0) SND.fx.pop(); renderLobbyPlayers(); if (st.state === 'playing') renderArena(); if (st.state === 'intro') renderIntro(); });
   es.addEventListener('scores', e => { scores = {}; for (const s of JSON.parse(e.data)) scores[s.id] = s;
     if (st.state === 'playing' && st.type === 'race') { const f = Object.values(scores).filter(x => x.finishedAt != null).length; if (f > finishedSeen) { finishedSeen = f; SND.fx.finish(); } } if (st.state === 'playing') renderArena(); });
   es.addEventListener('go', () => { reactGo = true; renderArena(); });
@@ -406,6 +438,7 @@ function soundForState() {
   if (key === soundPrev) return;
   const first = soundPrev === null; soundPrev = key;
   if (st.state === 'lobby') return SND.playBgm('lobby');
+  if (st.state === 'intro') { SND.playBgm('lobby'); if (!first) SND.fx.intro(); return; }
   if (first) return;                                  // 새로고침 직후에는 효과음 생략
   if (st.state === 'countdown') { SND.stopBgm(); finishedSeen = 0; lastSec = null; }
   if (st.state === 'playing') {
@@ -427,6 +460,7 @@ function onState() {
   soundForState();
   if (st.state === 'lobby') { if (!$('#mode').classList.contains('on')) show('lobby'); renderLobbyPlayers(); }
   const tag = st.tour ? `🏆 종합 대회 ${st.tour.idx + 1}/${st.tour.count} · ` : '';
+  if (st.state === 'intro') { renderIntro(); show('intro'); }
   if (st.state === 'countdown') { scores = {}; reactGo = false; lastCd = null; $('#cdGame').textContent = tag + st.gameName; $('#cdHint').textContent = HINT[st.game]; show('countdown'); }
   if (st.state === 'playing') { $('#playTitle').textContent = tag + st.gameName; show('play'); renderArena(true); }
   if (st.state === 'result') { renderResult(); show('result'); }
@@ -434,6 +468,24 @@ function onState() {
 }
 
 const seenChips = new Set();   // 이미 보여준 참가자는 다시 애니메이션 하지 않음
+// 게임 설명 화면
+function renderIntro() {
+  const g = GAME_TEXT[st.game]; if (!g) return;
+  const t = st.tour;
+  $('#introTag').textContent = t ? `🏆 종합 대회 ${t.idx + 1} / ${t.count} 번째 게임` : '이번 게임은';
+  $('#introIcon').textContent = g.icon;
+  $('#introName').textContent = g.name;
+  $('#introHow').innerHTML = g.how.map((h, i) => `<div><b>${i + 1}</b>${esc(h)}</div>`).join('');
+  const team = room && room.mode === 'team';
+  $('#introInfo').innerHTML = `<span>⏱ ${g.time}</span><span>🏆 ${g.win}</span>` +
+    (team ? `<span>👥 팀 점수 = 팀원 기록의 평균${g.team ? ' (' + g.team + ')' : ''}</span>` : '');
+  const online = players.filter(p => p.online).length;
+  $('#introReady').textContent = `참가자 ${online}명의 폰에도 같은 설명이 나오고 있어요 · 준비되면 시작을 눌러주세요`;
+  $('#introBack').textContent = t ? '대회 중단' : '다른 게임 고르기';
+}
+$('#introStart').onclick = () => host('begin');
+$('#introBack').onclick = () => { if (st.tour && !confirm('대회를 중단하고 대기실로 돌아갈까요? (점수가 사라져요)')) return; host('lobby'); };
+
 function renderLobbyPlayers() {
   const box = $('#players');
   const online = players.filter(p => p.online);
@@ -509,10 +561,13 @@ function renderArena(reset) {
   }
   if (st.game === 'tap') {
     const shown = list.length > limit ? [...list].sort((a, b) => b.score - a.score).slice(0, limit) : list;
+    const best = Math.max(0, ...shown.map(p => p.score || 0));
     arena.innerHTML = strip + `<div class="rows">${shown.map(p => {
       const pct = Math.min(100, (p.score || 0) / st.goal * 100);
-      return `<div class="row lane ${p.finishedAt != null ? 'done' : ''}"><div class="nm">${esc(p.name)}</div>
-        <div class="track"><div class="runner" style="left:calc(${pct}% * 0.94 + 3%)">${av(p, shown.length > 8 ? 5 : 6.5)}</div></div>
+      const lead = best > 0 && (p.score || 0) === best;
+      return `<div class="row lane ${p.finishedAt != null ? 'done' : ''} ${lead ? 'lead' : ''}"><div class="nm">${esc(p.name)}</div>
+        <div class="track"><div class="lfill" style="width:calc(${pct}% * 0.94 + 3%);background:${p.hex};color:${p.hex}"></div>
+          <div class="runner" style="left:calc(${pct}% * 0.94 + 3%)">${av(p, shown.length > 8 ? 5 : 6.5)}</div></div>
         <div class="val">${p.finishedAt != null ? '🏁 ' + (p.finishedAt / 1000).toFixed(1) + 's' : p.score || 0}</div></div>`;
     }).join('')}</div>`;
   }
@@ -616,7 +671,7 @@ function tick() {
 }
 
 // 버튼
-document.querySelectorAll('.game[data-game]').forEach(b => b.onclick = () => host('start', { game:b.dataset.game }));
+document.querySelectorAll('.game[data-game]').forEach(b => b.onclick = () => host('intro', { game:b.dataset.game }));
 let tourSel;
 try { tourSel = JSON.parse(localStorage.getItem('pg_tour_games') || 'null'); } catch (_) {}
 if (!Array.isArray(tourSel) || !tourSel.length) tourSel = Object.keys(GAME_INFO);
@@ -634,7 +689,12 @@ $('#tmGames').onclick = e => {
 };
 $('#tmAll').onclick = () => { tourSel = Object.keys(GAME_INFO); openTourModal(); };
 $('#tmCancel').onclick = () => $('#tourModal').classList.remove('on');
-$('#tmStart').onclick = () => { localStorage.setItem('pg_tour_games', JSON.stringify(tourSel)); $('#tourModal').classList.remove('on'); host('tour', { games: tourSel }); };
+let tourRandom = localStorage.getItem('pg_tour_random') === '1';
+function updRandom() { $('#tmRandom').classList.toggle('on', tourRandom); $('#tmRandomTxt').textContent = tourRandom ? '켜짐' : '꺼짐';
+  $('#tmSub').textContent = tourRandom ? '누른 종목이 무작위 순서로 나와요 🎲' : '누른 종목만 순서대로 진행돼요'; }
+$('#tmRandom').onclick = () => { tourRandom = !tourRandom; localStorage.setItem('pg_tour_random', tourRandom ? '1' : '0'); updRandom(); };
+updRandom();
+$('#tmStart').onclick = () => { localStorage.setItem('pg_tour_games', JSON.stringify(tourSel)); $('#tourModal').classList.remove('on'); host('tour', { games: tourSel, random: tourRandom }); };
 $('#tourBtn').onclick = openTourModal;
 $('#nextBtn').onclick = () => host('next');
 $('#quitBtn').onclick = () => confirm('대회를 중단하고 대기실로 돌아갈까요? (점수가 사라져요)') && host('lobby');

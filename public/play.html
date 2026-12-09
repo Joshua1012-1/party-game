@@ -10,6 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <script src="/animals.js"></script>
 <script src="/sound.js"></script>
+<script src="/games.js"></script>
 <style>
   :root { --bg:#12101f; --card:#1e1a33; --line:#2e2850; --text:#f4f1ff; --dim:#9a93c0; --accent:#ffd23f; --me:#ffd23f; }
   * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
@@ -109,6 +110,13 @@
   .ginfo .big2 { font-size:12vw; font-weight:900; font-variant-numeric:tabular-nums; line-height:1; }
   .ginfo .st { font-size:19px; font-weight:900; line-height:1.35; height:2.7em; overflow:hidden; }
   .ginfo .dim { line-height:1.35; min-height:2.7em; }
+  /* 게임 설명 */
+  #intro { justify-content:flex-start; overflow-y:auto; padding-top:max(56px, env(safe-area-inset-top)); gap:14px; }
+  .ihow { display:flex; flex-direction:column; gap:8px; width:100%; max-width:420px; text-align:left; }
+  .ihow div { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; font-size:16px; font-weight:700; display:flex; gap:10px; align-items:center; line-height:1.4; word-break:keep-all; }
+  .ihow b { flex:none; width:26px; height:26px; border-radius:50%; background:var(--accent); color:#1a1300; display:flex; align-items:center; justify-content:center; font-size:14px; }
+  .iinfo { display:flex; flex-direction:column; gap:6px; width:100%; max-width:420px; }
+  .iinfo span { background:#ffffff10; border-radius:12px; padding:8px 12px; font-size:14px; font-weight:700; word-break:keep-all; }
   .joinbar { position:fixed; left:0; right:0; bottom:0; padding:10px 16px max(12px, env(safe-area-inset-bottom));
              background:linear-gradient(transparent, var(--bg) 30%); display:flex; flex-direction:column; align-items:center; gap:6px; z-index:4; }
   .pulse { animation:pulse 1.6s infinite; }
@@ -169,6 +177,17 @@
   <div id="teamSwitch" hidden></div>
   <div class="sensor" id="sensorBox">📳 흔들기 센서 확인 중… 폰을 한 번 흔들어 보세요</div>
   <button class="btn small" id="sensorBtn" hidden>📳 흔들기 센서 켜기</button>
+</section>
+
+<section id="intro" class="view">
+  <div class="dim" id="iTag" style="font-size:15px"></div>
+  <div id="iIcon" style="font-size:64px;line-height:1"></div>
+  <h1 class="title" id="iName"></h1>
+  <div class="ihow" id="iHow"></div>
+  <div class="iinfo" id="iInfo"></div>
+  <div class="sensor" id="iSensor" hidden></div>
+  <button class="btn small" id="iSensorBtn" hidden>📳 흔들기 센서 켜기</button>
+  <p class="dim pulse" style="font-size:15px">진행자가 시작하면 바로 카운트다운!</p>
 </section>
 
 <section id="countdown" class="view">
@@ -273,7 +292,7 @@ const pidKey = () => 'pg_pid_' + code;
 function show(id) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
   $('#meTag').classList.toggle('on', !!me && ['countdown', 'shake', 'tap', 'reaction', 'rub', 'colorgame', 'tensec', 'gauge'].includes(id));
-  $('#muteBtn').hidden = !['wait', 'result', 'final'].includes(id);   // 게임 중에는 실수로 눌리지 않게 숨김
+  $('#muteBtn').hidden = !['wait', 'result', 'final', 'intro'].includes(id);   // 게임 중에는 실수로 눌리지 않게 숨김
   if (id === 'join') refreshTaken();
 }
 function netBanner(on) { $('#net').classList.toggle('on', on); }
@@ -495,6 +514,7 @@ function onState(s) {
   }
   renderTeamSwitch();
   if (st.state === 'final') return showFinal();
+  if (st.state === 'intro') return showIntro();
   if (!me.inGame) {
     $('#waitMsg').textContent = '게임이 진행 중이에요';
     $('#waitSub').textContent = '다음 판부터 함께해요!';
@@ -551,6 +571,26 @@ function onState(s) {
   }
 }
 
+function showIntro() {
+  const g = GAME_TEXT[st.game]; if (!g) return;
+  const t = st.tour;
+  $('#iTag').textContent = t ? `🏆 종합 대회 ${t.idx + 1} / ${t.count} 번째 게임` : '이번 게임은';
+  $('#iIcon').textContent = g.icon; $('#iName').textContent = g.name;
+  $('#iHow').innerHTML = g.how.map((h, i) => `<div><b>${i + 1}</b><span>${h}</span></div>`).join('');
+  $('#iInfo').innerHTML = `<span>⏱ ${g.time}</span><span>🏆 ${g.win}</span>` +
+    (me && me.team != null ? `<span>👥 팀 점수 = 팀원 기록의 평균${g.team ? ' (' + g.team + ')' : ''}</span>` : '');
+  // 흔들기는 미리 센서 확인 (아이폰은 여기서 허용 버튼)
+  const shake = st.game === 'shake';
+  $('#iSensor').hidden = !shake;
+  if (shake) { updateSensorBox(); $('#iSensor').textContent = $('#sensorBox').textContent; $('#iSensorBtn').hidden = $('#sensorBtn').hidden; }
+  else $('#iSensorBtn').hidden = true;
+  const key = st.game + ':' + (t ? t.idx : '-');
+  if (introFor !== key) { introFor = key; SND.fx.intro(); vibrate(40); }
+  show('intro');
+}
+let introFor = null;
+$('#iSensorBtn').onclick = () => askMotionPermission().then(() => st.state === 'intro' && showIntro());
+
 function showFinal() {
   const t = st.tour || {};
   if (t.teamStandings && me.team != null) {          // 팀전 최종 결과
@@ -599,7 +639,7 @@ let armed = true, lastShake = 0;
 window.addEventListener('devicemotion', e => {
   const a = e.accelerationIncludingGravity;
   if (!a || a.x == null) return;
-  if (!gotMotion) { gotMotion = true; updateSensorBox(); }
+  if (!gotMotion) { gotMotion = true; updateSensorBox(); if (st && st.state === 'intro' && st.game === 'shake') showIntro(); }
   const mag = Math.hypot(a.x, a.y, a.z);       // 가만히 있으면 약 9.8
   const now = performance.now();
   // 흔들 때 생기는 가속도의 '봉우리' 하나를 1회로 센다

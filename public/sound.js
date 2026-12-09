@@ -61,6 +61,7 @@
   let lastPop = 0, lastTick = 0;
   const fx = {
     beep() { tone(880, 0.16, { type: 'square', vol: 0.18 }); },                             // 카운트다운 삐
+    intro() { chord([67, 72, 76], 0.35, { type: 'triangle', vol: 0.14, spread: 0.09 }); },     // 게임 설명 등장
     go() { tone(1320, 0.45, { type: 'square', vol: 0.2 }); tone(660, 0.45, { type: 'sawtooth', vol: 0.08 }); },
     tick() { const n = performance.now(); if (n - lastTick < 40) return; lastTick = n; tone(1800, 0.03, { type: 'square', vol: 0.05 }); },   // 연타/흔들기 작은 소리
     clock() { tone(1500, 0.05, { type: 'square', vol: 0.12 }); },                             // 마지막 5초 째깍
