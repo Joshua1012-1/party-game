@@ -6,8 +6,9 @@
   try { muted = localStorage.getItem('pg_mute') === '1'; } catch (_) {}
   // 진행자(큰 스피커)용 기본값. 폰은 setProfile('phone')으로 더 크게.
   let MASTER = 0.9, SFX_VOL = 0.55, BGM_VOL = 0.16;
+  let LITE = false;           // 폰: 배경음악을 가볍게 (느린 폰에서도 렉 없게)
   function setProfile(name) {
-    if (name === 'phone') { MASTER = 1.0; SFX_VOL = 0.95; BGM_VOL = 0.42; }
+    if (name === 'phone') { MASTER = 1.0; SFX_VOL = 0.95; BGM_VOL = 0.42; LITE = true; }
     if (ctx) { master.gain.value = muted ? 0 : MASTER; sfxBus.gain.value = SFX_VOL; bgmBus.gain.value = BGM_VOL; }
   }
 
@@ -248,12 +249,12 @@
     // 대기실: 느긋한 로파이 (Fmaj7 - Em7 - Dm7 - Cmaj7)
     lobby: { bpm: 86, chords: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]],
       play(t, pos, c, step, bar) {
-        if (pos === 0) { bass(c[0] - 12, t, step * 6, 0.5); c.forEach(n => ep(n + 12, t, 1.8, 0.05)); kick(t, 0.45); }
-        if (pos === 6) c.slice(1).forEach(n => ep(n + 12, t, 0.9, 0.035));
+        if (pos === 0) { bass(c[0] - 12, t, step * 6, 0.5); (LITE ? c.slice(1, 3) : c).forEach(n => ep(n + 12, t, 1.8, LITE ? 0.065 : 0.05)); kick(t, 0.45); }
+        if (pos === 6 && !LITE) c.slice(1).forEach(n => ep(n + 12, t, 0.9, 0.035));
         if (pos === 8) bass(c[0] - 12 + 7, t, step * 4, 0.4);
         if (pos === 10) kick(t, 0.35);
         if (pos === 4 || pos === 12) snare(t, 0.07);
-        if (pos % 2 === 0) hat(t, pos % 4 === 2 ? 0.035 : 0.02);
+        if (pos % 2 === 0 && (!LITE || pos % 4 === 2)) hat(t, pos % 4 === 2 ? 0.035 : 0.02);
         if ((pos === 3 || pos === 11 || pos === 14) && Math.random() < 0.6) ep(c[Math.floor(Math.random() * c.length)] + 24, t, 0.7, 0.03);
       } },
     // 게임 중: 신나는 댄스팝 (Am7 - Fmaj7 - C - G)
@@ -261,10 +262,10 @@
       play(t, pos, c, step, bar) {
         if (pos % 4 === 0) kick(t, 0.85);
         if (pos === 4 || pos === 12) { clapD(t, 0.22); snare(t, 0.12); }
-        if (pos % 4 === 2) hat(t, 0.1, true); else hat(t, 0.03);
+        if (pos % 4 === 2) hat(t, 0.1, true); else if (!LITE) hat(t, 0.03);
         if (pos % 2 === 0) bass(c[0] - 24 + (pos % 4 === 2 ? 12 : 0), t, step * 1.6, 0.42);
-        if (pos === 3 || pos === 6 || pos === 11 || pos === 14) c.forEach(n => ep(n + 12, t, 0.22, 0.04));
-        if (pos === 0) pad(c, t, step * 16, 0.012);
+        if (pos === 3 || pos === 6 || pos === 11 || pos === 14) (LITE ? c.slice(1, 3) : c).forEach(n => ep(n + 12, t, 0.22, LITE ? 0.055 : 0.04));
+        if (pos === 0 && !LITE) pad(c, t, step * 16, 0.012);
         // 귀에 남는 짧은 멜로디 (두 마디마다)
         const hook = { 0: 4, 2: 3, 4: 2, 7: 0, 10: 1, 12: 2 };
         if (bar % 2 === 1 && hook[pos] != null) ep(c[hook[pos] % c.length] + 24, t, 0.35, 0.05);

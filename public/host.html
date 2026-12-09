@@ -93,7 +93,18 @@
   /* 연타 달리기: 달린 거리만큼 각자 색깔 막대가 차오름 */
   .lfill { position:absolute; left:0; top:12%; bottom:12%; border-radius:0 10px 10px 0; opacity:.75; transition:width .5s linear;
            box-shadow:0 0 12px currentColor; }
-  .lane.lead .nm::before { content:'👑 '; }
+  .lane.lead .nm::before { content:''; }
+  .trk { display:inline-flex; align-items:center; justify-content:center; min-width:3.4vh; height:3.4vh; border-radius:50%; background:#ffffff1a;
+         font-size:2vh; font-weight:900; margin-right:.6vw; flex:none; }
+  .lane.done .trk { background:var(--accent); color:#1a1300; }
+  .tbars .row { flex:1; max-height:15vh; }
+  .tbars.many .row { max-height:8vh; }
+  .tbars .nm { font-size:3vh; display:flex; align-items:center; justify-content:flex-start; gap:.5vw; white-space:nowrap; overflow:hidden; width:24vw; text-align:left; }
+  .tbars .nm .dim { font-size:1.8vh; }
+  .tbars .track { height:70%; }
+  .tbars .val { font-size:2.6vh; min-width:16vw; }
+  .tbars.many .nm { font-size:2.2vh; } .tbars.many .val { font-size:2vh; }
+  #react .tbars { width:92%; flex:none; height:52%; margin-top:1vh; }
   .hmark { position:absolute; top:18%; bottom:18%; width:.35vw; margin-left:-.17vw; z-index:1; border-radius:3px;
            background:repeating-linear-gradient(#fff 0 6px, #ff4d4d 6px 12px); opacity:.85; }
   .hmark.numbers { background:#ffffff55; width:3px; top:0; bottom:0; }
@@ -153,6 +164,14 @@
   .tourtag { display:inline-block; background:var(--accent); color:#1a1300; border-radius:999px; padding:.3vh 1.2vw; font-size:2.2vh; font-weight:900; margin-bottom:1vh; }
   .resWrap { display:flex; align-items:center; justify-content:center; gap:3vw; width:100%; flex:1; min-height:0; }
   .standings { max-height:62vh; }
+  .resSide { display:flex; flex-direction:column; gap:1.6vh; align-items:stretch; max-height:66vh; min-width:0; }
+  .resQr { display:flex; gap:1vw; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:1.2vh 1vw; }
+  .resQr img { width:15vh; height:15vh; background:#fff; border-radius:10px; padding:.6vh; display:block; }
+  .resQr b { display:block; font-size:2.2vh; } .resQr span { display:block; color:var(--dim); font-size:1.6vh; line-height:1.4; margin:.4vh 0; }
+  .resQr em { font-style:normal; font-size:3.4vh; font-weight:900; color:var(--accent); letter-spacing:2px; }
+  #indBox { min-height:0; overflow:hidden; display:flex; flex-direction:column; }
+  #indBox[hidden] { display:none; }
+  #indList { overflow:hidden; }
   .resMain { display:flex; flex-direction:column; align-items:center; gap:2vh; min-width:0; }
   #result.tourmode .podium { height:36vh; }
   #result.tourmode .pod { width:12vw; }
@@ -334,7 +353,10 @@
   <h2 class="title" id="resTitle">결과</h2>
   <div class="resWrap">
     <div class="resMain"><div class="podium" id="podium"></div><div class="mvp" id="mvp"></div><div id="rest"></div></div>
-    <div class="standings" id="standBox" hidden><h3 class="title">📊 종합 순위</h3><ol id="standList"></ol></div>
+    <div class="resSide">
+      <div class="resQr"><div id="resQrImg"></div><div><b>다시 들어오기</b><span>중간에 나갔다면<br>QR을 찍어주세요</span><em id="resCode"></em></div></div>
+      <div class="standings" id="indBox" hidden><h3 class="title">👤 개인 순위</h3><ol id="indList"></ol></div>
+    </div>
   </div>
   <div class="actions">
     <button class="btn" id="againBtn">한 번 더!</button>
@@ -597,6 +619,33 @@ function teamStrip(list) {
     <div class="tn">${t.e} ${esc(t.n)} <span class="dim" style="font-size:1.6vh">${n}명</span></div><div class="tv">${txt}</div>
     <div class="tb"><div style="width:${v / max * 100}%;background:${t.c}"></div></div></div>`).join('')}</div>`;
 }
+// 팀전 진행 중: 팀별 막대 (팀 평균, 나간 사람 제외) — 1등 팀부터
+function teamBars(list) {
+  const rows = (st.teams || []).map(t => {
+    const mem = list.filter(p => p.team === t.i && p.online !== false);
+    const n = mem.length;
+    let v = 0, pct = 0, txt = '-';
+    if (n) {
+      if (st.type === 'count') { v = mem.reduce((a, p) => a + p.score, 0) / n; txt = `평균 ${v.toFixed(1)}${st.unit}`; }
+      else if (st.type === 'hold') { v = mem.reduce((a, p) => a + p.score, 0) / n / 1000; txt = `평균 ${v.toFixed(1)}초`; }
+      else if (st.type === 'race') {
+        const done = mem.filter(p => p.finishedAt != null).length;
+        v = mem.reduce((a, p) => a + Math.min(st.goal, p.score || 0), 0) / n; pct = v / st.goal * 100;
+        txt = `평균 ${Math.round(v)}${st.unit || '걸음'}${done ? ` · 🏁 ${done}/${n}` : ''}`;
+        v += done * 0.001;
+      }
+      else if (st.type === 'reaction') { v = mem.filter(p => p.reaction != null || p.falseStart).length / n; pct = v * 100; txt = `${Math.round(v * n)} / ${n}명 완료`; }
+      else if (st.type === 'timing') { v = mem.filter(p => p.stopped).length / n; pct = v * 100; txt = `${Math.round(v * n)} / ${n}명 멈춤`; }
+    }
+    return { t, v, pct, txt, n };
+  }).sort((a, b) => b.v - a.v);
+  const max = Math.max(1e-9, ...rows.map(x => x.v));
+  const rel = st.type === 'count' || st.type === 'hold';
+  return `<div class="rows tbars ${rows.length > 6 ? 'many' : ''}">${rows.map(({ t, v, pct, txt, n }, i) => `
+    <div class="row"><div class="nm"><span class="trk">${n ? i + 1 : '-'}</span>${t.e} ${esc(t.n)} <span class="dim">${n}명</span></div>
+      <div class="track"><div class="fill" style="width:${rel ? v / max * 100 : pct}%;background:${t.c}"></div></div>
+      <div class="val">${txt}</div></div>`).join('')}</div>`;
+}
 function barRows(list, valOf, txtOf, limit) {
   const sorted = [...list].sort((a, b) => valOf(b) - valOf(a));
   const max = Math.max(1e-9, ...sorted.map(valOf), 1);
@@ -608,8 +657,18 @@ function barRows(list, valOf, txtOf, limit) {
 function renderArena(reset) {
   const arena = $('#arena');
   const list = inGamePlayers().map(p => ({ ...p, ...(scores[p.id] || { score:0 }) }));
-  const strip = teamStrip(list), limit = strip ? 8 : 12;
-  arena.classList.toggle('withteam', !!strip);
+  const team = !!st.teams, strip = '', limit = 12;
+  arena.classList.toggle('withteam', false);
+  if (team) {                                   // 팀전: 개인 대신 팀 막대
+    if (st.type === 'timing') {
+      arena.innerHTML = `<div class="bigtimer" style="flex:none"><div class="t" id="hostTs">0.00</div>
+        <div class="dim" style="font-size:2.4vh">기록은 결과에서 공개!</div></div>` + teamBars(list);
+    } else if (st.type === 'reaction') {
+      arena.innerHTML = `<div id="react" style="background:${reactGo ? '#1fbf74' : '#b3203d'}">
+        <div id="reactMsg" class="title">${reactGo ? '지금!!' : '기다리세요…'}</div>${teamBars(list)}</div>`;
+    } else arena.innerHTML = teamBars(list);
+    return;
+  }
 
   if (st.type === 'count') arena.innerHTML = strip + barRows(list, p => p.score, p => p.score, limit);
   if (st.type === 'hold') arena.innerHTML = strip + barRows(list, p => p.score, p => (p.score / 1000).toFixed(1) + '초', limit);
@@ -620,7 +679,8 @@ function renderArena(reset) {
       <div id="reactList">${done.map(p => `<div class="chip">${av(p, 4)}${esc(p.name)}</div>`).join('')}</div></div>`;
   }
   if (st.type === 'race') {
-    const shown = list.length > limit ? [...list].sort((a, b) => b.score - a.score).slice(0, limit) : list;
+    // 도착한 사람은 도착 순서대로 위에서부터, 나머지는 많이 간 순서대로
+    const shown = [...list].sort((a, b) => (a.finishedAt ?? 9e12) - (b.finishedAt ?? 9e12) || (b.score || 0) - (a.score || 0)).slice(0, limit);
     const best = Math.max(0, ...shown.map(p => p.score || 0));
     // 허들 위치 표시 (모든 레인 같은 코스) / 숫자 순서는 가운데(16장)에 반환점 표시
     const marks = st.game === 'hurdle' ? (st.hurdles || []) : st.game === 'numbers' ? [16] : [];
@@ -632,7 +692,8 @@ function renderArena(reset) {
       const val = p.finishedAt != null ? '🏁 ' + (p.finishedAt / 1000).toFixed(1) + 's'
         : st.game === 'numbers' ? (sc < 16 ? `⬆️ ${sc}/16` : `⬇️ ${sc - 16}/16`)
         : st.game === 'hurdle' ? `${sc}칸` : sc;
-      return `<div class="row lane ${p.finishedAt != null ? 'done' : ''} ${lead ? 'lead' : ''}"><div class="nm">${esc(p.name)}</div>
+      const rk = shown.indexOf(p) + 1;
+      return `<div class="row lane ${p.finishedAt != null ? 'done' : ''} ${lead ? 'lead' : ''}"><div class="nm"><span class="trk">${rk}</span>${esc(p.name)}</div>
         <div class="track">${hurdleMarks}<div class="lfill" style="width:calc(${pct}% * 0.94 + 3%);background:${p.hex};color:${p.hex}"></div>
           <div class="runner ${p.trip ? 'fall' : ''}" style="left:calc(${pct}% * 0.94 + 3%)">${av(p, shown.length > 8 ? 5 : 6.5)}${p.trip ? '<span class="dizzy">💫</span>' : ''}</div></div>
         <div class="val">${val}</div></div>`;
@@ -663,7 +724,7 @@ const asTeam = t => ({ ...t, name: t.n, hex: t.c });
 const tAva = (t, vh) => teamAva(t, vh);
 function renderResult() {
   const r = st.results || [], t = st.tour, tr = st.teamResults;
-  $('#result').classList.toggle('tourmode', !!t);
+  $('#result').classList.add('tourmode');            // 오른쪽에 QR·개인 순위 칸이 있어 시상대를 조금 작게
   $('#resTitle').textContent = `🏆 ${st.gameName} ${tr ? '팀 ' : ''}결과` + (t ? ` (${t.idx + 1}/${t.count})` : '');
   if (tr) {          // 팀전: 팀 평균 시상대 + 팀별 MVP
     renderPodium($('#podium'), $('#rest'), tr.map(asTeam), x => t ? `${x.label} · +${x.points}점` : `${x.label} (${x.members}명)`, tAva);
@@ -673,25 +734,21 @@ function renderResult() {
     renderPodium($('#podium'), $('#rest'), r, p => t ? `${p.label} · +${p.points}점` : p.label);
     $('#mvp').innerHTML = '';
   }
-  $('#standBox').hidden = !t;
+  // 중간에 나간 사람이 다시 들어올 수 있게 QR (종합 순위는 궁금하게 → 최종 발표 때만 공개)
+  if (room) { const u = joinUrl(); $('#resQrImg').innerHTML = `<img alt="입장 QR" src="/api/qr.svg?t=${encodeURIComponent(u)}">`; $('#resCode').textContent = room.code; }
+  // 팀전: 개인 순위도
+  $('#indBox').hidden = !tr;
+  if (tr) {
+    const tm = Object.fromEntries((st.teams || []).map(x => [x.i, x]));
+    $('#indList').innerHTML = r.slice(0, 10).map(p => `
+      <li><span class="rk">${p.rank}</span>${av(p, 3.2)}<span class="nm">${esc(p.name)} <small style="color:${p.hex}">${tm[p.team] ? tm[p.team].e : ''}</small></span>
+        <span class="tt" style="font-size:1.8vh">${p.label}</span></li>`).join('')
+      + (r.length > 10 ? `<li class="more">… 외 ${r.length - 10}명</li>` : '');
+  }
   ['#againBtn', '#lobbyBtn'].forEach(s => $(s).hidden = !!t);
   ['#nextBtn', '#quitBtn'].forEach(s => $(s).hidden = !t);
   if (!t) return;
   $('#nextBtn').textContent = t.last ? '🏆 최종 결과 보기' : `다음 게임: ${t.order[t.idx + 1]} ▶`;
-  if (t.teamStandings) {
-    const g = Object.fromEntries(tr.map(x => [x.i, x.points]));
-    $('#standList').innerHTML = t.teamStandings.map(e => `
-      <li><span class="rk">${e.rank}</span>${teamAva(e, 3.6)}<span class="nm" style="color:${e.c}">${e.n}</span>
-        <span class="plus">${g[e.i] ? '+' + g[e.i] : ''}</span><span class="tt">${e.total}점</span></li>`).join('');
-    return;
-  }
-  const gained = Object.fromEntries(r.map(x => [x.id, x.points]));
-  const top = t.standings.slice(0, 10);
-  $('#standList').innerHTML = top.map(e => `
-    <li><span class="rk">${e.rank}</span>${av(e, 3.6)}
-      <span class="nm">${esc(e.name)}</span><span class="plus">${gained[e.id] ? '+' + gained[e.id] : ''}</span>
-      <span class="tt">${e.total}점</span></li>`).join('')
-    + (t.standings.length > 10 ? `<li class="more">… 외 ${t.standings.length - 10}명</li>` : '');
 }
 
 function renderFinal() {
