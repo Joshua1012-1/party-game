@@ -122,6 +122,9 @@
                      background:repeating-linear-gradient(60deg, #d9b77a 0 1.2vh, #b8914f 1.2vh 2.4vh); }
   .tugside { position:relative; flex:1; margin:0 2vw; height:8vh; border-radius:18px; display:flex; align-items:center; justify-content:center; font-size:4vh; opacity:.9; }
   .tugknot { position:relative; font-size:7vh; filter:drop-shadow(0 0 1vh #ff4d6d); }
+  #tugStar { flex:1; display:flex; flex-direction:column; align-items:center; min-height:0; }
+  #tugStar .tuglead { flex:none; margin-bottom:1vh; }
+  #tugStar svg { flex:1; width:100%; min-height:0; }
   /* 풍선 */
   .row .bal { width:6vh; text-align:center; line-height:1; }
   /* 눈치 */
@@ -300,6 +303,9 @@
   .bigtimer .t.hid { color:var(--dim); }
   .mvp { display:flex; gap:1vw; flex-wrap:wrap; justify-content:center; font-size:2vh; }
   .mvp .chip { font-size:1.9vh; }
+  #result.many .mvp { gap:.5vw; } #result.many .mvp .chip { font-size:1.45vh; padding:2px 10px 2px 2px; }
+  #result.many #rest { gap:6px; max-height:26vh; } #result.many #rest .chip { font-size:1.55vh; padding:2px 10px 2px 2px; }
+  #result.many .podium { height:34vh; }
   /* 대회 종목 선택 */
   #tourModal { position:fixed; inset:0; background:#000a; display:none; align-items:center; justify-content:center; z-index:20; }
   #tourModal.on { display:flex; }
@@ -704,7 +710,7 @@ function nunchiSound(prev, cur) {
 }
 function tugView(list) {
   const ts = st.teams || [], info = tug || { teams: ts.map(t => ({ i: t.i, avg: 0, n: 0 })), pos: ts.length === 2 ? 0 : null };
-  if (ts.length !== 2) return teamBars(list);                // 3팀 이상: 팀 막대로 겨루기
+  if (ts.length !== 2) return null;                           // 3팀 이상: 사방 줄다리기 (tugStar)
   const [A, B] = ts, pos = info.pos || 0;                     // pos 1 → A팀(왼쪽)이 끝선까지 당김
   const av0 = info.teams[0] || {}, av1 = info.teams[1] || {};
   const knot = 50 - pos * 38;                                 // 왼쪽 끝선 12%, 오른쪽 끝선 88%
@@ -720,6 +726,56 @@ function tugView(list) {
         <div class="tugside" style="background:${A.c}">${'💪'.repeat(3)}</div><div class="tugknot">🎀</div><div class="tugside" style="background:${B.c}">${'💪'.repeat(3)}</div>
       </div>
     </div></div>`;
+}
+// ---- 사방 줄다리기 (3팀 이상): 가운데 매듭에서 팀 수만큼 밧줄, 1등 팀 쪽으로 끌려감 ----
+const TS = { W: 1000, H: 720, cx: 500, cy: 350, R: 190, A: 245, L: 300 };      // 끝선 거리, 팀 깃발 거리, 이름 거리
+const tsAng = (i, N) => -Math.PI / 2 + i * 2 * Math.PI / N;
+let tugCur = { x: 0, y: 0 }, tugRaf = 0;
+function tugStarHTML() {
+  const ts = st.teams, N = ts.length, { W, H, cx, cy, R, A, L } = TS;
+  const pt = (i, d) => [cx + Math.cos(tsAng(i, N)) * d, cy + Math.sin(tsAng(i, N)) * d];
+  const finish = ts.map((t, i) => {                    // 각 팀 앞의 끝선 (점선)
+    const a = tsAng(i, N), [x, y] = pt(i, R), dx = -Math.sin(a) * 42, dy = Math.cos(a) * 42;
+    return `<line x1="${x - dx}" y1="${y - dy}" x2="${x + dx}" y2="${y + dy}" stroke="${t.c}" stroke-width="7" stroke-dasharray="12 9" stroke-linecap="round"/>`;
+  }).join('');
+  const ropes = ts.map((t, i) => { const [x, y] = pt(i, A);
+    return `<line class="rope" data-i="${i}" x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#c9a467" stroke-width="11" stroke-linecap="round"/>
+      <line class="rope2" data-i="${i}" x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#8a6a35" stroke-width="11" stroke-dasharray="6 10"/>`; }).join('');
+  const flags = ts.map((t, i) => { const [x, y] = pt(i, A), [lx, ly0] = pt(i, L);
+    const anchor = Math.abs(lx - cx) < 40 ? 'middle' : lx < cx ? 'end' : 'start';
+    const sn = Math.sin(tsAng(i, N)), ly = ly0 + (sn < -0.5 ? -24 : sn > 0.5 ? 18 : 0);   // 위쪽 팀은 더 위로, 아래쪽 팀은 더 아래로
+    return `<circle cx="${x}" cy="${y}" r="27" fill="${t.c}" stroke="#fff" stroke-width="3"/>
+      <text x="${x}" y="${y + 10}" text-anchor="middle" font-size="28">${t.e}</text>
+      <text class="tsn" data-i="${i}" x="${lx}" y="${ly - 4}" text-anchor="${anchor}" fill="${t.c}" font-size="${N > 6 ? 22 : 27}" font-weight="900">${esc(t.n)}</text>
+      <text class="tsv" data-i="${i}" x="${lx}" y="${ly + 24}" text-anchor="${anchor}" fill="#fff" font-size="${N > 6 ? 18 : 21}" font-weight="700"></text>`; }).join('');
+  return `<div id="tugStar"><div class="tuglead" id="tsLead">팽팽해요! 🔥</div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
+      <circle cx="${cx}" cy="${cy}" r="${R + 30}" fill="#2a8a3a"/><circle cx="${cx}" cy="${cy}" r="${R + 30}" fill="none" stroke="#ffffff22" stroke-width="3"/>
+      <circle cx="${cx}" cy="${cy}" r="10" fill="#ffffff55"/>
+      ${finish}${ropes}${flags}
+      <g id="tsKnot" transform="translate(${cx} ${cy})"><circle r="34" fill="#ff4d6d55"/><text y="17" text-anchor="middle" font-size="50">🎀</text></g>
+    </svg></div>`;
+}
+function tugStarText() {
+  const ts = st.teams, info = tug, by = {};
+  if (info) info.teams.forEach(t => by[t.i] = t);
+  document.querySelectorAll('#tugStar .tsv').forEach(el => { const t = by[+el.dataset.i]; el.textContent = t ? `평균 ${t.avg}번 · ${t.n}명` : ''; });
+  const L = info && info.leader != null ? ts.find(t => t.i === info.leader) : null;
+  $('#tsLead').innerHTML = !L || info.reach < 0.05 ? '팽팽해요! 🔥' : `${L.e} <span style="color:${L.c}">${esc(L.n)}</span> 쪽으로 끌려가는 중!`;
+}
+function startTugAnim() {
+  if (tugRaf) return;
+  const step = () => {
+    const svg = $('#tugStar svg');
+    if (!svg || st.game !== 'tug') { tugRaf = 0; tugCur = { x: 0, y: 0 }; return; }
+    const tgt = (tug && tug.knot) || { x: 0, y: 0 };
+    tugCur.x += (tgt.x - tugCur.x) * 0.1; tugCur.y += (tgt.y - tugCur.y) * 0.1;
+    const { cx, cy, R } = TS, kx = cx + tugCur.x * R, ky = cy + tugCur.y * R;
+    $('#tsKnot').setAttribute('transform', `translate(${kx.toFixed(1)} ${ky.toFixed(1)})`);
+    svg.querySelectorAll('.rope, .rope2').forEach(l => { l.setAttribute('x1', kx.toFixed(1)); l.setAttribute('y1', ky.toFixed(1)); });
+    tugRaf = requestAnimationFrame(step);
+  };
+  tugRaf = requestAnimationFrame(step);
 }
 function balloonRows(list) {
   const shown = [...list].sort((a, b) => b.score - a.score).slice(0, 12);
@@ -750,7 +806,11 @@ function renderArena(reset) {
   const list = inGamePlayers().map(p => ({ ...p, ...(scores[p.id] || { score:0 }) }));
   const team = !!st.teams, strip = '', limit = 12;
   arena.classList.toggle('withteam', false);
-  if (st.game === 'tug') { arena.innerHTML = tugView(list); return; }
+  if (st.game === 'tug') {
+    if ((st.teams || []).length > 2) { if (!$('#tugStar')) arena.innerHTML = tugStarHTML(); tugStarText(); startTugAnim(); }
+    else arena.innerHTML = tugView(list);
+    return;
+  }
   if (st.game === 'nunchi') { arena.innerHTML = nunchiView(list) + (team ? teamBars(list) : ''); return; }
   const gust = gustNow() ? '<div class="gustban">🌬️ 바람이 불어요! 버티세요!</div>' : '';
   if (team) {                                   // 팀전: 개인 대신 팀 막대
@@ -813,7 +873,7 @@ function renderPodium(podEl, restEl, list, labelOf, avaOf = av) {
       <div class="lab">${labelOf(p)}</div><div class="block">${MEDAL[p.rank] || ''}</div></div>`).join('')
     || '<div class="empty">참가자가 없었어요</div>';
   restEl.innerHTML = list.slice(pod.length).map(p =>
-    `<div class="chip">${avaOf(p, 3.6)}${p.rank}위 ${esc(p.name)} · ${labelOf(p)}</div>`).join('');
+    `<div class="chip">${avaOf(p, list.length > 6 ? 2.6 : 3.6)}${p.rank}위 ${esc(p.name)} · ${labelOf(p)}</div>`).join('');
 }
 
 const asTeam = t => ({ ...t, name: t.n, hex: t.c });
@@ -823,10 +883,12 @@ function renderResult() {
   $('#result').classList.add('tourmode');            // 오른쪽에 QR·개인 순위 칸이 있어 시상대를 조금 작게
   $('#resTitle').textContent = `🏆 ${st.gameName} ${tr ? '팀 ' : ''}결과` + (t ? ` (${t.idx + 1}/${t.count})` : '');
   if (tr) {          // 팀전: 팀 평균 시상대 + 팀별 MVP
+    $('#result').classList.toggle('many', tr.length > 5);
     renderPodium($('#podium'), $('#rest'), tr.map(asTeam), x => t ? `${x.label} · +${x.points}점` : `${x.label} (${x.members}명)`, tAva);
     $('#mvp').innerHTML = '<span class="dim">팀별 MVP</span>' + tr.map(x =>
-      `<div class="chip">${av(x.mvp, 3.4)}<span style="color:${x.c}">${x.e}</span> ${esc(x.mvp.name)} · ${x.mvp.label}</div>`).join('');
+      `<div class="chip">${av(x.mvp, tr.length > 5 ? 2.6 : 3.4)}<span style="color:${x.c}">${x.e}</span> ${esc(x.mvp.name)} · ${x.mvp.label}</div>`).join('');
   } else {
+    $('#result').classList.remove('many');
     renderPodium($('#podium'), $('#rest'), r, p => t ? `${p.label} · +${p.points}점` : p.label);
     $('#mvp').innerHTML = '';
   }
@@ -836,10 +898,10 @@ function renderResult() {
   $('#indBox').hidden = !tr;
   if (tr) {
     const tm = Object.fromEntries((st.teams || []).map(x => [x.i, x]));
-    $('#indList').innerHTML = r.slice(0, 10).map(p => `
+    $('#indList').innerHTML = r.slice(0, 8).map(p => `
       <li><span class="rk">${p.rank}</span>${av(p, 3.2)}<span class="nm">${esc(p.name)} <small style="color:${p.hex}">${tm[p.team] ? tm[p.team].e : ''}</small></span>
         <span class="tt" style="font-size:1.8vh">${p.label}</span></li>`).join('')
-      + (r.length > 10 ? `<li class="more">… 외 ${r.length - 10}명</li>` : '');
+      + (r.length > 8 ? `<li class="more">… 외 ${r.length - 8}명</li>` : '');
   }
   ['#againBtn', '#lobbyBtn'].forEach(s => $(s).hidden = !!t);
   ['#nextBtn', '#quitBtn'].forEach(s => $(s).hidden = !t);
