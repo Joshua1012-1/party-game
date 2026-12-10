@@ -34,7 +34,7 @@ const GAMES = {
   gauge:    { name: '게이지 유지하기', type: 'hold', duration: 30000, phases: 3 },
   numbers:  { name: '숫자 순서',       type: 'race', duration: 35000, maxPerSec: 10, goal: 32, unit: '장' },   // 1→16 다음 16→1 (총 32장)
   hurdle:   { name: '허들 달리기',     type: 'race', duration: 40000, maxPerSec: 12, goal: 50, unit: '칸' },     // 천국의 계단처럼 50칸: 평지=달려, 허들=점프
-  tug:      { name: '줄다리기',        type: 'count', duration: 20000, maxPerSec: 20, unit: '번', teamOnly: true },  // 팀전 전용: 팀원 연타 평균으로 당김
+  tug:      { name: '줄다리기',        type: 'count', duration: 20000, maxPerSec: 20, unit: '번', teamOnly: true },  // 팀전 전용: 팀원 연타 평균으로 당김 (3팀 이상은 사방 줄다리기)
   balloon:  { name: '풍선 불기',       type: 'balloon', duration: 45000, maxPerSec: 14, balloons: 3, unit: '점' },
   nunchi:   { name: '눈치 게임',       type: 'nunchi', duration: 45000 },
   balance:  { name: '균형 잡기',       type: 'hold', duration: 30000 },
@@ -200,14 +200,21 @@ function tugInfo(room) {
     const mem = [...room.players.values()].filter(p => p.inGame && p.team === i && !leftGame(p));
     return { i, n: mem.length, avg: mem.length ? Math.round(mem.reduce((s, p) => s + p.score, 0) / mem.length * 10) / 10 : 0 };
   });
-  const pos = teams.length === 2 ? Math.max(-1, Math.min(1, (teams[0].avg - teams[1].avg) / TUG_WIN)) : null;   // -1 ~ 1 (1이면 첫 팀이 끝선까지)
-  return { teams, pos };
+  // 매듭은 1등 팀 쪽으로 끌려감: 2등과의 차이만큼 (차이가 TUG_WIN 이면 끝선 도달)
+  const order = [...teams].filter(t => t.n > 0).sort((a, b) => b.avg - a.avg);
+  const lead = order.length >= 2 ? order[0].avg - order[1].avg : 0;
+  const leader = lead > 0 ? order[0].i : null;
+  const reach = Math.min(1, lead / TUG_WIN);
+  const N = teams.length, ang = i => -Math.PI / 2 + i * 2 * Math.PI / N;         // 첫 팀이 위쪽, 시계 방향
+  const knot = leader == null ? { x: 0, y: 0 } : { x: Math.round(Math.cos(ang(leader)) * reach * 1000) / 1000, y: Math.round(Math.sin(ang(leader)) * reach * 1000) / 1000 };
+  const pos = N === 2 ? Math.max(-1, Math.min(1, (teams[0].avg - teams[1].avg) / TUG_WIN)) : null;   // 2팀: -1 ~ 1
+  return { teams, pos, knot, leader, reach };
 }
 function tugTick(room) {
   if (room.state !== 'playing' || room.game !== 'tug') return;
   const info = tugInfo(room);
   toAll(room, 'tug', info);
-  if (info.pos !== null && Math.abs(info.pos) >= 1) { endSoon(room, 600); return; }   // 끝선 도달 → 승리
+  if (info.reach >= 1) { endSoon(room, 600); return; }   // 매듭이 어느 팀 끝선에 도달 → 그 팀 승리
   later(room, 400, () => tugTick(room));
 }
 
