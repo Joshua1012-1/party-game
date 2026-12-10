@@ -20,6 +20,7 @@
              font-size:2.4vh; padding:.6vh 1vw; opacity:.7; }
   #muteBtn:hover { opacity:1; }
   #muteBtn.hint { animation:pulse2 1.4s infinite; opacity:1; }
+  @keyframes pulse { to { opacity:.55; transform:scale(1.03); } }
   @keyframes pulse2 { 50% { box-shadow:0 0 0 8px #ffd23f55; } }
   html,body { height:100%; }
   body { background:radial-gradient(circle at 20% 0%, #2a1f55 0, var(--bg) 60%); color:var(--text);
@@ -57,13 +58,17 @@
   .chip .x { background:none; color:var(--dim); font-size:1.8vh; margin-left:2px; display:none; }
   .chip:hover .x { display:inline; }
   .empty { color:var(--dim); font-size:2.2vh; }
-  .games { display:grid; grid-template-columns:repeat(5,1fr); gap:.8vw; }
+  .games { display:grid; grid-template-columns:repeat(7,1fr); gap:.6vw; }
+  .game { position:relative; }
+  .game .teamonly { display:none; position:absolute; top:.6vh; right:.5vw; font-style:normal; font-size:1.2vh; font-weight:900; background:var(--accent); color:#1a1300; border-radius:999px; padding:.2vh .6vw; }
+  .game.off { opacity:.45; }
+  .game.off .teamonly { display:block; }
   .game { background:var(--card); border:2px solid var(--line); border-radius:16px; padding:1.1vh .8vw; text-align:left; color:var(--text); transition:.15s; }
   .game:hover:not(:disabled) { transform:translateY(-4px); border-color:var(--accent); }
   .game:disabled { opacity:.4; cursor:not-allowed; }
   .game .ic { font-size:3.2vh; }
   .game b { display:block; font-size:2vh; margin:.3vh 0 .2vh; white-space:nowrap; }
-  .game span { color:var(--dim); font-size:1.35vh; line-height:1.3; display:block; }
+  .game span { color:var(--dim); font-size:1.25vh; line-height:1.3; display:block; }
   @keyframes pop { from { transform:scale(.6); opacity:0 } }
 
   /* 카운트다운 */
@@ -104,6 +109,32 @@
   .tbars .track { height:70%; }
   .tbars .val { font-size:2.6vh; min-width:16vw; }
   .tbars.many .nm { font-size:2.2vh; } .tbars.many .val { font-size:2vh; }
+  /* 줄다리기 */
+  .tugwrap { flex:1; display:flex; flex-direction:column; justify-content:center; gap:4vh; }
+  .tugteams { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:2vw; }
+  .tugteams b { display:block; font-size:5vh; } .tugteams span { font-size:2.6vh; color:var(--text); }
+  .tuglead { font-size:3vh; font-weight:900; color:var(--accent); text-align:center; }
+  .tugfield { position:relative; height:26vh; border-radius:24px; background:linear-gradient(#2a8a3a, #1f6e2e); overflow:hidden; }
+  .tugline { position:absolute; top:0; bottom:0; border-left:.6vw dashed; }
+  .tugmid { position:absolute; top:0; bottom:0; left:50%; border-left:3px solid #ffffff66; }
+  .tugrope { position:absolute; left:0; right:0; top:50%; height:3.6vh; margin-top:-1.8vh; display:flex; align-items:center; transition:transform .4s ease-out; }
+  .tugrope::before { content:''; position:absolute; left:-10%; right:-10%; top:50%; height:1.4vh; margin-top:-.7vh; border-radius:999px;
+                     background:repeating-linear-gradient(60deg, #d9b77a 0 1.2vh, #b8914f 1.2vh 2.4vh); }
+  .tugside { position:relative; flex:1; margin:0 2vw; height:8vh; border-radius:18px; display:flex; align-items:center; justify-content:center; font-size:4vh; opacity:.9; }
+  .tugknot { position:relative; font-size:7vh; filter:drop-shadow(0 0 1vh #ff4d6d); }
+  /* 풍선 */
+  .row .bal { width:6vh; text-align:center; line-height:1; }
+  /* 눈치 */
+  .nunchi { flex:1; display:grid; grid-template-columns:1fr 1.2fr; gap:3vw; align-items:center; min-height:0; }
+  .nbig { text-align:center; } .nbig .dim { font-size:3vh; display:block; }
+  .nbig b { display:block; font-size:26vh; line-height:1.05; color:var(--accent); font-variant-numeric:tabular-nums; }
+  .ncnt { display:flex; justify-content:center; gap:1.4vw; font-size:2.6vh; font-weight:700; }
+  .nlog { display:flex; flex-direction:column; gap:1.2vh; }
+  .nlog > div { background:var(--card); border-radius:16px; padding:1.4vh 1.4vw; font-size:3vh; font-weight:700; display:flex; gap:1.2vw; align-items:center; }
+  .nlog > div b { font-size:4vh; min-width:5vh; text-align:center; }
+  .nlog .ok b { color:#2ee59d; } .nlog .bad { background:#5a1525; } .nlog .bad b { color:#ff6b6b; }
+  .nlog .new { animation:pop .4s; }
+  .gustban { flex:none; text-align:center; font-size:3.4vh; font-weight:900; color:#9ee7ff; animation:pulse .6s infinite alternate; margin-bottom:1vh; }
   #react .tbars { width:92%; flex:none; height:52%; margin-top:1vh; }
   .hmark { position:absolute; top:18%; bottom:18%; width:.35vw; margin-left:-.17vw; z-index:1; border-radius:3px;
            background:repeating-linear-gradient(#fff 0 6px, #ff4d4d 6px 12px); opacity:.85; }
@@ -274,7 +305,7 @@
   #tourModal.on { display:flex; }
   .tmBox { background:var(--bg); border:2px solid var(--accent); border-radius:24px; padding:4vh 3vw; display:flex; flex-direction:column; gap:2.5vh; align-items:center; width:62vw; }
   .tmBox h2 { font-size:4vh; }
-  .tmGames { display:grid; grid-template-columns:repeat(4,1fr); gap:1vw; width:100%; }
+  .tmGames { display:grid; grid-template-columns:repeat(5,1fr); gap:.8vw; width:100%; }
   .tg { background:var(--card); border:3px solid var(--line); border-radius:16px; padding:1.6vh .6vw; color:var(--text); font-size:2vh; font-weight:900;
         display:flex; flex-direction:column; align-items:center; gap:.5vh; opacity:.45; }
   .tg .ic { font-size:4vh; }
@@ -322,6 +353,10 @@
       <button class="game" data-game="gauge"><div class="ic">📊</div><b>게이지 유지하기</b><span>꾹 눌러 게이지를 구역 안에 (30초)</span></button>
       <button class="game" data-game="numbers"><div class="ic">🔢</div><b>숫자 순서</b><span>1→16 다음 16→1, 숫자 카드를 순서대로 빨리!</span></button>
       <button class="game" data-game="hurdle"><div class="ic">🏃‍♂️</div><b>허들 달리기</b><span>평지는 달려, 허들은 점프! 50칸 먼저 도착</span></button>
+      <button class="game" data-game="tug"><div class="ic">🪢</div><b>줄다리기</b><span>팀원 모두 연타! 밧줄을 끝선까지</span><i class="teamonly">팀전 전용</i></button>
+      <button class="game" data-game="balloon"><div class="ic">🎈</div><b>풍선 불기</b><span>터지기 전에 멈춰라! 풍선 3개</span></button>
+      <button class="game" data-game="nunchi"><div class="ic">👀</div><b>눈치 게임</b><span>번호를 혼자 외치면 세이프, 겹치면 탈락</span></button>
+      <button class="game" data-game="balance"><div class="ic">⚖️</div><b>균형 잡기</b><span>폰을 기울여 구슬을 가운데에</span></button>
       <button class="game tour" id="tourBtn"><div class="ic">🏆</div><div><b>종합 대회</b><span>여러 종목을 이어서! 점수 합산으로 최종 우승</span></div></button>
     </div>
   </div>
@@ -391,13 +426,17 @@
 const $ = s => document.querySelector(s);
 const { ANIMALS, COLORS, TEAMS } = window.PG;
 const GAME_INFO = { shake:['📳','흔들기 대결'], tap:['🏃','연타 달리기'], reaction:['⚡','순발력 테스트'], rub:['👉👈','문질문질'],
-  color:['🎨','색깔 맞추기'], tensec:['⏱️','10초 맞추기'], gauge:['📊','게이지 유지하기'], numbers:['🔢','숫자 순서'], hurdle:['🏃‍♂️','허들 달리기'] };
+  color:['🎨','색깔 맞추기'], tensec:['⏱️','10초 맞추기'], gauge:['📊','게이지 유지하기'], numbers:['🔢','숫자 순서'], hurdle:['🏃‍♂️','허들 달리기'],
+  tug:['🪢','줄다리기'], balloon:['🎈','풍선 불기'], nunchi:['👀','눈치 게임'], balance:['⚖️','균형 잡기'] };
+const TEAM_ONLY = ['tug'];
+const gameOk = k => !TEAM_ONLY.includes(k) || (room && room.mode === 'team');
 const teamAva = (t, vh) => { const s = Math.round(innerHeight * vh / 100); return `<span class="ava" style="width:${s}px;height:${s}px;font-size:${Math.round(s * .6)}px;background:${t.c}">${t.e}</span>`; };
 const av = (p, vh) => PG.avatar(p, Math.round(innerHeight * vh / 100));   // 화면 높이에 맞춘 동물 아이콘
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타하세요! 👆', reaction:'초록색이 되면 바로 터치! ⚡',
   rub:'손가락을 대고 좌우로 문질러요! 👉👈', color:'글자에 속지 말고 네모 색깔을 고르세요! 🎨', tensec:'속으로 10초를 세고 멈추세요! ⏱️', gauge:'꾹 누르면 올라가고 떼면 내려가요! 구역 안에 유지! 📊',
-  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', hurdle:'다음 칸이 평지면 달려, 허들이면 점프! 틀리면 넘어져요 🏃‍♂️' };
+  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', tug:'다 같이 연타! 밧줄을 우리 팀 쪽으로 🪢', balloon:'터지기 전에 멈춤! 욕심은 금물 🎈',
+  nunchi:'번호를 혼자 외치면 세이프! 겹치면 탈락 👀', balance:'폰을 평평하게! 구슬을 가운데 원 안에 ⚖️', hurdle:'다음 칸이 평지면 달려, 허들이면 점프! 틀리면 넘어져요 🏃‍♂️' };
 
 let room = null, cfg = null, es = null, offset = 0;
 let players = [], scores = {}, st = { state:'lobby' };
@@ -455,6 +494,8 @@ function connect() {
   es.addEventListener('scores', e => { scores = {}; for (const s of JSON.parse(e.data)) scores[s.id] = s;
     if (st.state === 'playing' && st.type === 'race') { const f = Object.values(scores).filter(x => x.finishedAt != null).length; if (f > finishedSeen) { finishedSeen = f; SND.fx.finish(); } } if (st.state === 'playing') renderArena(); });
   es.addEventListener('go', () => { reactGo = true; renderArena(); });
+  es.addEventListener('tug', e => { tug = JSON.parse(e.data); if (st.state === 'playing') renderArena(); });
+  es.addEventListener('nunchi', e => { const prev = nunchi; nunchi = JSON.parse(e.data); nunchiSound(prev, nunchi); if (st.state === 'playing') renderArena(); });
   es.addEventListener('state', e => { lastMsg = Date.now(); st = JSON.parse(e.data); offset = st.serverNow - Date.now(); if (st.go) reactGo = true; onState(); });
   renderQR();
 }
@@ -534,10 +575,10 @@ window.addEventListener('pointerdown', () => $('#muteBtn').classList.remove('hin
 
 function onState() {
   soundForState();
-  if (st.state === 'lobby') { if (!$('#mode').classList.contains('on')) show('lobby'); renderLobbyPlayers(); }   // 팀 이름이 바뀌어도 다시 그림
+  if (st.state === 'lobby') { if (!$('#mode').classList.contains('on')) show('lobby'); renderLobbyPlayers(); markTeamOnly(); }   // 팀 이름이 바뀌어도 다시 그림
   const tag = st.tour ? `🏆 종합 대회 ${st.tour.idx + 1}/${st.tour.count} · ` : '';
   if (st.state === 'intro') { renderIntro(); show('intro'); }
-  if (st.state === 'countdown') { scores = {}; reactGo = false; lastCd = null; $('#cdGame').textContent = tag + st.gameName; $('#cdHint').textContent = HINT[st.game]; show('countdown'); }
+  if (st.state === 'countdown') { scores = {}; reactGo = false; lastCd = null; tug = null; nunchi = null; $('#cdGame').textContent = tag + st.gameName; $('#cdHint').textContent = HINT[st.game]; show('countdown'); }
   if (st.state === 'playing') { $('#playTitle').textContent = tag + st.gameName; show('play'); renderArena(true); }
   if (st.state === 'result') { renderResult(); show('result'); }
   if (st.state !== 'final' && finalKey !== null) { finalTimers.forEach(clearTimeout); finalTimers = []; finalKey = null; FX.clear(); }
@@ -626,7 +667,8 @@ function teamBars(list) {
     const n = mem.length;
     let v = 0, pct = 0, txt = '-';
     if (n) {
-      if (st.type === 'count') { v = mem.reduce((a, p) => a + p.score, 0) / n; txt = `평균 ${v.toFixed(1)}${st.unit}`; }
+      if (st.type === 'count' || st.type === 'balloon') { v = mem.reduce((a, p) => a + p.score, 0) / n; txt = `평균 ${v.toFixed(1)}${st.unit}`; }
+      else if (st.type === 'nunchi') { const ok = mem.filter(p => p.ncall).length; v = ok / n; pct = v * 100; txt = `세이프 ${ok} / ${n}명`; }
       else if (st.type === 'hold') { v = mem.reduce((a, p) => a + p.score, 0) / n / 1000; txt = `평균 ${v.toFixed(1)}초`; }
       else if (st.type === 'race') {
         const done = mem.filter(p => p.finishedAt != null).length;
@@ -640,7 +682,7 @@ function teamBars(list) {
     return { t, v, pct, txt, n };
   }).sort((a, b) => b.v - a.v);
   const max = Math.max(1e-9, ...rows.map(x => x.v));
-  const rel = st.type === 'count' || st.type === 'hold';
+  const rel = st.type === 'count' || st.type === 'hold' || st.type === 'balloon';
   return `<div class="rows tbars ${rows.length > 6 ? 'many' : ''}">${rows.map(({ t, v, pct, txt, n }, i) => `
     <div class="row"><div class="nm"><span class="trk">${n ? i + 1 : '-'}</span>${t.e} ${esc(t.n)} <span class="dim">${n}명</span></div>
       <div class="track"><div class="fill" style="width:${rel ? v / max * 100 : pct}%;background:${t.c}"></div></div>
@@ -654,12 +696,65 @@ function barRows(list, valOf, txtOf, limit) {
       <div class="track"><div class="fill" style="width:${valOf(p) / max * 100}%;background:${p.hex}"></div></div>
       <div class="val">${txtOf(p)}</div></div>`).join('')}</div>`;
 }
+// ---- 새 게임 실시간 화면 ----
+let tug = null, nunchi = null;
+function nunchiSound(prev, cur) {
+  const last = cur.log[cur.log.length - 1];
+  if (last && (!prev || prev.k !== cur.k)) last.ok ? SND.fx.safe() : SND.fx.clash();
+}
+function tugView(list) {
+  const ts = st.teams || [], info = tug || { teams: ts.map(t => ({ i: t.i, avg: 0, n: 0 })), pos: ts.length === 2 ? 0 : null };
+  if (ts.length !== 2) return teamBars(list);                // 3팀 이상: 팀 막대로 겨루기
+  const [A, B] = ts, pos = info.pos || 0;                     // pos 1 → A팀(왼쪽)이 끝선까지 당김
+  const av0 = info.teams[0] || {}, av1 = info.teams[1] || {};
+  const knot = 50 - pos * 38;                                 // 왼쪽 끝선 12%, 오른쪽 끝선 88%
+  const lead = Math.abs(pos) < 0.05 ? '팽팽해요! 🔥' : `${pos > 0 ? A.e + ' ' + esc(A.n) : B.e + ' ' + esc(B.n)} 쪽으로 당겨지는 중!`;
+  return `<div class="tugwrap">
+    <div class="tugteams"><div style="color:${A.c}"><b>${A.e} ${esc(A.n)}</b><span>평균 ${av0.avg || 0}번 · ${av0.n || 0}명</span></div>
+      <div class="tuglead">${lead}</div>
+      <div style="color:${B.c};text-align:right"><b>${esc(B.n)} ${B.e}</b><span>평균 ${av1.avg || 0}번 · ${av1.n || 0}명</span></div></div>
+    <div class="tugfield">
+      <div class="tugline" style="left:12%;border-color:${A.c}"></div><div class="tugline" style="left:88%;border-color:${B.c}"></div>
+      <div class="tugmid"></div>
+      <div class="tugrope" style="transform:translateX(${(knot - 50)}%)">
+        <div class="tugside" style="background:${A.c}">${'💪'.repeat(3)}</div><div class="tugknot">🎀</div><div class="tugside" style="background:${B.c}">${'💪'.repeat(3)}</div>
+      </div>
+    </div></div>`;
+}
+function balloonRows(list) {
+  const shown = [...list].sort((a, b) => b.score - a.score).slice(0, 12);
+  const max = Math.max(1, ...shown.map(p => p.score));
+  return `<div class="rows">${shown.map((p, i) => `<div class="row"><div class="nm"><span class="trk">${i + 1}</span>${esc(p.name)}</div>
+    <div class="track"><div class="fill" style="width:${p.score / max * 100}%;background:${p.hex}"></div></div>
+    <div class="bal">${p.bdone >= (st.balloons || 3) ? '✅' : `<span style="font-size:${Math.min(5.5, 1.6 + (p.cur || 0) * 0.06)}vh">🎈</span>`}</div>
+    <div class="val">${p.score}점 <small class="dim">${'💥'.repeat(p.pops || 0)} ${Math.min(p.bdone || 0, 3)}/3</small></div></div>`).join('')}</div>`;
+}
+function nunchiView(list) {
+  const nn = nunchi || st.nunchi || { k: 1, log: [], safe: 0, out: 0, left: list.length };
+  const log = [...nn.log].reverse().slice(0, 6);
+  return `<div class="nunchi">
+    <div class="nbig"><span class="dim">지금 외칠 번호</span><b>${nn.k}</b>
+      <div class="ncnt"><span>✅ 세이프 ${nn.safe}</span><span>💥 탈락 ${nn.out}</span><span>⏳ 남은 사람 ${nn.left}</span></div></div>
+    <div class="nlog">${log.map((x, i) => `<div class="${x.ok ? 'ok' : 'bad'} ${i === 0 ? 'new' : ''}"><b>${x.k}</b>
+      ${x.ok ? `${esc(x.names[0])} 세이프!` : `${x.names.map(esc).join(' · ')} 동시! 💥`}</div>`).join('') || '<div class="dim">누가 먼저 외칠까요? 👀</div>'}</div>
+  </div>`;
+}
+function gustNow() {
+  if (st.game !== 'balance' || !st.gusts || !st.startAt) return null;
+  const el = Date.now() + offset - st.startAt;
+  return st.gusts.find(g => el >= g.at && el < g.at + g.dur) || null;
+}
+
 function renderArena(reset) {
   const arena = $('#arena');
   const list = inGamePlayers().map(p => ({ ...p, ...(scores[p.id] || { score:0 }) }));
   const team = !!st.teams, strip = '', limit = 12;
   arena.classList.toggle('withteam', false);
+  if (st.game === 'tug') { arena.innerHTML = tugView(list); return; }
+  if (st.game === 'nunchi') { arena.innerHTML = nunchiView(list) + (team ? teamBars(list) : ''); return; }
+  const gust = gustNow() ? '<div class="gustban">🌬️ 바람이 불어요! 버티세요!</div>' : '';
   if (team) {                                   // 팀전: 개인 대신 팀 막대
+    if (st.game === 'balance') { arena.innerHTML = gust + teamBars(list); return; }
     if (st.type === 'timing') {
       arena.innerHTML = `<div class="bigtimer" style="flex:none"><div class="t" id="hostTs">0.00</div>
         <div class="dim" style="font-size:2.4vh">기록은 결과에서 공개!</div></div>` + teamBars(list);
@@ -671,7 +766,8 @@ function renderArena(reset) {
   }
 
   if (st.type === 'count') arena.innerHTML = strip + barRows(list, p => p.score, p => p.score, limit);
-  if (st.type === 'hold') arena.innerHTML = strip + barRows(list, p => p.score, p => (p.score / 1000).toFixed(1) + '초', limit);
+  if (st.type === 'hold') arena.innerHTML = gust + barRows(list, p => p.score, p => (p.score / 1000).toFixed(1) + '초', limit);
+  if (st.type === 'balloon') arena.innerHTML = balloonRows(list);
   if (st.type === 'timing') {
     const done = list.filter(p => p.stopped);
     arena.innerHTML = strip + `<div class="bigtimer"><div class="t" id="hostTs">0.00</div>
@@ -820,12 +916,17 @@ function tick() {
 }
 
 // 버튼
-document.querySelectorAll('.game[data-game]').forEach(b => b.onclick = () => host('intro', { game:b.dataset.game }));
+document.querySelectorAll('.game[data-game]').forEach(b => b.onclick = () => {
+  if (!gameOk(b.dataset.game)) { b.animate([{ transform:'translateX(-6px)' }, { transform:'translateX(6px)' }, { transform:'none' }], 250); return; }
+  host('intro', { game:b.dataset.game });
+});
+function markTeamOnly() { document.querySelectorAll('.game[data-game]').forEach(b => b.classList.toggle('off', !gameOk(b.dataset.game))); }
 let tourSel;
 try { tourSel = JSON.parse(localStorage.getItem('pg_tour_games') || 'null'); } catch (_) {}
 if (!Array.isArray(tourSel) || !tourSel.length) tourSel = Object.keys(GAME_INFO);
 function openTourModal() {
-  $('#tmGames').innerHTML = Object.entries(GAME_INFO).map(([k, [ic, n]]) =>
+  tourSel = tourSel.filter(gameOk);
+  $('#tmGames').innerHTML = Object.entries(GAME_INFO).filter(([k]) => gameOk(k)).map(([k, [ic, n]]) =>
     `<button class="tg ${tourSel.includes(k) ? 'on' : ''}" data-g="${k}"><span class="ic">${ic}</span>${n}</button>`).join('');
   updTm(); $('#tourModal').classList.add('on');
 }
@@ -836,7 +937,7 @@ $('#tmGames').onclick = e => {
   tourSel = tourSel.includes(g) ? tourSel.filter(x => x !== g) : Object.keys(GAME_INFO).filter(x => x === g || tourSel.includes(x));
   b.classList.toggle('on', tourSel.includes(g)); updTm();
 };
-$('#tmAll').onclick = () => { tourSel = Object.keys(GAME_INFO); openTourModal(); };
+$('#tmAll').onclick = () => { tourSel = Object.keys(GAME_INFO).filter(gameOk); openTourModal(); };
 $('#tmCancel').onclick = () => $('#tourModal').classList.remove('on');
 let tourRandom = localStorage.getItem('pg_tour_random') === '1';
 function updRandom() { $('#tmRandom').classList.toggle('on', tourRandom); $('#tmRandomTxt').textContent = tourRandom ? '켜짐' : '꺼짐';

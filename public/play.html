@@ -140,6 +140,71 @@
   #shake .big { color:var(--me); }
   .shaking { animation:shk .15s; }
   @keyframes shk { 25% { transform:translateX(-8px) rotate(-3deg) } 75% { transform:translateX(8px) rotate(3deg) } }
+  /* 줄다리기 */
+  #tug { justify-content:flex-start; padding-top:max(56px, env(safe-area-inset-top)); }
+  #tugMini { width:100%; max-width:420px; position:relative; z-index:2; pointer-events:none; }
+  .tmField { position:relative; height:54px; border-radius:16px; background:linear-gradient(#2a8a3a, #1f6e2e); overflow:hidden; }
+  .tmField .tmL, .tmField .tmR { position:absolute; top:0; bottom:0; width:0; border-left:4px dashed; }
+  .tmField .tmL { left:10%; border-color:var(--me); } .tmField .tmR { left:90%; border-color:#fff8; }
+  #tmRope { position:absolute; left:-10%; right:-10%; top:50%; height:10px; margin-top:-5px; border-radius:999px;
+            background:repeating-linear-gradient(60deg, #d9b77a 0 8px, #b8914f 8px 16px); transition:transform .4s ease-out; }
+  #tmKnot { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font-size:30px; }
+  .tmNames { display:flex; justify-content:space-between; font-size:14px; margin-top:4px; }
+  #tugTxt { text-align:center; font-size:20px; font-weight:900; margin-top:6px; }
+  #tugTxt.win { color:#2ee59d; } #tugTxt.lose { color:#ff6b6b; }
+  #tugZone { position:absolute; inset:0; padding-top:150px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; touch-action:none; }
+  #tugZone.hit #tugCall { transform:scale(1.12); }
+  #tugCall { font-size:44px; transition:transform .06s; }
+  /* 풍선 */
+  #balloon { justify-content:flex-start; padding-top:max(60px, env(safe-area-inset-top)); gap:10px; }
+  #bTop { display:flex; justify-content:space-between; width:100%; max-width:420px; font-size:18px; font-weight:700; }
+  #bTop b { font-size:26px; color:var(--accent); }
+  #bStage { position:relative; width:100%; height:42vh; display:flex; align-items:center; justify-content:center; }
+  #bBalloon { font-size:120px; line-height:1; transform-origin:50% 85%; transition:transform .08s ease-out;
+              font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
+  #bBalloon.big { animation:wobble .25s infinite alternate; }
+  @keyframes wobble { from { rotate:-3deg; } to { rotate:3deg; } }
+  #bPop { position:absolute; font-size:160px; opacity:0; pointer-events:none; }
+  #bStage.popped #bBalloon { opacity:0; } #bStage.popped #bPop { animation:boom .8s ease-out; }
+  @keyframes boom { 0% { opacity:1; transform:scale(.4); } 60% { opacity:1; transform:scale(1.3); } 100% { opacity:0; transform:scale(1.5); } }
+  #bSize { position:absolute; bottom:4px; font-size:22px; font-weight:900; }
+  #bMsg { font-size:18px; font-weight:700; min-height:1.4em; text-align:center; }
+  #bMsg.good { color:#2ee59d; } #bMsg.bad { color:#ff6b6b; }
+  #bBtns { position:absolute; left:0; right:0; bottom:max(20px, env(safe-area-inset-bottom)); display:flex; gap:12px; padding:0 14px; touch-action:none; }
+  #bBtns button { flex:1; height:min(30vw, 120px); border:none; border-radius:24px; font:inherit; font-size:40px; font-weight:900; color:#fff;
+                  display:flex; flex-direction:column; align-items:center; justify-content:center; box-shadow:0 6px 0 #0006; touch-action:none; }
+  #bBtns button span { font-size:20px; }
+  #bPump { background:linear-gradient(#ff7ab6, #e0357c); flex:1.4 !important; } #bStop { background:linear-gradient(#ffd23f, #f59e0b); color:#1a1300 !important; }
+  #bBtns button:disabled { filter:grayscale(.8) brightness(.6); }
+  #bBtns button.press { transform:translateY(4px); box-shadow:0 2px 0 #0006; }
+  /* 눈치 */
+  #nunchi { gap:12px; }
+  #nTop { font-size:18px; }
+  #nNum { font-size:min(38vw, 170px); font-weight:900; line-height:1; color:var(--accent); font-variant-numeric:tabular-nums; }
+  #nNum.bump { animation:pop .35s; }
+  #nCall { font:inherit; font-size:42px; font-weight:900; width:min(70vw, 300px); height:min(70vw, 300px); max-height:34vh; max-width:34vh; border-radius:50%;
+           border:6px solid #ffffff55; color:#1a1300; background:radial-gradient(circle at 35% 30%, #fff3b0, #ffd23f 60%, #f59e0b); box-shadow:0 8px 0 #0006; touch-action:manipulation; }
+  #nCall:active { transform:translateY(4px); box-shadow:0 3px 0 #0006; }
+  #nCall:disabled { background:#555; color:#ddd; }
+  #nCall.safe { background:radial-gradient(circle, #6ff0b8, #12a86a); color:#fff; } #nCall.out { background:radial-gradient(circle, #ff8a8a, #b3203d); color:#fff; }
+  #nStat { font-size:15px; }
+  #nFeed { display:flex; flex-direction:column; gap:6px; width:100%; max-width:380px; }
+  #nFeed div { background:var(--card); border-radius:12px; padding:8px 12px; font-size:15px; font-weight:700; }
+  #nFeed div.bad { background:#5a1525; }
+  /* 균형 */
+  #balance { gap:12px; }
+  #blHud { font-size:18px; font-weight:700; } #blHud b { font-size:34px; color:var(--accent); font-variant-numeric:tabular-nums; }
+  #blArena { position:relative; width:min(88vw, 50vh); height:min(88vw, 50vh); border-radius:50%; background:radial-gradient(circle, #2b2160, #15102f);
+             border:4px solid #ffffff22; overflow:hidden; touch-action:none; }
+  #blZone { position:absolute; left:50%; top:50%; width:34%; height:34%; transform:translate(-50%,-50%); border-radius:50%;
+            border:4px dashed #2ee59d; background:#2ee59d18; }
+  #blArena.in #blZone { background:#2ee59d40; border-style:solid; }
+  #blBall { position:absolute; left:50%; top:50%; width:13%; height:13%; margin:-6.5% 0 0 -6.5%; border-radius:50%; will-change:transform;
+            background:radial-gradient(circle at 35% 30%, #fff, var(--me) 55%); box-shadow:0 6px 12px #0008; }
+  #blWind { position:absolute; left:50%; top:9%; font-size:40px; margin-left:-24px; opacity:0; transition:opacity .3s; pointer-events:none; }
+  #blArena.windy #blWind { opacity:.9; }
+  #blMsg { font-size:24px; min-height:1.3em; } #blMsg.good { color:#2ee59d; }
+  #blSub { font-size:14px; text-align:center; }
   /* 숫자 순서 */
   #numbers { justify-content:flex-start; padding-top:max(60px, env(safe-area-inset-top)); gap:14px; }
   .nHead { display:flex; align-items:center; justify-content:space-between; width:100%; max-width:420px; }
@@ -289,6 +354,38 @@
   <div id="hBtns"><button id="hJump">⤴️<span>점프</span></button><button id="hRun">🏃<span>달려</span></button></div>
 </section>
 
+<section id="tug" class="view">
+  <div class="timer"></div>
+  <div id="tugMini"><div class="tmField"><i class="tmL"></i><i class="tmR"></i><div id="tmRope"><span id="tmKnot">🎀</span></div></div>
+    <div class="tmNames"><b id="tmMe"></b><b id="tmThem"></b></div><div id="tugTxt">팽팽해요!</div></div>
+  <div id="tugZone"><div class="big" id="tugCount">0</div><div class="title" id="tugCall">💪 당겨!!</div><div class="dim">화면을 마구 연타!</div></div>
+</section>
+
+<section id="balloon" class="view">
+  <div class="timer"></div>
+  <div id="bTop"><span id="bIdx">풍선 1 / 3</span><span>💰 <b id="bBank">0</b>점</span></div>
+  <div id="bStage"><div id="bBalloon">🎈</div><div id="bPop">💥</div><div id="bSize">0</div></div>
+  <div id="bMsg">누를수록 커져요! 언제 터질지 몰라요</div>
+  <div id="bBtns"><button id="bPump">💨<span>불기</span></button><button id="bStop">✋<span>멈춤</span></button></div>
+</section>
+
+<section id="nunchi" class="view">
+  <div class="timer"></div>
+  <div class="dim" id="nTop">지금 외칠 번호</div>
+  <div id="nNum">1</div>
+  <button id="nCall">1번!</button>
+  <div id="nStat" class="dim"></div>
+  <div id="nFeed"></div>
+</section>
+
+<section id="balance" class="view">
+  <div class="timer"></div>
+  <div id="blHud"><b id="blHold">0.0</b>초 유지</div>
+  <div id="blArena"><div id="blZone"></div><div id="blWind">🌬️</div><div id="blBall"></div></div>
+  <div id="blMsg" class="title">폰을 평평하게!</div>
+  <div id="blSub" class="dim">폰을 살짝 기울여 구슬을 가운데로</div>
+</section>
+
 <section id="tap" class="view">
   <div class="timer"></div>
   <div id="tapZone">
@@ -378,14 +475,16 @@ let gotMotion = false, wakeLock = null;
 let react = { phase:'wait', t0:0, sent:false };
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타! 👆', reaction:'초록색이 되면 터치! ⚡',
   rub:'손가락을 대고 좌우로 문질러! 👉👈', color:'글자 말고 네모 색깔을 골라! 🎨', tensec:'속으로 10초를 세고 멈춰! ⏱️', gauge:'꾹 누르면 올라가고, 떼면 내려가요! 📊',
-  numbers:'1 → 16, 그다음 16 → 1! 🔢', hurdle:'평지는 달려! 허들은 점프! 🏃‍♂️' };
-const VIEW = { shake:'shake', tap:'tap', reaction:'reaction', rub:'rub', color:'colorgame', tensec:'tensec', gauge:'gauge', numbers:'numbers', hurdle:'hurdle' };
+  numbers:'1 → 16, 그다음 16 → 1! 🔢', hurdle:'평지는 달려! 허들은 점프! 🏃‍♂️',
+  tug:'다 같이 연타! 밧줄을 당겨요 🪢', balloon:'터지기 전에 멈춤! 🎈', nunchi:'번호를 혼자 외치면 세이프! 👀', balance:'폰을 평평하게! ⚖️' };
+const VIEW = { shake:'shake', tap:'tap', reaction:'reaction', rub:'rub', color:'colorgame', tensec:'tensec', gauge:'gauge', numbers:'numbers', hurdle:'hurdle',
+  tug:'tug', balloon:'balloon', nunchi:'nunchi', balance:'balance' };
 const pidKey = () => 'pg_pid_' + code;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function show(id) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
-  $('#meTag').classList.toggle('on', !!me && ['countdown', 'shake', 'tap', 'reaction', 'rub', 'colorgame', 'tensec', 'gauge', 'numbers', 'hurdle'].includes(id));
+  $('#meTag').classList.toggle('on', !!me && ['countdown', 'shake', 'tap', 'reaction', 'rub', 'colorgame', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance'].includes(id));
   $('#muteBtn').hidden = !['wait', 'result', 'final', 'intro'].includes(id);   // 게임 중에는 실수로 눌리지 않게 숨김
   if (id === 'join') refreshTaken();
 }
@@ -594,6 +693,8 @@ function connect() {
   es.addEventListener('you', e => { me = JSON.parse(e.data); applyMe(); });
   es.addEventListener('state', e => { lastMsg = Date.now(); const s = JSON.parse(e.data); offset = s.serverNow - Date.now(); onState(s); });
   es.addEventListener('go', onGo);
+  es.addEventListener('tug', e => tugUpdate(JSON.parse(e.data)));
+  es.addEventListener('nunchi', e => nunchiUpdate(JSON.parse(e.data)));
   es.addEventListener('kicked', () => { es.close(); es = null; me = null; sessionStorage.removeItem(pidKey()); show('join'); $('#joinBtn').disabled = false; $('#err').textContent = '진행자가 내보냈어요.'; });
 }
 async function scheduleReconnect() {
@@ -660,6 +761,9 @@ function onState(s) {
       if (s.game === 'gauge') gauge.hold = me.score || 0;
       if (s.game === 'numbers') numStart(me.score || 0);
       if (s.game === 'hurdle') hd.pos = hd.disp = hd.from = me.score || 0;
+      if (s.game === 'balance') bal.hold = me.score || 0;
+      if (s.game === 'balloon') Object.assign(bl, { banked: me.score || 0, pumps: me.pumps || 0, pops: me.pops || 0, done: me.bdone || 0, cur: 0 });
+      if (s.game === 'nunchi') Object.assign(nn, { k: s.nunchi ? s.nunchi.k : 1, sent: null });
       if (s.game === 'tensec' && me.stopMs != null) tsDone(me.stopMs);
     }
   }
@@ -702,6 +806,10 @@ function onState(s) {
     if (st.game === 'gauge') { renderGauge(); show('gauge'); }
     if (st.game === 'numbers') { if (!num.boards) numStart(localCount); renderNumbers(); show('numbers'); }
     if (st.game === 'hurdle') { if (hd.pos < localCount) hd.pos = hd.disp = hd.from = localCount; hurdleUi(); show('hurdle'); startHurdleDraw(); }
+    if (st.game === 'tug') { $('#tugCount').textContent = localCount; tugUpdate(tugLast); show('tug'); }
+    if (st.game === 'balloon') { if (!bl.th) balloonStart(); balloonUi(); show('balloon'); }
+    if (st.game === 'nunchi') { if (st.nunchi) nunchiUpdate(st.nunchi, true); else nunchiUi(); show('nunchi'); }
+    if (st.game === 'balance') { balanceUi(true); show('balance'); }
     return;
   }
   if (st.state === 'result') {
@@ -738,10 +846,15 @@ function showIntro() {
   $('#iInfo').innerHTML = `<span>⏱ ${g.time}</span><span>🏆 ${g.win}</span>` +
     (me && me.team != null ? `<span>👥 팀 점수 = 팀원 기록의 평균${g.team ? ' (' + g.team + ')' : ''}</span>` : '');
   // 흔들기는 미리 센서 확인 (아이폰은 여기서 허용 버튼)
-  const shake = st.game === 'shake';
+  const shake = st.game === 'shake' || st.game === 'balance';
   $('#iSensor').hidden = !shake;
-  if (shake) { updateSensorBox(); $('#iSensor').textContent = $('#sensorBox').textContent; $('#iSensorBtn').hidden = $('#sensorBtn').hidden; }
-  else $('#iSensorBtn').hidden = true;
+  if (shake) {
+    updateSensorBox();
+    const txt = $('#sensorBox').textContent;
+    $('#iSensor').textContent = st.game === 'balance' ? txt.replace(/흔들기 센서/g, '기울기 센서').replace(/흔들기 게임/g, '균형 잡기').replace('폰을 한 번 흔들어 보세요', '폰을 살짝 움직여 보세요')
+      + (gotMotion ? '' : ' (센서가 안 되면 손가락으로 끌어서 할 수 있어요)') : txt;
+    $('#iSensorBtn').hidden = $('#sensorBtn').hidden;
+  } else $('#iSensorBtn').hidden = true;
   const key = st.game + ':' + (t ? t.idx : '-');
   if (introFor !== key) { introFor = key; SND.fx.intro(); vibrate(40); }
   show('intro');
@@ -821,7 +934,8 @@ let armed = true, lastShake = 0;
 window.addEventListener('devicemotion', e => {
   const a = e.accelerationIncludingGravity;
   if (!a || a.x == null) return;
-  if (!gotMotion) { gotMotion = true; updateSensorBox(); if (st && st.state === 'intro' && st.game === 'shake') showIntro(); }
+  if (!gotMotion) { gotMotion = true; updateSensorBox(); if (st && st.state === 'intro' && (st.game === 'shake' || st.game === 'balance')) showIntro(); }
+  tilt.x = a.x; tilt.y = a.y; tilt.at = performance.now();
   const mag = Math.hypot(a.x, a.y, a.z);       // 가만히 있으면 약 9.8
   const now = performance.now();
   // 흔들 때 생기는 가속도의 '봉우리' 하나를 1회로 센다
@@ -917,10 +1031,183 @@ function resetNewGames(s) {
   $('#tsTime').classList.remove('hidden'); $('#tsTime').textContent = '0.00';
   rub.id = null;
   num.boards = null; num.k = 0; num.lockUntil = 0;
+  tugLast = null;
+  Object.assign(bl, { th: null, i: 0, cur: 0, banked: 0, pumps: 0, pops: 0, done: 0, busyUntil: 0, sentKey: '', lastPump: 0 });
+  Object.assign(nn, { k: 1, sent: null, log: [], safe: 0, out: 0, left: 0 });
+  Object.assign(bal, { x: 0, y: 0, vx: 0, vy: 0, hold: 0, sent: -1, last: 0, gust: null, touch: null, wasIn: false });
   Object.assign(hd, { pos: 0, disp: 0, from: 0, stunUntil: 0, lastTap: 0, step: 0, trips: 0, streak: 0, moveAt: 0, failAt: 0 });
 }
 // 횟수 1 올리기 (흔들기·연타 외 새 게임 공용)
 function addCount(el) { localCount++; pending++; if (el) el.textContent = localCount; }
+
+// ---------------- 줄다리기 (팀전): 연타 = 당기기 ----------------
+let tugLast = null;
+function tugUpdate(info) {
+  tugLast = info;
+  if (!me || me.team == null || !st.teams) return;
+  const ts = st.teams, my = ts.find(t => t.i === me.team), mine = info && info.teams.find(t => t.i === me.team);
+  if (ts.length === 2) {
+    const other = ts.find(t => t.i !== me.team);
+    $('#tmMe').textContent = `${my.e} ${my.n}`; $('#tmMe').style.color = my.c;
+    $('#tmThem').textContent = `${other.n} ${other.e}`; $('#tmThem').style.color = other.c;
+    const pos = info && info.pos != null ? info.pos : 0, lead = me.team === ts[0].i ? pos : -pos;   // +면 우리 팀 우세
+    $('#tmRope').style.transform = `translateX(${-lead * 40}%)`;
+    $('#tugMini .tmField').style.display = '';
+    const t = $('#tugTxt');
+    t.textContent = lead > 0.05 ? '우리 팀이 이기고 있어요! 💪' : lead < -0.05 ? '밀리고 있어요! 더 세게!! 😤' : '팽팽해요! 🔥';
+    t.className = lead > 0.05 ? 'win' : lead < -0.05 ? 'lose' : '';
+  } else {                                     // 3팀 이상: 우리 팀 등수
+    $('#tugMini .tmField').style.display = 'none';
+    $('#tmMe').textContent = `${my.e} ${my.n}`; $('#tmMe').style.color = my.c; $('#tmThem').textContent = '';
+    const order = info ? [...info.teams].sort((a, b) => b.avg - a.avg) : [];
+    const rk = mine ? order.findIndex(t => t.i === me.team) + 1 : 0;
+    $('#tugTxt').textContent = rk ? `우리 팀 ${rk}등 / ${ts.length}팀 (평균 ${mine.avg}번)` : '당겨라!!';
+    $('#tugTxt').className = rk === 1 ? 'win' : '';
+  }
+}
+let tugLastTap = 0;
+$('#tugZone').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (!playing('tug') || timeLeft() <= 0 || serverNow() < st.startAt) return;
+  const now = performance.now(); if (now - tugLastTap < 25) return; tugLastTap = now;
+  localCount++; pending++; $('#tugCount').textContent = localCount; SND.fx.pull();
+  const z = $('#tugZone'); z.classList.add('hit'); setTimeout(() => z.classList.remove('hit'), 60);
+});
+
+// ---------------- 풍선 불기: 3개, 터지기 전에 멈춤 ----------------
+const bl = { th: null, i: 0, cur: 0, banked: 0, pumps: 0, pops: 0, done: 0, busyUntil: 0, sentKey: '', lastPump: 0 };
+function hashStr(t) { let h = 2166136261; for (const ch of String(t)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; }
+function balloonStart() {                       // 풍선마다 터지는 지점이 달라요 (사람마다도 다름)
+  const r = seededRandom(((st.seed || 1) ^ hashStr(me.id)) >>> 0);
+  bl.th = [0, 1, 2].map(() => 12 + Math.floor(r() * 60));
+}
+function balloonMsg(t, cls) { const m = $('#bMsg'); m.textContent = t; m.className = cls || ''; }
+function balloonUi() {
+  const fin = bl.done >= 3;
+  $('#bIdx').textContent = fin ? '풍선 끝!' : `풍선 ${bl.done + 1} / 3`;
+  $('#bBank').textContent = bl.banked;
+  $('#bSize').textContent = bl.cur ? `${bl.cur}점짜리` : '';
+  const b = $('#bBalloon');
+  b.style.transform = `scale(${(0.45 + Math.min(bl.cur, 80) * 0.016).toFixed(3)})`;
+  b.classList.toggle('big', bl.cur >= 35);
+  const busy = performance.now() < bl.busyUntil;
+  $('#bPump').disabled = fin || busy; $('#bStop').disabled = fin || busy || bl.cur === 0;
+  if (fin && !busy) balloonMsg(`🎉 다 불었어요! 총 ${bl.banked}점 · 결과를 기다려요`, 'good');
+}
+const balloonCan = () => playing('balloon') && bl.th && bl.done < 3 && timeLeft() > 0 && serverNow() >= st.startAt && performance.now() >= bl.busyUntil;
+function nextBalloon(ms) { bl.busyUntil = performance.now() + ms; balloonUi(); setTimeout(() => { $('#bStage').classList.remove('popped'); balloonUi(); if (bl.done < 3 && timeLeft() > 0) balloonMsg(`풍선 ${bl.done + 1}번째! 얼마나 불어볼까요?`); }, ms); }
+function balloonPump() {
+  if (!balloonCan()) return;
+  const now = performance.now(); if (now - bl.lastPump < 70) return; bl.lastPump = now;
+  bl.cur++; bl.pumps++;
+  if (bl.cur >= bl.th[bl.done]) {               // 펑!
+    bl.cur = 0; bl.pops++; bl.done++;
+    $('#bStage').classList.add('popped'); SND.fx.pop(); vibrate([60, 30, 200]);
+    balloonMsg('펑! 터졌어요 😱 이 풍선은 0점', 'bad');
+    nextBalloon(1000); return;
+  }
+  SND.fx.pump(bl.cur);
+  if (bl.cur > 25 && Math.random() < 0.12) SND.fx.creak();     // 끼익… (터질 지점과는 상관없는 긴장감)
+  balloonMsg(bl.cur < 15 ? '더 불어도 될까…?' : bl.cur < 35 ? '두근두근… 😬' : '이제 멈출까?! 😰');
+  balloonUi();
+}
+function balloonStop() {
+  if (!balloonCan() || bl.cur === 0) return;
+  const got = bl.cur; bl.banked += got; bl.cur = 0; bl.done++;
+  SND.fx.bank(); vibrate(60); balloonMsg(`💰 +${got}점 저금!`, 'good');
+  nextBalloon(700);
+}
+[['#bPump', balloonPump], ['#bStop', balloonStop]].forEach(([sel, fn]) => {
+  const b = $(sel);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('press'); fn(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.addEventListener(t, () => b.classList.remove('press')));
+});
+
+// ---------------- 눈치 게임 ----------------
+const nn = { k: 1, sent: null, log: [], safe: 0, out: 0, left: 0 };
+function nunchiUi() {
+  const btn = $('#nCall'), done = me && (me.ncall || me.nout);
+  $('#nNum').textContent = nn.k;
+  btn.classList.toggle('safe', !!(me && me.ncall)); btn.classList.toggle('out', !!(me && me.nout));
+  if (me && me.ncall) { btn.textContent = `✅ ${me.ncall}번 세이프!`; btn.disabled = true; $('#nTop').textContent = '세이프! 다른 사람들을 구경해요 😎'; }
+  else if (me && me.nout) { btn.textContent = `💥 ${me.nout}번 동시 탈락`; btn.disabled = true; $('#nTop').textContent = '아깝다! 다른 사람들을 구경해요'; }
+  else if (nn.sent) { btn.textContent = `${nn.sent}번! ⏳`; btn.disabled = true; $('#nTop').textContent = '두근두근… 혼자였을까?'; }
+  else { btn.textContent = `${nn.k}번!`; btn.disabled = !playing('nunchi') || timeLeft() <= 0; $('#nTop').textContent = '지금 외칠 번호'; }
+  $('#nStat').textContent = `✅ 세이프 ${nn.safe} · 💥 탈락 ${nn.out} · ⏳ 남은 사람 ${nn.left}`;
+  $('#nFeed').innerHTML = [...nn.log].reverse().slice(0, 3).map(x =>
+    `<div class="${x.ok ? '' : 'bad'}">${x.k}번 · ${x.ok ? esc(x.names[0]) + ' 세이프' : x.names.map(esc).join(', ') + ' 동시! 💥'}</div>`).join('');
+}
+function nunchiUpdate(info, quiet) {
+  const prevK = nn.k;
+  Object.assign(nn, { k: info.k, log: info.log || [], safe: info.safe, out: info.out, left: info.left });
+  const last = nn.log[nn.log.length - 1];
+  if (last && me && last.ids && last.ids.includes(me.id)) {      // 내 결과
+    if (last.ok) { me.ncall = last.k; if (!quiet) { SND.fx.safe(); vibrate(80); } }
+    else { me.nout = last.k; if (!quiet) { SND.fx.clash(); vibrate([100, 50, 250]); } }
+    nn.sent = null;
+  } else if (!quiet && last && nn.k !== prevK) { if (!last.ok) SND.fx.clash(); else SND.fx.tick(); }
+  if (nn.sent && nn.sent < nn.k && !(me.ncall || me.nout)) nn.sent = null;
+  if (nn.k !== prevK) { const el = $('#nNum'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  nunchiUi();
+}
+$('#nCall').addEventListener('pointerdown', async e => {             // 손가락이 닿는 순간 바로 (조금이라도 빨리)
+  e.preventDefault();
+  if (!playing('nunchi') || !me || me.ncall || me.nout || nn.sent || timeLeft() <= 0 || serverNow() < st.startAt) return;
+  const k = nn.k; nn.sent = k; SND.fx.call(); vibrate(30); nunchiUi();
+  try {
+    const j = await post('/api/input', { r:code, pid:me.id, kind:'call', k }, 5000);
+    if (j.late) { nn.sent = null; nn.k = Math.max(nn.k, j.late); $('#nTop').textContent = `이미 지나갔어요! 지금은 ${nn.k}번`; nunchiUi(); $('#nTop').textContent = `이미 지나갔어요! 지금은 ${nn.k}번`; }
+  } catch (_) { nn.sent = null; nunchiUi(); }
+});
+
+// ---------------- 균형 잡기: 폰을 기울여 구슬을 가운데 원 안에 ----------------
+const tilt = { x: 0, y: 0, at: 0 };
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const bal = { x: 0, y: 0, vx: 0, vy: 0, hold: 0, sent: -1, last: 0, gust: null, touch: null, wasIn: false };
+const BAL = { R: 0.87 };                          // 구슬이 갈 수 있는 끝 (가운데 원 반지름은 0.34)
+function balanceUi(force) {
+  const a = $('#blArena'), ball = $('#blBall');
+  const w = a.clientWidth / 2;
+  ball.style.transform = `translate(${(bal.x * w).toFixed(1)}px, ${(bal.y * w).toFixed(1)}px)`;
+  setTxt($('#blHold'), (bal.hold / 1000).toFixed(1));
+}
+// 센서가 없거나 막혔으면 손가락으로 끌어서 기울이기
+$('#blArena').addEventListener('pointerdown', e => { e.preventDefault(); bal.touch = e; });
+$('#blArena').addEventListener('pointermove', e => { if (bal.touch) bal.touch = e; });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(t => $('#blArena').addEventListener(t, () => { bal.touch = null; }));
+function balanceStep(now) {
+  if (!playing('balance')) { bal.last = 0; return; }
+  const dt = bal.last ? Math.min(0.05, (now - bal.last) / 1000) : 0; bal.last = now;
+  const started = serverNow() >= st.startAt, left = timeLeft();
+  if (!started || left <= 0 || !dt) { balanceUi(); return; }
+  // 기울기 → 구슬이 굴러가는 힘 (아이폰과 안드로이드는 센서 방향이 반대)
+  let gx = 0, gy = 0;
+  if (bal.touch) {
+    const r = $('#blArena').getBoundingClientRect();
+    gx = ((bal.touch.clientX - r.left) / r.width - 0.5) * 2 * 6; gy = ((bal.touch.clientY - r.top) / r.height - 0.5) * 2 * 6;
+  } else if (now - tilt.at < 1000) {
+    gx = IOS ? tilt.x : -tilt.x; gy = IOS ? -tilt.y : tilt.y;
+  }
+  // 바람
+  const el = serverNow() - st.startAt, gust = (st.gusts || []).find(g => el >= g.at && el < g.at + g.dur);
+  if (gust && bal.gust !== gust) { bal.gust = gust; SND.fx.wind(); vibrate(40); $('#blWind').style.transform = `rotate(${Math.atan2(gust.y, gust.x) * 180 / Math.PI}deg)`; }
+  if (!gust) bal.gust = null;
+  $('#blArena').classList.toggle('windy', !!gust);
+  // 20° 기울이면 약 1.7, 마지막 가장 센 바람 약 2 → 25° 정도 기울여 버틸 수 있게
+  const ax = gx / 9.8 * 5 + (gust ? gust.x * 1.4 : 0), ay = gy / 9.8 * 5 + (gust ? gust.y * 1.4 : 0);
+  bal.vx = (bal.vx + ax * dt) * Math.pow(0.35, dt); bal.vy = (bal.vy + ay * dt) * Math.pow(0.35, dt);
+  bal.x += bal.vx * dt; bal.y += bal.vy * dt;
+  const d = Math.hypot(bal.x, bal.y);
+  if (d > BAL.R) { bal.x *= BAL.R / d; bal.y *= BAL.R / d; bal.vx *= -0.3; bal.vy *= -0.3; }   // 벽에 부딪힘
+  const inZ = Math.hypot(bal.x, bal.y) < 0.34;
+  if (inZ) bal.hold += dt * 1000;
+  if (inZ !== bal.wasIn) {
+    bal.wasIn = inZ; $('#blArena').classList.toggle('in', inZ);
+    if (inZ) SND.fx.zone();
+    $('#blMsg').textContent = inZ ? '좋아요! 유지! 👍' : '가운데로! ⬅️➡️'; $('#blMsg').classList.toggle('good', inZ);
+  }
+  balanceUi();
+}
 
 // ---------------- 숫자 순서: 1→16, 그다음 16→1 (모두 같은 배치) ----------------
 const num = { boards: null, k: 0, lockUntil: 0 };     // k = 지금까지 없앤 카드 수 (0~32)
@@ -1210,9 +1497,17 @@ function gaugeStep(now) {
 
 // ---------------- 흔들기/연타 횟수 묶어서 전송 (0.2초마다) ----------------
 async function flush() {
-  if (!sending && me && playing('gauge') && Math.round(gauge.hold) !== gauge.sent) {
-    const ms = Math.round(gauge.hold); sending = true;
-    try { await post('/api/input', { r:code, pid:me.id, kind:'hold', ms }, 5000); gauge.sent = ms; } catch (_) {}
+  const ho = playing('gauge') ? gauge : playing('balance') ? bal : null;      // 머문 시간 게임
+  if (!sending && me && ho && Math.round(ho.hold) !== ho.sent) {
+    const ms = Math.round(ho.hold); sending = true;
+    try { await post('/api/input', { r:code, pid:me.id, kind:'hold', ms }, 5000); ho.sent = ms; } catch (_) {}
+    sending = false; return;
+  }
+  if (!sending && me && playing('balloon')) {                                // 풍선: 지금 상태를 통째로
+    const key = [bl.pumps, bl.banked, bl.cur, bl.pops, bl.done].join(':');
+    if (key === bl.sentKey) return;
+    sending = true;
+    try { await post('/api/input', { r:code, pid:me.id, kind:'balloon', pumps: bl.pumps, banked: bl.banked, cur: bl.cur, pops: bl.pops, done: bl.done }, 5000); bl.sentKey = key; } catch (_) {}
     sending = false; return;
   }
   if (sending || pending <= 0 || !me) return;
@@ -1259,6 +1554,9 @@ function tick() {
       if (st.game === 'rub') $('#rubMsg').textContent = '그만! 집계 중…';
       if (st.game === 'numbers' && num.k < 32) $('#nMsg').textContent = '그만! 집계 중…';
       if (st.game === 'hurdle' && hd.pos < st.goal) $('#hMsg').textContent = '그만! 집계 중…';
+      if (st.game === 'tug') $('#tugCall').textContent = '그만!';
+      if (st.game === 'balloon' && bl.done < 3) { bl.cur = 0; balloonMsg('시간 끝! 불던 풍선은 0점 😢', 'bad'); balloonUi(); }
+      if (st.game === 'balance') $('#blMsg').textContent = '그만! 집계 중…';
       flush();
     }
   }
@@ -1269,6 +1567,7 @@ function tick() {
     if (el > st.endAt - st.startAt) { $('#tsBtn').disabled = true; $('#tsSub').textContent = '시간 초과! 😅'; }
   }
   gaugeStep(performance.now());
+  balanceStep(performance.now());
   requestAnimationFrame(tick);
 }
 tick();

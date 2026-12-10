@@ -146,6 +146,17 @@
     jump() { tone(300, 0.25, { type: 'square', vol: 0.1, to: 900 }); },                                  // 점프: 뾰옹
     clear() { tone(988, 0.08, { type: 'square', vol: 0.12 }); tone(1480, 0.14, { type: 'square', vol: 0.1, delay: 0.07 }); },   // 허들 통과
     trip() { noise(0.25, { vol: 0.4, freq: 500, filter: 'lowpass' }); tone(400, 0.45, { type: 'sawtooth', vol: 0.12, to: 90 }); },  // 넘어짐: 쿵 + 뿌우웅
+    pull() { const n = performance.now(); if (n - lastTick < 45) return; lastTick = n;                // 줄다리기: 영차
+      tone(140 + Math.random() * 30, 0.08, { type: 'square', vol: 0.12 }); noise(0.05, { vol: 0.08, freq: 900, filter: 'bandpass' }); },
+    pump(size = 0) { const n = performance.now(); if (n - lastTick < 30) return; lastTick = n;         // 풍선 바람: 커질수록 높은 '쉭'
+      noise(0.08, { vol: 0.12, freq: 1200 + size * 40, filter: 'bandpass' }); tone(220 + size * 9, 0.06, { type: 'sine', vol: 0.08 }); },
+    creak() { tone(90 + Math.random() * 40, 0.18, { type: 'sawtooth', vol: 0.05, to: 70 }); },          // 풍선 끼익 (긴장감)
+    pop() { noise(0.35, { vol: 0.7, freq: 2500 }); noise(0.2, { vol: 0.5, freq: 300, filter: 'lowpass' }); },   // 펑!
+    bank(v = 0) { [0, 0.07, 0.14].forEach((d, i) => tone(midi(72 + i * 4), 0.12, { type: 'square', vol: 0.12, delay: d })); },  // 챙!
+    call() { tone(520, 0.12, { type: 'square', vol: 0.14, to: 780 }); },                               // 외치기
+    safe() { tone(midi(76), 0.1, { type: 'triangle', vol: 0.2 }); tone(midi(83), 0.2, { type: 'triangle', vol: 0.2, delay: 0.1 }); },
+    clash() { noise(0.3, { vol: 0.5, freq: 1500, filter: 'bandpass' }); tone(200, 0.4, { type: 'sawtooth', vol: 0.15, to: 80 }); },  // 쾅! 동시
+    wind() { noise(1.2, { vol: 0.18, freq: 500, filter: 'bandpass' }); },                              // 바람 휘잉
     combo(k = 1) { const base = 72 + Math.min(k, 8); tone(midi(base), 0.1, { type: 'triangle', vol: 0.22 }); tone(midi(base + 7), 0.16, { type: 'triangle', vol: 0.2, delay: 0.07 }); },
   };
 
