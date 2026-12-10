@@ -1149,8 +1149,8 @@ $('#tugZone').addEventListener('pointerdown', e => {
 // ---------------- 풍선 불기: 화면을 누르면 불기, 터지면 탈락 ----------------
 const bl = { th: null, pumps: 0, popped: false, sentKey: '', lastPump: 0, endShown: false };
 function hashStr(t) { let h = 2166136261; for (const ch of String(t)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; }
-function balloonStart() {                       // 터지는 지점은 사람마다 달라요 (20~89번 사이 어딘가)
-  const r = seededRandom(((st.seed || 1) ^ hashStr(me.id)) >>> 0);
+function balloonStart() {                       // 터지는 지점은 모두 같아요 (20~89번 사이 어딘가, 판마다 바뀜)
+  const r = seededRandom((st.seed || 1) >>> 0);
   bl.th = 20 + Math.floor(r() * 70); bl.endShown = false;
 }
 function balloonMsg(t, cls) { const m = $('#bMsg'); m.textContent = t; m.className = cls || ''; }

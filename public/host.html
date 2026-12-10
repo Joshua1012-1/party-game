@@ -55,11 +55,17 @@
   .chip { padding:6px 16px 6px 6px; }
   .chip .nm2 { font-weight:900; }
   .chip.off { opacity:.35; }
-  .chip .x { background:none; color:var(--dim); font-size:1.8vh; margin-left:2px; display:none; }
-  .chip:hover .x { display:inline; }
+  .bwrap { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3.5vh; width:100%; flex:1; min-height:60vh; }
+  .bcount { font-size:5vh; font-weight:900; } .bcount b { color:var(--accent); font-size:9vh; }
+  .bwrap.few .bchip { font-size:3.6vh; padding:1vh 2.4vh; } .bwrap.mid .bchip { font-size:2.8vh; }
+  .bchips { display:flex; flex-wrap:wrap; justify-content:center; gap:1vh; max-width:90vw; }
+  .bchip { background:var(--card); border:3px solid var(--c); border-radius:999px; padding:.6vh 1.6vh; font-size:2.4vh; }
+  .bchip.out { border-color:#555; opacity:.45; text-decoration:line-through; }
+  .chip .x { background:none; color:var(--dim); font-size:1.8vh; margin-left:2px; visibility:hidden; }   /* 자리는 항상 차지 → 마우스 올려도 크기 안 바뀜(떨림 방지) */
+  .chip:hover .x { visibility:visible; }
   .empty { color:var(--dim); font-size:2.2vh; }
-  .games { display:grid; grid-template-columns:repeat(8,1fr); gap:.5vw; }
-  .game { position:relative; }
+  .games { display:grid; grid-template-columns:repeat(8, minmax(0, 1fr)); gap:.5vw; }   /* 카드가 화면 밖으로 안 나가게 */
+  .game { position:relative; min-width:0; overflow:hidden; }
   .game .teamonly { display:none; position:absolute; top:.6vh; right:.5vw; font-style:normal; font-size:1.2vh; font-weight:900; background:var(--accent); color:#1a1300; border-radius:999px; padding:.2vh .6vw; }
   .game.off { opacity:.45; }
   .game.off .teamonly { display:block; }
@@ -67,7 +73,7 @@
   .game:hover:not(:disabled) { transform:translateY(-4px); border-color:var(--accent); }
   .game:disabled { opacity:.4; cursor:not-allowed; }
   .game .ic { font-size:3.2vh; }
-  .game b { display:block; font-size:2vh; margin:.3vh 0 .2vh; white-space:nowrap; }
+  .game b { display:block; font-size:min(2vh, 1.2vw); margin:.3vh 0 .2vh; word-break:keep-all; line-height:1.2; }
   .game span { color:var(--dim); font-size:1.25vh; line-height:1.3; display:block; }
   @keyframes pop { from { transform:scale(.6); opacity:0 } }
 
@@ -675,7 +681,8 @@ function teamBars(list) {
     const n = mem.length;
     let v = 0, pct = 0, txt = '-';
     if (n) {
-      if (st.type === 'count' || st.type === 'balloon') { v = mem.reduce((a, p) => a + p.score, 0) / n; txt = `평균 ${v.toFixed(1)}${st.unit}`; }
+      if (st.type === 'balloon') { const al = mem.filter(p => !p.popped).length; v = al / n; pct = v * 100; txt = `🎈 생존 ${al} / ${n}명`; }
+      else if (st.type === 'count') { v = mem.reduce((a, p) => a + p.score, 0) / n; txt = `평균 ${v.toFixed(1)}${st.unit}`; }
       else if (st.type === 'nunchi') { const ok = mem.filter(p => p.ncall).length; v = ok / n; pct = v * 100; txt = `세이프 ${ok} / ${n}명`; }
       else if (st.type === 'hold') { v = mem.reduce((a, p) => a + p.score, 0) / n / 1000; txt = `평균 ${v.toFixed(1)}초`; }
       else if (st.type === 'race') {
@@ -780,12 +787,11 @@ function startTugAnim() {
   tugRaf = requestAnimationFrame(step);
 }
 function balloonRows(list) {
-  const shown = [...list].sort((a, b) => (a.popped - b.popped) || (b.cur || 0) - (a.cur || 0)).slice(0, 12);
-  const max = Math.max(1, ...shown.map(p => p.cur || 0));
-  return `<div class="rows">${shown.map((p, i) => `<div class="row ${p.popped ? 'out' : ''}"><div class="nm"><span class="trk">${p.popped ? '-' : i + 1}</span>${esc(p.name)}</div>
-    <div class="track"><div class="fill" style="width:${(p.cur || 0) / max * 100}%;background:${p.popped ? '#555' : p.hex}"></div></div>
-    <div class="bal">${p.popped ? '<span style="font-size:4.4vh">💥</span>' : `<span style="font-size:${Math.min(6, 1.8 + (p.cur || 0) * 0.05)}vh">🎈</span>`}</div>
-    <div class="val">${p.popped ? '<span style="color:#ff6b6b">탈락</span>' : (p.cur || 0) + '번'}</div></div>`).join('')}</div>`;
+  // 터지는 지점이 모두 같아서, 진행자 화면에는 몇 번 불었는지(숫자·크기)를 절대 보여주지 않음
+  const alive = list.filter(p => !p.popped), out = list.filter(p => p.popped);
+  const chip = p => `<div class="bchip ${p.popped ? 'out' : ''}" style="--c:${p.hex}">${p.popped ? '💥' : '🎈'} <b>${esc(p.name)}</b></div>`;
+  return `<div class="bwrap ${list.length <= 12 ? 'few' : list.length <= 30 ? 'mid' : ''}"><div class="bcount">🎈 살아남은 사람 <b>${alive.length}</b> / ${list.length}명</div>
+    <div class="bchips">${alive.map(chip).join('')}${out.map(chip).join('')}</div></div>`;
 }
 function nunchiView(list) {
   const nn = nunchi || st.nunchi || { k: 1, log: [], safe: 0, out: 0, left: list.length };
