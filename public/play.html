@@ -190,8 +190,8 @@
   #uHist span { background:var(--card); border-radius:10px; padding:4px 8px; }
   #updown.solved #uPad, #updown.solved #uShow { display:none; }
   #updown.solved { justify-content:center; padding-top:0; } #updown.solved #uHint { font-size:56px; }
-  #uLock { position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:6px; background:#0b0a18e8; z-index:5; }
-  #uLock.on { display:flex; } #uLock b { font-size:90px; color:var(--accent); } #uLock span { font-size:22px; font-weight:700; }
+  #uPad.locked button { opacity:.35; }
+  #uPad.locked .ok { opacity:1; background:#555; color:#fff; }
   /* 눈치 */
   #nunchi { gap:12px; }
   #nTop { font-size:18px; }
@@ -397,7 +397,6 @@
     <button data-k="del" class="fn">⌫</button><button data-k="0">0</button><button data-k="ok" class="ok">확인</button>
   </div>
   <div id="uHist"></div>
-  <div id="uLock"><b id="uLockT">2</b><span>틀렸어요! 잠깐만요</span></div>
 </section>
 
 <section id="nunchi" class="view">
@@ -1068,6 +1067,7 @@ function resetNewGames(s) {
   Object.assign(bl, { th: null, pumps: 0, popped: false, sentKey: '', lastPump: 0 });
   $('#balloon').classList.remove('popped');
   Object.assign(ud, { lo: 1, hi: 100, hist: [], typed: '', lockUntil: 0, done: false, busy: false });
+  $('#uPad').classList.remove('locked'); $('#uPad .ok').textContent = '확인';
   Object.assign(nn, { k: 1, sent: null, log: [], safe: 0, out: 0, left: 0 });
   Object.assign(bal, { x: 0, y: 0, vx: 0, vy: 0, hold: 0, sent: -1, last: 0, gust: null, touch: null, wasIn: false });
   Object.assign(hd, { pos: 0, disp: 0, from: 0, stunUntil: 0, lastTap: 0, step: 0, trips: 0, streak: 0, moveAt: 0, failAt: 0 });
@@ -1188,12 +1188,14 @@ async function updownGuess() {
   } catch (_) { $('#uHint').textContent = '인터넷 연결을 확인해 주세요'; }
   ud.busy = false; updownUi();
 }
-function updownLock(ms) {
-  ud.lockUntil = performance.now() + ms; $('#uLock').classList.add('on');
+function updownLock(ms) {               // 화면은 그대로, 버튼만 잠깐 못 누름 (확인 버튼에 남은 초 표시)
+  ud.lockUntil = performance.now() + ms;
+  const pad = $('#uPad'), ok = $('#uPad .ok');
+  pad.classList.add('locked');
   const t = () => {
     const left = ud.lockUntil - performance.now();
-    if (left <= 0 || !playing('updown')) { $('#uLock').classList.remove('on'); updownUi(); return; }
-    $('#uLockT').textContent = Math.ceil(left / 1000); setTimeout(t, 100);
+    if (left <= 0 || !playing('updown')) { pad.classList.remove('locked'); ok.textContent = '확인'; updownUi(); return; }
+    ok.textContent = `⏳ ${Math.ceil(left / 1000)}`; setTimeout(t, 100);
   };
   t(); updownUi();
 }
