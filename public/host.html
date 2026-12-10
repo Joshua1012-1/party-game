@@ -58,7 +58,7 @@
   .chip .x { background:none; color:var(--dim); font-size:1.8vh; margin-left:2px; display:none; }
   .chip:hover .x { display:inline; }
   .empty { color:var(--dim); font-size:2.2vh; }
-  .games { display:grid; grid-template-columns:repeat(7,1fr); gap:.6vw; }
+  .games { display:grid; grid-template-columns:repeat(8,1fr); gap:.5vw; }
   .game { position:relative; }
   .game .teamonly { display:none; position:absolute; top:.6vh; right:.5vw; font-style:normal; font-size:1.2vh; font-weight:900; background:var(--accent); color:#1a1300; border-radius:999px; padding:.2vh .6vw; }
   .game.off { opacity:.45; }
@@ -127,6 +127,7 @@
   #tugStar svg { flex:1; width:100%; min-height:0; }
   /* 풍선 */
   .row .bal { width:6vh; text-align:center; line-height:1; }
+  .row.out { opacity:.55; }
   /* 눈치 */
   .nunchi { flex:1; display:grid; grid-template-columns:1fr 1.2fr; gap:3vw; align-items:center; min-height:0; }
   .nbig { text-align:center; } .nbig .dim { font-size:3vh; display:block; }
@@ -360,9 +361,10 @@
       <button class="game" data-game="numbers"><div class="ic">🔢</div><b>숫자 순서</b><span>1→16 다음 16→1, 숫자 카드를 순서대로 빨리!</span></button>
       <button class="game" data-game="hurdle"><div class="ic">🏃‍♂️</div><b>허들 달리기</b><span>평지는 달려, 허들은 점프! 50칸 먼저 도착</span></button>
       <button class="game" data-game="tug"><div class="ic">🪢</div><b>줄다리기</b><span>팀원 모두 연타! 밧줄을 끝선까지</span><i class="teamonly">팀전 전용</i></button>
-      <button class="game" data-game="balloon"><div class="ic">🎈</div><b>풍선 불기</b><span>터지기 전에 멈춰라! 풍선 3개</span></button>
+      <button class="game" data-game="balloon"><div class="ic">🎈</div><b>풍선 불기</b><span>터치로 불기! 터지면 탈락</span></button>
       <button class="game" data-game="nunchi"><div class="ic">👀</div><b>눈치 게임</b><span>번호를 혼자 외치면 세이프, 겹치면 탈락</span></button>
       <button class="game" data-game="balance"><div class="ic">⚖️</div><b>균형 잡기</b><span>폰을 기울여 구슬을 가운데에</span></button>
+      <button class="game" data-game="updown"><div class="ic">🔼</div><b>업다운</b><span>1~100 숫자를 업·다운 힌트로!</span></button>
       <button class="game tour" id="tourBtn"><div class="ic">🏆</div><div><b>종합 대회</b><span>여러 종목을 이어서! 점수 합산으로 최종 우승</span></div></button>
     </div>
   </div>
@@ -433,7 +435,7 @@ const $ = s => document.querySelector(s);
 const { ANIMALS, COLORS, TEAMS } = window.PG;
 const GAME_INFO = { shake:['📳','흔들기 대결'], tap:['🏃','연타 달리기'], reaction:['⚡','순발력 테스트'], rub:['👉👈','문질문질'],
   color:['🎨','색깔 맞추기'], tensec:['⏱️','10초 맞추기'], gauge:['📊','게이지 유지하기'], numbers:['🔢','숫자 순서'], hurdle:['🏃‍♂️','허들 달리기'],
-  tug:['🪢','줄다리기'], balloon:['🎈','풍선 불기'], nunchi:['👀','눈치 게임'], balance:['⚖️','균형 잡기'] };
+  tug:['🪢','줄다리기'], balloon:['🎈','풍선 불기'], nunchi:['👀','눈치 게임'], balance:['⚖️','균형 잡기'], updown:['🔼','업다운'] };
 const TEAM_ONLY = ['tug'];
 const gameOk = k => !TEAM_ONLY.includes(k) || (room && room.mode === 'team');
 const teamAva = (t, vh) => { const s = Math.round(innerHeight * vh / 100); return `<span class="ava" style="width:${s}px;height:${s}px;font-size:${Math.round(s * .6)}px;background:${t.c}">${t.e}</span>`; };
@@ -441,7 +443,7 @@ const av = (p, vh) => PG.avatar(p, Math.round(innerHeight * vh / 100));   // 화
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타하세요! 👆', reaction:'초록색이 되면 바로 터치! ⚡',
   rub:'손가락을 대고 좌우로 문질러요! 👉👈', color:'글자에 속지 말고 네모 색깔을 고르세요! 🎨', tensec:'속으로 10초를 세고 멈추세요! ⏱️', gauge:'꾹 누르면 올라가고 떼면 내려가요! 구역 안에 유지! 📊',
-  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', tug:'다 같이 연타! 밧줄을 우리 팀 쪽으로 🪢', balloon:'터지기 전에 멈춤! 욕심은 금물 🎈',
+  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', tug:'다 같이 연타! 밧줄을 우리 팀 쪽으로 🪢', balloon:'누를수록 커져요! 터지면 탈락 🎈', updown:'숫자를 맞혀요! 힌트는 업·다운뿐 🔼',
   nunchi:'번호를 혼자 외치면 세이프! 겹치면 탈락 👀', balance:'폰을 평평하게! 구슬을 가운데 원 안에 ⚖️', hurdle:'다음 칸이 평지면 달려, 허들이면 점프! 틀리면 넘어져요 🏃‍♂️' };
 
 let room = null, cfg = null, es = null, offset = 0;
@@ -679,7 +681,7 @@ function teamBars(list) {
       else if (st.type === 'race') {
         const done = mem.filter(p => p.finishedAt != null).length;
         v = mem.reduce((a, p) => a + Math.min(st.goal, p.score || 0), 0) / n; pct = v / st.goal * 100;
-        txt = `평균 ${Math.round(v)}${st.unit || '걸음'}${done ? ` · 🏁 ${done}/${n}` : ''}`;
+        txt = st.game === 'updown' ? `🎉 정답 ${done} / ${n}명` : `평균 ${Math.round(v)}${st.unit || '걸음'}${done ? ` · 🏁 ${done}/${n}` : ''}`;
         v += done * 0.001;
       }
       else if (st.type === 'reaction') { v = mem.filter(p => p.reaction != null || p.falseStart).length / n; pct = v * 100; txt = `${Math.round(v * n)} / ${n}명 완료`; }
@@ -778,12 +780,12 @@ function startTugAnim() {
   tugRaf = requestAnimationFrame(step);
 }
 function balloonRows(list) {
-  const shown = [...list].sort((a, b) => b.score - a.score).slice(0, 12);
-  const max = Math.max(1, ...shown.map(p => p.score));
-  return `<div class="rows">${shown.map((p, i) => `<div class="row"><div class="nm"><span class="trk">${i + 1}</span>${esc(p.name)}</div>
-    <div class="track"><div class="fill" style="width:${p.score / max * 100}%;background:${p.hex}"></div></div>
-    <div class="bal">${p.bdone >= (st.balloons || 3) ? '✅' : `<span style="font-size:${Math.min(5.5, 1.6 + (p.cur || 0) * 0.06)}vh">🎈</span>`}</div>
-    <div class="val">${p.score}점 <small class="dim">${'💥'.repeat(p.pops || 0)} ${Math.min(p.bdone || 0, 3)}/3</small></div></div>`).join('')}</div>`;
+  const shown = [...list].sort((a, b) => (a.popped - b.popped) || (b.cur || 0) - (a.cur || 0)).slice(0, 12);
+  const max = Math.max(1, ...shown.map(p => p.cur || 0));
+  return `<div class="rows">${shown.map((p, i) => `<div class="row ${p.popped ? 'out' : ''}"><div class="nm"><span class="trk">${p.popped ? '-' : i + 1}</span>${esc(p.name)}</div>
+    <div class="track"><div class="fill" style="width:${(p.cur || 0) / max * 100}%;background:${p.popped ? '#555' : p.hex}"></div></div>
+    <div class="bal">${p.popped ? '<span style="font-size:4.4vh">💥</span>' : `<span style="font-size:${Math.min(6, 1.8 + (p.cur || 0) * 0.05)}vh">🎈</span>`}</div>
+    <div class="val">${p.popped ? '<span style="color:#ff6b6b">탈락</span>' : (p.cur || 0) + '번'}</div></div>`).join('')}</div>`;
 }
 function nunchiView(list) {
   const nn = nunchi || st.nunchi || { k: 1, log: [], safe: 0, out: 0, left: list.length };
@@ -847,7 +849,8 @@ function renderArena(reset) {
       const sc = p.score || 0;
       const val = p.finishedAt != null ? '🏁 ' + (p.finishedAt / 1000).toFixed(1) + 's'
         : st.game === 'numbers' ? (sc < 16 ? `⬆️ ${sc}/16` : `⬇️ ${sc - 16}/16`)
-        : st.game === 'hurdle' ? `${sc}칸` : sc;
+        : st.game === 'hurdle' ? `${sc}칸`
+        : st.game === 'updown' ? (p.lo != null ? `🔍 ${p.tries || 0}번 도전` : '') : sc;
       const rk = shown.indexOf(p) + 1;
       return `<div class="row lane ${p.finishedAt != null ? 'done' : ''} ${lead ? 'lead' : ''}"><div class="nm"><span class="trk">${rk}</span>${esc(p.name)}</div>
         <div class="track">${hurdleMarks}<div class="lfill" style="width:calc(${pct}% * 0.94 + 3%);background:${p.hex};color:${p.hex}"></div>
