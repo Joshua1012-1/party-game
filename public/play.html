@@ -164,8 +164,6 @@
   #bStage { position:relative; width:100%; height:48vh; display:flex; align-items:flex-end; justify-content:center; }
   #bBalloon { font-size:130px; line-height:1; transform-origin:50% 90%; transition:transform .08s ease-out;
               font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
-  #bBalloon.big { animation:wobble .25s infinite alternate; }
-  @keyframes wobble { from { rotate:-3deg; } to { rotate:3deg; } }
   #bPop { position:absolute; bottom:20%; font-size:170px; opacity:0; pointer-events:none; }
   #balloon.popped #bBalloon { opacity:0; } #balloon.popped #bPop { animation:boom .9s ease-out forwards; }
   @keyframes boom { 0% { opacity:1; transform:scale(.4); } 50% { opacity:1; transform:scale(1.3); } 100% { opacity:.25; transform:scale(1.2); } }
@@ -1066,6 +1064,7 @@ function resetNewGames(s) {
   tugLast = null;
   Object.assign(bl, { th: null, pumps: 0, popped: false, sentKey: '', lastPump: 0 });
   $('#balloon').classList.remove('popped');
+  $('#bMsg').textContent = '화면을 누르면 풍선이 커져요!'; $('#bMsg').className = '';
   Object.assign(ud, { lo: 1, hi: 100, hist: [], typed: '', lockUntil: 0, done: false, busy: false });
   $('#uPad').classList.remove('locked'); $('#uPad .ok').textContent = '확인';
   Object.assign(nn, { k: 1, sent: null, log: [], safe: 0, out: 0, left: 0 });
@@ -1141,7 +1140,6 @@ function balloonUi() {
   $('#bSize').textContent = bl.popped ? '💥 탈락' : `${bl.pumps}번`;
   const b = $('#bBalloon');
   b.style.transform = `scale(${(0.4 + Math.min(bl.pumps, 100) * 0.014).toFixed(3)})`;
-  b.classList.toggle('big', bl.pumps >= 40);
 }
 $('#bZone').addEventListener('pointerdown', e => {
   e.preventDefault();
@@ -1152,9 +1150,7 @@ $('#bZone').addEventListener('pointerdown', e => {
     bl.popped = true; SND.fx.pop(); vibrate([80, 40, 300]);
     balloonMsg('펑!! 탈락이에요 😱', 'bad'); balloonUi(); flush(); return;
   }
-  SND.fx.pump(bl.pumps);
-  if (bl.pumps > 25 && Math.random() < 0.12) SND.fx.creak();      // 끼익… (터질 지점과는 상관없음)
-  balloonMsg(bl.pumps < 15 ? '더 불어도 될까…?' : bl.pumps < 35 ? '두근두근… 😬' : bl.pumps < 55 ? '이제 그만할까?! 😰' : '진짜 위험해요!! 🫣');
+  SND.fx.pump(10);                 // 힌트가 되지 않도록 소리·글씨는 항상 똑같이, 크기만 커짐
   balloonUi();
 });
 
