@@ -22,7 +22,7 @@ const GRACE_MS = 1500;       // 시간 종료 후, 데이터 지연으로 늦게
 //  count   : 횟수 겨루기 (많을수록 1등)          race   : 목표 횟수에 먼저 도착
 //  reaction: 신호 후 반응속도                      timing : 목표 시간에 가장 가깝게 멈추기
 //  hold    : 구역 안에 머문 시간 (길수록 1등)
-//  balloon : 풍선 3개를 불어 터지기 전에 멈춘 크기 합 (클수록 1등)
+//  balloon : 풍선 하나를 불기 — 터지면 탈락, 시간 끝까지 살아남은 사람 중 크게 분 사람이 1등
 //  nunchi  : 눈치 게임 — 번호를 혼자 외치면 성공, 동시에 외치면 탈락
 const GAMES = {
   shake:    { name: '흔들기 대결',     type: 'count', duration: 20000, maxPerSec: 12, unit: '회' },
@@ -35,11 +35,12 @@ const GAMES = {
   numbers:  { name: '숫자 순서',       type: 'race', duration: 35000, maxPerSec: 10, goal: 32, unit: '장' },   // 1→16 다음 16→1 (총 32장)
   hurdle:   { name: '허들 달리기',     type: 'race', duration: 40000, maxPerSec: 12, goal: 50, unit: '칸' },     // 천국의 계단처럼 50칸: 평지=달려, 허들=점프
   tug:      { name: '줄다리기',        type: 'count', duration: 20000, maxPerSec: 20, unit: '번', teamOnly: true },  // 팀전 전용: 팀원 연타 평균으로 당김 (3팀 이상은 사방 줄다리기)
-  balloon:  { name: '풍선 불기',       type: 'balloon', duration: 45000, maxPerSec: 14, balloons: 3, unit: '점' },
+  balloon:  { name: '풍선 불기',       type: 'balloon', duration: 15000, maxPerSec: 14, unit: '번' },
+  updown:   { name: '업다운',          type: 'race', duration: 45000, goal: 100, lock: 2000 },      // 각자 다른 1~100 숫자, 틀리면 2초 잠금
   nunchi:   { name: '눈치 게임',       type: 'nunchi', duration: 45000 },
   balance:  { name: '균형 잡기',       type: 'hold', duration: 30000 },
 };
-const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance'];
+const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown'];
 const TUG_WIN = 25;          // 줄다리기(2팀): 팀 평균 당긴 횟수가 이만큼 벌어지면 끝선 도달 → 바로 승리
 const NUNCHI_WINDOW = 500;   // 눈치 게임: 같은 번호를 0.5초 안에 외치면 '동시'
 const { ANIMALS, COLORS, TEAMS } = require('./public/animals.js');   // 동물 100종, 색상 20가지, 팀 10개
@@ -72,7 +73,8 @@ const playerList = room => [...room.players.values()]
 const scoreList = room => [...room.players.values()].filter(p => p.inGame)
   .map(p => ({ id: p.id, score: p.score, finishedAt: p.finishedAt, reaction: p.reaction, falseStart: p.falseStart, stopped: p.stopMs != null,
     trip: p.tripAt && Date.now() - p.tripAt < 1500 ? 1 : 0, trips: p.trips || 0,
-    cur: p.cur || 0, pops: p.pops || 0, bdone: p.bdone || 0, ncall: p.ncall || null, nout: p.nout || null }));
+    cur: p.cur || 0, pops: p.pops || 0, bdone: p.bdone || 0, ncall: p.ncall || null, nout: p.nout || null, popped: !!p.popped,
+    lo: p.ud ? p.ud.lo : null, hi: p.ud ? p.ud.hi : null, tries: p.ud ? p.ud.hist.length : 0 }));
 
 // 참가자가 많을수록 폰이 기록을 덜 자주 보내게 해서 서버 부담을 줄인다 (100명 기준 약 1/2.5)
 function flushMsFor(room) {
@@ -108,7 +110,8 @@ function stateMsg(room) {
 }
 const youMsg = p => ({ id: p.id, name: p.name, ...look(p), inGame: p.inGame, score: p.score, finishedAt: p.finishedAt,
   reacted: p.reaction != null || p.falseStart, stopMs: p.stopMs, ncall: p.ncall || null, nout: p.nout || null,
-  pumps: p.pumps || 0, pops: p.pops || 0, bdone: p.bdone || 0 });
+  pumps: p.pumps || 0, pops: p.pops || 0, bdone: p.bdone || 0, popped: !!p.popped,
+  ud: p.ud ? { lo: p.ud.lo, hi: p.ud.hi, hist: p.ud.hist, lockUntil: p.ud.lockUntil } : null });
 function clearTimers(room) { room.timers.forEach(clearTimeout); room.timers = []; }
 function later(room, ms, fn) { room.timers.push(setTimeout(fn, Math.max(0, ms))); }
 function endSoon(room, ms) {
@@ -165,13 +168,15 @@ function startGame(room, gameId) {
   Object.assign(room, {
     gusts: gameId === 'balance' ? makeGusts(g.duration) : null,
     nunchi: gameId === 'nunchi' ? { k: 1, win: null, log: [] } : null,
+    udSecret: 1 + Math.floor(Math.random() * 100),   // 업다운: 모두 같은 숫자 (서버만 앎)
     game: gameId, state: 'countdown', results: null, teamResults: null, goAt: null, endingSoon: false, zones, hurdles,
     seed: Math.floor(Math.random() * 2 ** 31),       // 색깔 맞추기: 모두 같은 문제를 풀도록 같은 번호를 나눠줌
     startAt: now + COUNTDOWN_MS, endAt: g.duration ? now + COUNTDOWN_MS + g.duration : null,
   });
   for (const p of room.players.values()) {
     Object.assign(p, { score: 0, finishedAt: null, claimAt: null, reaction: null, falseStart: false, stopMs: null, tripAt: 0, trips: 0,
-      cur: 0, pops: 0, bdone: 0, pumps: 0, ncall: null, nout: null, inGame: isActive(p) });
+      cur: 0, pops: 0, bdone: 0, pumps: 0, ncall: null, nout: null, popped: false, inGame: isActive(p),
+      ud: gameId === 'updown' ? { secret: room.udSecret, lo: 1, hi: 100, hist: [], lockUntil: 0 } : null });
     if (p.conn) sse(p.conn, 'you', youMsg(p));
   }
   toAll(room, 'state', stateMsg(room));
@@ -243,7 +248,8 @@ function nunchiResolve(room) {
 // 순위 기준 (작을수록 상위)
 function rankKey(g, p) {
   switch (g.type) {
-    case 'count': case 'hold': case 'balloon': return -p.score;
+    case 'count': case 'hold': return -p.score;
+    case 'balloon': return p.popped ? 1e9 : -p.score;                 // 터지면 탈락 (살아남은 사람 다음)
     case 'nunchi': return p.ncall ? p.ncall : p.nout ? 5000 : 9000;     // 성공(작은 번호부터) → 동시 탈락 → 끝까지 못 외침
     case 'race': return p.finishedAt != null ? p.finishedAt : 1e9 - p.score;
     case 'reaction': return p.falseStart ? 2e9 : (p.reaction ?? 1e9);
@@ -256,9 +262,11 @@ function label(g, p) {
   switch (g.type) {
     case 'count': return `${p.score}${g.unit}`;
     case 'hold': return `${(p.score / 1000).toFixed(1)}초 유지`;
-    case 'balloon': return `${p.score}점` + (p.pops ? ` · 💥 ${p.pops}번` : '');
+    case 'balloon': return p.popped ? `💥 탈락 (${p.cur}번째에 펑)` : `🎈 ${p.score}번 불고 생존`;
     case 'nunchi': return p.ncall ? `${p.ncall}번 세이프` : p.nout ? `${p.nout}번 동시 탈락` : '끝까지 못 외침';
-    case 'race': return (p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(2)}초 완주` : `${p.score} / ${g.goal}${g.unit === '칸' ? '칸' : ''}`)
+    case 'race':
+      if (p.ud) return p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(1)}초 · ${p.ud.hist.length}번 만에 정답` : `못 맞힘 (정답 ${p.ud.secret})`;
+      return (p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(2)}초 완주` : `${p.score} / ${g.goal}${g.unit === '칸' ? '칸' : ''}`)
       + (p.trips ? ` · 넘어짐 ${p.trips}번` : '');
     case 'reaction': return p.falseStart ? '부정출발' : p.reaction == null ? '무응답' : `${p.reaction}ms`;
     case 'timing': {
@@ -275,13 +283,16 @@ function noRecord(g, p) {
     case 'reaction': return p.falseStart || p.reaction == null;
     case 'timing': return p.stopMs == null;
     case 'nunchi': return !p.ncall;
+    case 'balloon': return p.popped || p.score === 0;
+    case 'race': return p.finishedAt == null && p.score === 0;
     default: return p.score === 0;
   }
 }
 // 팀전 평균에 쓰는 개인 값 + 낮을수록 좋은지 여부
 function teamValue(g, p) {
   switch (g.type) {
-    case 'count': case 'balloon': return p.score;
+    case 'count': return p.score;
+    case 'balloon': return p.popped ? 0 : p.score;
     case 'hold': return p.score / 1000;
     case 'nunchi': return p.ncall ? 1 : 0;
     case 'race': return p.finishedAt != null ? p.finishedAt / 1000 : Math.min(60, (g.duration / 1000) * g.goal / Math.max(p.score, 1));
@@ -295,7 +306,7 @@ function teamLabel(g, v) {
   switch (g.type) {
     case 'count': return `평균 ${v.toFixed(1)}${g.unit}`;
     case 'hold': return `평균 ${v.toFixed(1)}초 유지`;
-    case 'balloon': return `평균 ${v.toFixed(1)}점`;
+    case 'balloon': return `평균 ${v.toFixed(1)}번 (터지면 0)`;
     case 'nunchi': return `성공 ${Math.round(v * 100)}%`;
     case 'race': return `평균 ${v.toFixed(2)}초`;
     case 'reaction': return `평균 ${Math.round(v)}ms`;
@@ -456,21 +467,37 @@ function handleInput(room, p, body) {
     return;
   }
 
-  if (g.type === 'balloon') {           // 풍선: 폰이 보낸 누적 상태 (불어 넣은 횟수는 초당 상한으로 검사)
-    if (body.kind !== 'balloon') return;
-    const pumps = Math.floor(Number(body.pumps) || 0), banked = Math.floor(Number(body.banked) || 0);
+  if (g.type === 'balloon') {           // 풍선: 불어 넣은 횟수 (초당 상한 검사), 터지면 탈락
+    if (body.kind !== 'balloon' || p.popped) return;
+    const pumps = Math.floor(Number(body.pumps) || 0);
     const cap = Math.floor((el / 1000) * g.maxPerSec) + g.maxPerSec;
-    if (pumps < (p.pumps || 0) || pumps > cap || banked > pumps || banked < 0) return;
-    p.pumps = pumps; p.score = banked;
-    p.cur = Math.max(0, Math.min(200, Math.floor(Number(body.cur) || 0)));
-    p.pops = Math.max(0, Math.min(g.balloons, Math.floor(Number(body.pops) || 0)));
-    p.bdone = Math.max(p.bdone || 0, Math.min(g.balloons, Math.floor(Number(body.done) || 0)));
-    if (p.bdone >= g.balloons && p.finishedAt == null) {
-      p.finishedAt = el; p.cur = 0;
+    if (pumps < (p.pumps || 0) || pumps > cap) return;
+    p.pumps = p.cur = pumps;
+    if (body.popped) { p.popped = true; p.pops = 1; p.score = 0; }
+    else p.score = pumps;
+    room.dirty = true;
+    const alive = [...room.players.values()].some(q => q.inGame && isActive(q) && !q.popped);
+    if (!alive) endSoon(room, 1200);       // 모두 터졌으면 바로 끝
+    return;
+  }
+
+  if (room.game === 'updown') {         // 업다운: 정답은 서버만 앎 · 틀리면 2초 잠금
+    const u = p.ud, n = Math.floor(Number(body.n));
+    if (body.kind !== 'guess' || !u || p.finishedAt != null || now < room.startAt) return;
+    if (!(n >= 1 && n <= 100)) { p.reply = { bad: true }; return; }
+    if (now < u.lockUntil) { p.reply = { locked: u.lockUntil - now }; return; }
+    const h = n === u.secret ? 'ok' : n < u.secret ? 'up' : 'down';
+    u.hist.push({ n, h });
+    if (h === 'up') u.lo = Math.max(u.lo, n + 1);
+    if (h === 'down') u.hi = Math.min(u.hi, n - 1);
+    if (h === 'ok') { u.lo = u.hi = n; p.finishedAt = el; p.score = g.goal; }
+    else { u.lockUntil = now + g.lock; p.score = Math.max(0, g.goal - (u.hi - u.lo + 1)); }   // 범위가 좁을수록 진행도 ↑
+    p.reply = { h, n, lo: u.lo, hi: u.hi, lockMs: h === 'ok' ? 0 : g.lock, tries: u.hist.length };
+    room.dirty = true;
+    if (h === 'ok') {
       const allDone = [...room.players.values()].every(q => !q.inGame || !isActive(q) || q.finishedAt != null);
       if (allDone) endSoon(room, 1200);
     }
-    room.dirty = true;
     return;
   }
   if (body.kind === 'trip') {           // 허들에 걸려 넘어짐 (진행자 화면에 표시)
@@ -764,8 +791,9 @@ const server = http.createServer(async (req, res) => {
       if (!pl) return json(res, 404, { error: 'player' });
       pl.lastSeen = Date.now();
       handleInput(room, pl, b);
-      const extra = room.game === 'nunchi' ? { late: pl.late || null, ncall: pl.ncall || null, nout: pl.nout || null } : {};
-      pl.late = null;
+      const extra = room.game === 'nunchi' ? { late: pl.late || null, ncall: pl.ncall || null, nout: pl.nout || null }
+        : room.game === 'updown' ? { reply: pl.reply || null } : {};
+      pl.late = null; pl.reply = null;
       return json(res, 200, { ok: true, score: pl.score, finished: pl.finishedAt != null, ...extra });
     }
 
