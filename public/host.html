@@ -74,6 +74,7 @@
   .game:disabled { opacity:.4; cursor:not-allowed; }
   .game .ic { font-size:3.2vh; }
   .game b { display:block; font-size:min(2vh, 1.2vw); margin:.3vh 0 .2vh; word-break:keep-all; line-height:1.2; }
+  .game b.long { font-size:min(1.7vh, 0.98vw); }
   .game span { color:var(--dim); font-size:1.25vh; line-height:1.3; display:block; }
   @keyframes pop { from { transform:scale(.6); opacity:0 } }
 
@@ -371,6 +372,7 @@
       <button class="game" data-game="nunchi"><div class="ic">👀</div><b>눈치 게임</b><span>번호를 혼자 외치면 세이프, 겹치면 탈락</span></button>
       <button class="game" data-game="balance"><div class="ic">⚖️</div><b>균형 잡기</b><span>폰을 기울여 구슬을 가운데에</span></button>
       <button class="game" data-game="updown"><div class="ic">🔼</div><b>업다운</b><span>1~100 숫자를 업·다운 힌트로!</span></button>
+      <button class="game" data-game="mugung"><div class="ic">🙈</div><b class="long">무궁화 꽃이 피었습니다</b><span>연타로 다가가기! 돌아보면 멈춰</span></button>
       <button class="game tour" id="tourBtn"><div class="ic">🏆</div><div><b>종합 대회</b><span>여러 종목을 이어서! 점수 합산으로 최종 우승</span></div></button>
     </div>
   </div>
@@ -441,7 +443,7 @@ const $ = s => document.querySelector(s);
 const { ANIMALS, COLORS, TEAMS } = window.PG;
 const GAME_INFO = { shake:['📳','흔들기 대결'], tap:['🏃','연타 달리기'], reaction:['⚡','순발력 테스트'], rub:['👉👈','문질문질'],
   color:['🎨','색깔 맞추기'], tensec:['⏱️','10초 맞추기'], gauge:['📊','게이지 유지하기'], numbers:['🔢','숫자 순서'], hurdle:['🏃‍♂️','허들 달리기'],
-  tug:['🪢','줄다리기'], balloon:['🎈','풍선 불기'], nunchi:['👀','눈치 게임'], balance:['⚖️','균형 잡기'], updown:['🔼','업다운'] };
+  tug:['🪢','줄다리기'], balloon:['🎈','풍선 불기'], nunchi:['👀','눈치 게임'], balance:['⚖️','균형 잡기'], updown:['🔼','업다운'], mugung:['🙈','무궁화 꽃이 피었습니다'] };
 const TEAM_ONLY = ['tug'];
 const gameOk = k => !TEAM_ONLY.includes(k) || (room && room.mode === 'team');
 const teamAva = (t, vh) => { const s = Math.round(innerHeight * vh / 100); return `<span class="ava" style="width:${s}px;height:${s}px;font-size:${Math.round(s * .6)}px;background:${t.c}">${t.e}</span>`; };
@@ -449,7 +451,7 @@ const av = (p, vh) => PG.avatar(p, Math.round(innerHeight * vh / 100));   // 화
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타하세요! 👆', reaction:'초록색이 되면 바로 터치! ⚡',
   rub:'손가락을 대고 좌우로 문질러요! 👉👈', color:'글자에 속지 말고 네모 색깔을 고르세요! 🎨', tensec:'속으로 10초를 세고 멈추세요! ⏱️', gauge:'꾹 누르면 올라가고 떼면 내려가요! 구역 안에 유지! 📊',
-  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', tug:'다 같이 연타! 밧줄을 우리 팀 쪽으로 🪢', balloon:'누를수록 커져요! 터지면 탈락 🎈', updown:'숫자를 맞혀요! 힌트는 업·다운뿐 🔼',
+  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', tug:'다 같이 연타! 밧줄을 우리 팀 쪽으로 🪢', balloon:'누를수록 커져요! 터지면 탈락 🎈', updown:'숫자를 맞혀요! 힌트는 업·다운뿐 🔼', mugung:'연타로 술래에게! 돌아보면 멈춰요 🙈',
   nunchi:'번호를 혼자 외치면 세이프! 겹치면 탈락 👀', balance:'폰을 평평하게! 구슬을 가운데 원 안에 ⚖️', hurdle:'다음 칸이 평지면 달려, 허들이면 점프! 틀리면 넘어져요 🏃‍♂️' };
 
 let room = null, cfg = null, es = null, offset = 0;
@@ -856,6 +858,7 @@ function renderArena(reset) {
       const val = p.finishedAt != null ? '🏁 ' + (p.finishedAt / 1000).toFixed(1) + 's'
         : st.game === 'numbers' ? (sc < 16 ? `⬆️ ${sc}/16` : `⬇️ ${sc - 16}/16`)
         : st.game === 'hurdle' ? `${sc}칸`
+        : st.game === 'mugung' ? `${sc}걸음`
         : st.game === 'updown' ? (p.lo != null ? `🔍 ${p.tries || 0}번 도전` : '') : sc;
       const rk = shown.indexOf(p) + 1;
       return `<div class="row lane ${p.finishedAt != null ? 'done' : ''} ${lead ? 'lead' : ''}"><div class="nm"><span class="trk">${rk}</span>${esc(p.name)}</div>

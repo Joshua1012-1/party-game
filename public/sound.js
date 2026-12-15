@@ -150,6 +150,10 @@
       tone(140 + Math.random() * 30, 0.08, { type: 'square', vol: 0.12 }); noise(0.05, { vol: 0.08, freq: 900, filter: 'bandpass' }); },
     pump(size = 0) { const n = performance.now(); if (n - lastTick < 30) return; lastTick = n;         // 풍선 바람: 커질수록 높은 '쉭'
       noise(0.08, { vol: 0.12, freq: 1200 + size * 40, filter: 'bandpass' }); tone(220 + size * 9, 0.06, { type: 'sine', vol: 0.08 }); },
+    syl(i = 0) { const m = [67, 67, 69, 67, 67, 64, 64, 62, 64, 60][i % 10];                   // 무궁화 꽃이 피었습니다 한 글자씩
+      tone(midi(m), 0.13, { type: 'triangle', vol: 0.2 }); tone(midi(m + 12), 0.06, { type: 'square', vol: 0.03 }); },
+    turn() { tone(1200, 0.08, { type: 'square', vol: 0.18 }); tone(1600, 0.25, { type: 'square', vol: 0.16, delay: 0.08 });   // 휙! 돌아봄
+      noise(0.15, { vol: 0.25, freq: 2000, filter: 'bandpass' }); },
     creak() { tone(90 + Math.random() * 40, 0.18, { type: 'sawtooth', vol: 0.05, to: 70 }); },          // 풍선 끼익 (긴장감)
     pop() { noise(0.35, { vol: 0.7, freq: 2500 }); noise(0.2, { vol: 0.5, freq: 300, filter: 'lowpass' }); },   // 펑!
     bank(v = 0) { [0, 0.07, 0.14].forEach((d, i) => tone(midi(72 + i * 4), 0.12, { type: 'square', vol: 0.12, delay: d })); },  // 챙!
