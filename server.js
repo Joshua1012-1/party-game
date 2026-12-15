@@ -36,11 +36,12 @@ const GAMES = {
   hurdle:   { name: '허들 달리기',     type: 'race', duration: 40000, maxPerSec: 12, goal: 50, unit: '칸' },     // 천국의 계단처럼 50칸: 평지=달려, 허들=점프
   tug:      { name: '줄다리기',        type: 'count', duration: 20000, maxPerSec: 20, unit: '번', teamOnly: true },  // 팀전 전용: 팀원 연타 평균으로 당김 (3팀 이상은 사방 줄다리기)
   balloon:  { name: '풍선 불기',       type: 'balloon', duration: 15000, maxPerSec: 14, unit: '번' },
-  updown:   { name: '업다운',          type: 'race', duration: 45000, goal: 100, lock: 2000 },      // 각자 다른 1~100 숫자, 틀리면 2초 잠금
+  updown:   { name: '업다운',          type: 'race', duration: 45000, goal: 100, lock: 2000 },
+  mugung:   { name: '무궁화 꽃이 피었습니다', type: 'race', duration: 60000, maxPerSec: 14, goal: 100, unit: '걸음' },   // 연타로 전진, 술래가 돌아봤을 때 누르면 출발점으로      // 각자 다른 1~100 숫자, 틀리면 2초 잠금
   nunchi:   { name: '눈치 게임',       type: 'nunchi', duration: 45000 },
   balance:  { name: '균형 잡기',       type: 'hold', duration: 30000 },
 };
-const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown'];
+const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'mugung'];
 const TUG_WIN = 25;          // 줄다리기(2팀): 팀 평균 당긴 횟수가 이만큼 벌어지면 끝선 도달 → 바로 승리
 const NUNCHI_WINDOW = 500;   // 눈치 게임: 같은 번호를 0.5초 안에 외치면 '동시'
 const { ANIMALS, COLORS, TEAMS } = require('./public/animals.js');   // 동물 100종, 색상 20가지, 팀 10개
@@ -110,7 +111,7 @@ function stateMsg(room) {
 }
 const youMsg = p => ({ id: p.id, name: p.name, ...look(p), inGame: p.inGame, score: p.score, finishedAt: p.finishedAt,
   reacted: p.reaction != null || p.falseStart, stopMs: p.stopMs, ncall: p.ncall || null, nout: p.nout || null,
-  pumps: p.pumps || 0, pops: p.pops || 0, bdone: p.bdone || 0, popped: !!p.popped,
+  pumps: p.pumps || 0, pops: p.pops || 0, bdone: p.bdone || 0, popped: !!p.popped, taps: p.taps || 0, caught: p.caught || 0,
   ud: p.ud ? { lo: p.ud.lo, hi: p.ud.hi, hist: p.ud.hist, lockUntil: p.ud.lockUntil } : null });
 function clearTimers(room) { room.timers.forEach(clearTimeout); room.timers = []; }
 function later(room, ms, fn) { room.timers.push(setTimeout(fn, Math.max(0, ms))); }
@@ -175,7 +176,7 @@ function startGame(room, gameId) {
   });
   for (const p of room.players.values()) {
     Object.assign(p, { score: 0, finishedAt: null, claimAt: null, reaction: null, falseStart: false, stopMs: null, tripAt: 0, trips: 0,
-      cur: 0, pops: 0, bdone: 0, pumps: 0, ncall: null, nout: null, popped: false, inGame: isActive(p),
+      cur: 0, pops: 0, bdone: 0, pumps: 0, ncall: null, nout: null, popped: false, taps: 0, caught: 0, inGame: isActive(p),
       ud: gameId === 'updown' ? { secret: room.udSecret, lo: 1, hi: 100, hist: [], lockUntil: 0 } : null });
     if (p.conn) sse(p.conn, 'you', youMsg(p));
   }
@@ -267,7 +268,7 @@ function label(g, p) {
     case 'race':
       if (p.ud) return p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(1)}초 · ${p.ud.hist.length}번 만에 정답` : `못 맞힘 (정답 ${p.ud.secret})`;
       return (p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(2)}초 완주` : `${p.score} / ${g.goal}${g.unit === '칸' ? '칸' : ''}`)
-      + (p.trips ? ` · 넘어짐 ${p.trips}번` : '');
+      + (p.trips ? ` · ${g === GAMES.mugung ? '걸림' : '넘어짐'} ${p.trips}번` : '');
     case 'reaction': return p.falseStart ? '부정출발' : p.reaction == null ? '무응답' : `${p.reaction}ms`;
     case 'timing': {
       if (p.stopMs == null) return '무응답';
@@ -498,6 +499,24 @@ function handleInput(room, p, body) {
       const allDone = [...room.players.values()].every(q => !q.inGame || !isActive(q) || q.finishedAt != null);
       if (allDone) endSoon(room, 1200);
     }
+    return;
+  }
+  if (room.game === 'mugung') {         // 무궁화: 폰이 판정 (모든 폰이 같은 술래 시간표). 서버는 연타 횟수 상한만 확인
+    if (body.kind !== 'mg' || p.finishedAt != null || now < room.startAt) return;
+    const el2 = Math.max(0, Math.min(now, room.endAt) - room.startAt);
+    const taps = Math.floor(Number(body.taps) || 0), pos = Math.floor(Number(body.pos) || 0), caught = Math.floor(Number(body.caught) || 0);
+    const cap = Math.floor((el2 / 1000) * g.maxPerSec) + g.maxPerSec;
+    if (taps < (p.taps || 0) || taps > cap || pos < 0) return;
+    p.taps = taps;
+    if (caught > (p.caught || 0)) { p.caught = caught; p.trips = caught; p.tripAt = now; }   // 진행자 화면에 💫
+    p.score = Math.min(g.goal, pos, taps);
+    if (p.score >= g.goal) {
+      const minAt = (g.goal / g.maxPerSec) * 1000, at = Number(body.at);
+      p.finishedAt = Math.round(Number.isFinite(at) ? Math.min(Math.max(at, minAt), el2) : el2);
+      const allDone = [...room.players.values()].every(q => !q.inGame || !isActive(q) || q.finishedAt != null);
+      if (allDone) endSoon(room, 1500);
+    }
+    room.dirty = true;
     return;
   }
   if (body.kind === 'trip') {           // 허들에 걸려 넘어짐 (진행자 화면에 표시)
