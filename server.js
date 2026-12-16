@@ -37,7 +37,7 @@ const GAMES = {
   tug:      { name: '줄다리기',        type: 'count', duration: 20000, maxPerSec: 20, unit: '번', teamOnly: true },  // 팀전 전용: 팀원 연타 평균으로 당김 (3팀 이상은 사방 줄다리기)
   balloon:  { name: '풍선 불기',       type: 'balloon', duration: 15000, maxPerSec: 14, unit: '번' },
   updown:   { name: '업다운',          type: 'race', duration: 45000, goal: 100, lock: 2000 },
-  mugung:   { name: '무궁화 꽃이 피었습니다', type: 'race', duration: 60000, maxPerSec: 14, goal: 100, unit: '걸음' },   // 연타로 전진, 술래가 돌아봤을 때 누르면 출발점으로      // 각자 다른 1~100 숫자, 틀리면 2초 잠금
+  mugung:   { name: '무궁화 꽃이 피었습니다', type: 'race', duration: 60000, maxPerSec: 14, goal: 100, unit: '걸음' },   // 진행자 화면 구호가 나올 때만 연타, 조용할 때 누르면 탈락      // 각자 다른 1~100 숫자, 틀리면 2초 잠금
   nunchi:   { name: '눈치 게임',       type: 'nunchi', duration: 45000 },
   balance:  { name: '균형 잡기',       type: 'hold', duration: 30000 },
 };
@@ -74,7 +74,7 @@ const playerList = room => [...room.players.values()]
 const scoreList = room => [...room.players.values()].filter(p => p.inGame)
   .map(p => ({ id: p.id, score: p.score, finishedAt: p.finishedAt, reaction: p.reaction, falseStart: p.falseStart, stopped: p.stopMs != null,
     trip: p.tripAt && Date.now() - p.tripAt < 1500 ? 1 : 0, trips: p.trips || 0,
-    cur: p.cur || 0, pops: p.pops || 0, bdone: p.bdone || 0, ncall: p.ncall || null, nout: p.nout || null, popped: !!p.popped,
+    cur: p.cur || 0, pops: p.pops || 0, bdone: p.bdone || 0, ncall: p.ncall || null, nout: p.nout || null, popped: !!p.popped, out: p.mgOut != null,
     lo: p.ud ? p.ud.lo : null, hi: p.ud ? p.ud.hi : null, tries: p.ud ? p.ud.hist.length : 0 }));
 
 // 참가자가 많을수록 폰이 기록을 덜 자주 보내게 해서 서버 부담을 줄인다 (100명 기준 약 1/2.5)
@@ -104,6 +104,7 @@ function stateMsg(room) {
     target: g.target, showUntil: g.showUntil, zones: room.zones, hurdles: room.game === 'hurdle' ? room.hurdles : null, seed: room.seed, phaseMs: g.phases ? g.duration / g.phases : null,
     gusts: room.game === 'balance' ? room.gusts : null, balloons: g.balloons, teamOnly: !!g.teamOnly,
     nunchi: room.game === 'nunchi' && room.nunchi ? nunchiInfo(room) : null,
+    mg: room.game === 'mugung' && room.mg ? mgInfo(room) : null,
     startAt: room.startAt, endAt: room.endAt, go: !!room.goAt, serverNow: Date.now(), finalAt: room.state === 'final' ? room.finalAt : null,
     results: room.results, teamResults: room.teamResults,
     flushMs: flushMsFor(room), tour: tourInfo(room), mode: room.mode, teams: teamsInfo(room),
@@ -111,7 +112,7 @@ function stateMsg(room) {
 }
 const youMsg = p => ({ id: p.id, name: p.name, ...look(p), inGame: p.inGame, score: p.score, finishedAt: p.finishedAt,
   reacted: p.reaction != null || p.falseStart, stopMs: p.stopMs, ncall: p.ncall || null, nout: p.nout || null,
-  pumps: p.pumps || 0, pops: p.pops || 0, bdone: p.bdone || 0, popped: !!p.popped, taps: p.taps || 0, caught: p.caught || 0,
+  pumps: p.pumps || 0, pops: p.pops || 0, bdone: p.bdone || 0, popped: !!p.popped, taps: p.taps || 0, mgOut: p.mgOut ?? null,
   ud: p.ud ? { lo: p.ud.lo, hi: p.ud.hi, hist: p.ud.hist, lockUntil: p.ud.lockUntil } : null });
 function clearTimers(room) { room.timers.forEach(clearTimeout); room.timers = []; }
 function later(room, ms, fn) { room.timers.push(setTimeout(fn, Math.max(0, ms))); }
@@ -169,6 +170,7 @@ function startGame(room, gameId) {
   Object.assign(room, {
     gusts: gameId === 'balance' ? makeGusts(g.duration) : null,
     nunchi: gameId === 'nunchi' ? { k: 1, win: null, log: [] } : null,
+    mg: gameId === 'mugung' ? { chants: [], open: false } : null,
     udSecret: 1 + Math.floor(Math.random() * 100),   // 업다운: 모두 같은 숫자 (서버만 앎)
     game: gameId, state: 'countdown', results: null, teamResults: null, goAt: null, endingSoon: false, zones, hurdles,
     seed: Math.floor(Math.random() * 2 ** 31),       // 색깔 맞추기: 모두 같은 문제를 풀도록 같은 번호를 나눠줌
@@ -176,7 +178,7 @@ function startGame(room, gameId) {
   });
   for (const p of room.players.values()) {
     Object.assign(p, { score: 0, finishedAt: null, claimAt: null, reaction: null, falseStart: false, stopMs: null, tripAt: 0, trips: 0,
-      cur: 0, pops: 0, bdone: 0, pumps: 0, ncall: null, nout: null, popped: false, taps: 0, caught: 0, inGame: isActive(p),
+      cur: 0, pops: 0, bdone: 0, pumps: 0, ncall: null, nout: null, popped: false, taps: 0, mgT: gameId === 'mugung' ? [] : null, mgOut: null, inGame: isActive(p),
       ud: gameId === 'updown' ? { secret: room.udSecret, lo: 1, hi: 100, hist: [], lockUntil: 0 } : null });
     if (p.conn) sse(p.conn, 'you', youMsg(p));
   }
@@ -252,7 +254,7 @@ function rankKey(g, p) {
     case 'count': case 'hold': return -p.score;
     case 'balloon': return p.popped ? 1e9 : -p.score;                 // 터지면 탈락 (살아남은 사람 다음)
     case 'nunchi': return p.ncall ? p.ncall : p.nout ? 5000 : 9000;     // 성공(작은 번호부터) → 동시 탈락 → 끝까지 못 외침
-    case 'race': return p.finishedAt != null ? p.finishedAt : 1e9 - p.score;
+    case 'race': return p.mgOut != null ? 2e9 - p.score : p.finishedAt != null ? p.finishedAt : 1e9 - p.score;   // 무궁화 탈락은 맨 뒤
     case 'reaction': return p.falseStart ? 2e9 : (p.reaction ?? 1e9);
     case 'timing': return p.stopMs == null ? 1e9 : p.score;
   }
@@ -266,9 +268,10 @@ function label(g, p) {
     case 'balloon': return p.popped ? `💥 탈락 (${p.cur}번째에 펑)` : `🎈 ${p.score}번 불고 생존`;
     case 'nunchi': return p.ncall ? `${p.ncall}번 세이프` : p.nout ? `${p.nout}번 동시 탈락` : '끝까지 못 외침';
     case 'race':
+      if (p.mgOut != null) return `🚫 탈락 (${p.score}걸음)`;
       if (p.ud) return p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(1)}초 · ${p.ud.hist.length}번 만에 정답` : `못 맞힘 (정답 ${p.ud.secret})`;
       return (p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(2)}초 완주` : `${p.score} / ${g.goal}${g.unit === '칸' ? '칸' : ''}`)
-      + (p.trips ? ` · ${g === GAMES.mugung ? '걸림' : '넘어짐'} ${p.trips}번` : '');
+      + (p.trips ? ` · 넘어짐 ${p.trips}번` : '');
     case 'reaction': return p.falseStart ? '부정출발' : p.reaction == null ? '무응답' : `${p.reaction}ms`;
     case 'timing': {
       if (p.stopMs == null) return '무응답';
@@ -285,7 +288,7 @@ function noRecord(g, p) {
     case 'timing': return p.stopMs == null;
     case 'nunchi': return !p.ncall;
     case 'balloon': return p.popped || p.score === 0;
-    case 'race': return p.finishedAt == null && p.score === 0;
+    case 'race': return p.finishedAt == null && p.score === 0 && p.mgOut == null;
     default: return p.score === 0;
   }
 }
@@ -324,9 +327,53 @@ function withRanks(list, keyOf) {       // 같은 기록은 같은 순위
   });
 }
 
+// ---------------- 무궁화 꽃이 피었습니다 판정 ----------------
+// 진행자 화면이 "구호 시작/끝" 시각을 알려줌. 구호가 나오는 동안 누른 건 한 걸음, 조용할 때 누르면 탈락.
+// 아직 진행자 소식이 안 온 구간의 터치는 보류했다가 소식이 오면 판정 (인터넷이 느려도 억울하지 않게)
+function mgJudge(room, p, final = false) {
+  const g = GAMES.mugung, ch = room.mg.chants;
+  let steps = 0, out = null, fin = null, ci = 0;
+  for (const t of p.mgT) {
+    while (ci < ch.length && ch[ci].e != null && t > ch[ci].e) ci++;
+    if (ci < ch.length) {
+      if (t >= ch[ci].s) { steps++; if (steps >= g.goal) { fin = t; break; } continue; }
+      out = t; break;                               // 구호와 구호 사이(술래가 보고 있을 때) 누름 → 탈락
+    }
+    const lastE = ch.length && ch[ch.length - 1].e;
+    if (final || (lastE != null && lastE !== false && t - lastE <= 1000)) out = t;   // 구호 끝나고 1초 안(다음 구호는 최소 1.2초 뒤) → 확실히 탈락
+    break;                                          // 아직 모름 → 보류
+  }
+  p.score = steps;
+  p.mgOut = out;
+  p.finishedAt = fin != null ? Math.max(fin, Math.round(g.goal / g.maxPerSec * 1000)) : null;
+}
+function mgInfo(room) {                            // 폰에 보내는 것: 술래 모양 + 탈락한 사람(걸음 수)
+  return { look: !room.mg.open, out: Object.fromEntries([...room.players.values()].filter(q => q.mgOut != null).map(q => [q.id, q.score])), serverNow: Date.now() };
+}
+const mgSend = room => toAll(room, 'mg', mgInfo(room));
+function mgCheckEnd(room) {
+  const live = [...room.players.values()].filter(q => q.inGame && isActive(q));
+  if (live.length && live.every(q => q.finishedAt != null || q.mgOut != null)) endSoon(room, 1500);
+}
+function mgHostEvent(room, ev, t) {                 // 진행자 화면: 구호 시작(start) / 끝(end)
+  if (room.state !== 'playing' || room.game !== 'mugung' || !room.mg) return false;
+  const now = Date.now();
+  const rel = Math.round(Math.min(Math.max(Number(t) || now, now - 3000), now + 300) - room.startAt);
+  const ch = room.mg.chants, lastC = ch[ch.length - 1];
+  if (ev === 'start' && !room.mg.open) { ch.push({ s: Math.max(rel, lastC ? lastC.e : 0), e: null }); room.mg.open = true; }
+  else if (ev === 'end' && room.mg.open) { lastC.e = Math.max(lastC.s, rel); room.mg.open = false; }
+  else return false;
+  for (const q of room.players.values()) if (q.inGame && q.mgT) mgJudge(room, q);
+  mgSend(room);
+  mgCheckEnd(room);
+  room.dirty = true;
+  return true;
+}
+
 function endGame(room) {
   if (room.state !== 'playing') return;
   if (room.nunchi && room.nunchi.win) nunchiResolve(room);   // 판정 중이던 번호는 마저 판정
+  if (room.mg) for (const q of room.players.values()) if (q.inGame && q.mgT) mgJudge(room, q, true);   // 보류된 터치 마저 판정
   clearTimers(room);
   room.state = 'result';
   const g = GAMES[room.game];
@@ -501,21 +548,22 @@ function handleInput(room, p, body) {
     }
     return;
   }
-  if (room.game === 'mugung') {         // 무궁화: 폰이 판정 (모든 폰이 같은 술래 시간표). 서버는 연타 횟수 상한만 확인
-    if (body.kind !== 'mg' || p.finishedAt != null || now < room.startAt) return;
+  if (room.game === 'mugung') {         // 무궁화: 폰은 누른 순간(서버 시각)만 보냄 → 진행자 화면의 구호 시간과 비교해 서버가 판정
+    if (body.kind !== 'mg' || !room.mg || p.finishedAt != null || p.mgOut != null) return;
     const el2 = Math.max(0, Math.min(now, room.endAt) - room.startAt);
-    const taps = Math.floor(Number(body.taps) || 0), pos = Math.floor(Number(body.pos) || 0), caught = Math.floor(Number(body.caught) || 0);
     const cap = Math.floor((el2 / 1000) * g.maxPerSec) + g.maxPerSec;
-    if (taps < (p.taps || 0) || taps > cap || pos < 0) return;
-    p.taps = taps;
-    if (caught > (p.caught || 0)) { p.caught = caught; p.trips = caught; p.tripAt = now; }   // 진행자 화면에 💫
-    p.score = Math.min(g.goal, pos, taps);
-    if (p.score >= g.goal) {
-      const minAt = (g.goal / g.maxPerSec) * 1000, at = Number(body.at);
-      p.finishedAt = Math.round(Number.isFinite(at) ? Math.min(Math.max(at, minAt), el2) : el2);
-      const allDone = [...room.players.values()].every(q => !q.inGame || !isActive(q) || q.finishedAt != null);
-      if (allDone) endSoon(room, 1500);
+    const list = Array.isArray(body.times) ? body.times.slice(0, 60) : [];
+    let last = p.mgT.length ? p.mgT[p.mgT.length - 1] : -1;
+    for (const x of list) {
+      const t = Math.round(Number(x));
+      if (!Number.isFinite(t) || t < 0 || t <= last || t > el2 + 1500 || p.mgT.length >= cap) continue;
+      p.mgT.push(t); last = t;
     }
+    p.taps = p.mgT.length;
+    const wasOut = p.mgOut != null;
+    mgJudge(room, p);
+    if (!wasOut && p.mgOut != null) mgSend(room);
+    mgCheckEnd(room);
     room.dirty = true;
     return;
   }
@@ -828,6 +876,7 @@ const server = http.createServer(async (req, res) => {
       if (b.action === 'shuffle' && room.mode === 'team') { shuffleTeams(room); return json(res, 200, { ok: true }); }
       if (b.action === 'next') return json(res, nextTourGame(room, b.skipIntro) ? 200 : 400, { ok: true });
       if (b.action === 'lobby') { backToLobby(room); return json(res, 200, { ok: true }); }
+      if (b.action === 'mg') return json(res, mgHostEvent(room, b.ev, b.t) ? 200 : 400, { ok: true });
       if (b.action === 'kick') {
         const pl = room.players.get(b.pid);
         if (pl) { room.players.delete(b.pid); if (pl.conn) { sse(pl.conn, 'kicked', {}); pl.conn.end(); } }
