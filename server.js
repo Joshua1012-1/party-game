@@ -348,7 +348,8 @@ function mgJudge(room, p, final = false) {
   p.finishedAt = fin != null ? Math.max(fin, Math.round(g.goal / g.maxPerSec * 1000)) : null;
 }
 function mgInfo(room) {                            // 폰에 보내는 것: 술래 모양 + 탈락한 사람(걸음 수)
-  return { look: !room.mg.open, out: Object.fromEntries([...room.players.values()].filter(q => q.mgOut != null).map(q => [q.id, q.score])), serverNow: Date.now() };
+  const lc = room.mg.chants[room.mg.chants.length - 1];
+  return { look: !room.mg.open, turnAt: lc && lc.e != null ? room.startAt + lc.e : null, out: Object.fromEntries([...room.players.values()].filter(q => q.mgOut != null).map(q => [q.id, q.score])), serverNow: Date.now() };
 }
 const mgSend = room => toAll(room, 'mg', mgInfo(room));
 function mgCheckEnd(room) {
