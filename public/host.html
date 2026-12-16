@@ -451,7 +451,7 @@ const av = (p, vh) => PG.avatar(p, Math.round(innerHeight * vh / 100));   // 화
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타하세요! 👆', reaction:'초록색이 되면 바로 터치! ⚡',
   rub:'손가락을 대고 좌우로 문질러요! 👉👈', color:'글자에 속지 말고 네모 색깔을 고르세요! 🎨', tensec:'속으로 10초를 세고 멈추세요! ⏱️', gauge:'꾹 누르면 올라가고 떼면 내려가요! 구역 안에 유지! 📊',
-  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', tug:'다 같이 연타! 밧줄을 우리 팀 쪽으로 🪢', balloon:'누를수록 커져요! 터지면 탈락 🎈', updown:'숫자를 맞혀요! 힌트는 업·다운뿐 🔼', mugung:'연타로 술래에게! 돌아보면 멈춰요 🙈',
+  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', tug:'다 같이 연타! 밧줄을 우리 팀 쪽으로 🪢', balloon:'누를수록 커져요! 터지면 탈락 🎈', updown:'숫자를 맞혀요! 힌트는 업·다운뿐 🔼', mugung:'구호가 들릴 때만 연타! 조용하면 멈춰요 🙈',
   nunchi:'번호를 혼자 외치면 세이프! 겹치면 탈락 👀', balance:'폰을 평평하게! 구슬을 가운데 원 안에 ⚖️', hurdle:'다음 칸이 평지면 달려, 허들이면 점프! 틀리면 넘어져요 🏃‍♂️' };
 
 let room = null, cfg = null, es = null, offset = 0;
@@ -512,7 +512,7 @@ function connect() {
   es.addEventListener('go', () => { reactGo = true; renderArena(); });
   es.addEventListener('tug', e => { tug = JSON.parse(e.data); if (st.state === 'playing') renderArena(); });
   es.addEventListener('nunchi', e => { const prev = nunchi; nunchi = JSON.parse(e.data); nunchiSound(prev, nunchi); if (st.state === 'playing') renderArena(); });
-  es.addEventListener('state', e => { lastMsg = Date.now(); st = JSON.parse(e.data); offset = st.serverNow - Date.now(); if (st.go) reactGo = true; onState(); });
+  es.addEventListener('state', e => { lastMsg = Date.now(); st = JSON.parse(e.data); offset = st.serverNow - Date.now(); addOffSample(offset); if (st.go) reactGo = true; onState(); });
   renderQR();
 }
 // 20초 동안 아무 신호가 없으면 연결이 멈춘 것으로 보고 다시 연결
@@ -564,6 +564,78 @@ function renderQR() {
 
 function show(id) { document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id)); }
 
+// ---------------- 무궁화 꽃이 피었습니다: 진행자 화면이 구호를 외침 ----------------
+// 플레이어는 이 소리만 듣고 움직여요. 구호가 시작/끝나는 순간을 서버에 알려서, 서버가 각자 누른 시간과 비교해 판정해요.
+const offSamples = []; let bestOff = null;
+function addOffSample(v) { offSamples.push(v); if (offSamples.length > 40) offSamples.shift(); bestOff = Math.max(...offSamples); }
+const hostNow = () => Date.now() + (bestOff ?? offset);
+const MG_PATS = [                                   // 말하는 빠르기를 매번 바꿔요 (wait: 중간에 뜸 들이기, 아직 구호 중)
+  [{ t: '무궁화 꽃이 피었습니다', r: 1.0 }],
+  [{ t: '무궁화 꽃이 피었습니다', r: 0.6 }],
+  [{ t: '무궁화 꽃이 피었습니다', r: 1.7 }],
+  [{ t: '무, 궁, 화', r: 0.6 }, { t: '꽃이피었습니다', r: 1.9 }],
+  [{ t: '무궁화 꽃이', r: 1.1, wait: 900 }, { t: '피었습니다', r: 1.8 }],
+  [{ t: '무궁화꽃이', r: 1.7 }, { t: '피, 었, 습, 니, 다', r: 0.7 }],
+];
+const MG_TONES = [                                  // 한국어 음성이 없는 컴퓨터: 같은 빠르기의 가락으로
+  Array(10).fill(240), Array(10).fill(390), Array(10).fill(120), [480, 480, 480, 100, 100, 100, 100, 100, 100, 150],
+  [210, 210, 210, 210, 950, 110, 110, 110, 110, 150], [120, 120, 120, 120, 120, 420, 420, 420, 420, 420]];
+const mgHost = { token: 0, runFor: null, voice: undefined, broken: false };
+function mgPickVoice() {
+  try { const vs = speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang)); return vs.find(v => /google/i.test(v.name)) || vs[0] || null; } catch (_) { return null; }
+}
+try { speechSynthesis.getVoices(); speechSynthesis.addEventListener('voiceschanged', () => { mgHost.voice = mgPickVoice(); }); } catch (_) {}
+const mgReport = ev => api('/api/host', { r: room.code, key: room.hostKey, action: 'mg', ev, t: Math.round(hostNow()) }).catch(() => {});
+function mgSpeak(text, rate, onStart) {
+  return new Promise(res => {
+    let started = false, done = false;
+    const fin = ok => { if (done) return; done = true; clearTimeout(t1); clearTimeout(t2); res(ok); };
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ko-KR'; if (mgHost.voice) u.voice = mgHost.voice; u.rate = rate; u.volume = 1;
+    u.onstart = () => { started = true; onStart(); };
+    u.onend = () => fin(started); u.onerror = () => fin(false);
+    const t1 = setTimeout(() => { if (!started) { try { speechSynthesis.cancel(); } catch (_) {} fin(false); } }, 2500);
+    const t2 = setTimeout(() => fin(started), 9000);
+    speechSynthesis.speak(u);
+  });
+}
+async function mgTones(i, alive) {
+  const gaps = MG_TONES[i];
+  mgReport('start');
+  for (let k = 0; k < 10 && alive(); k++) { SND.fx.syl(k); await sleep(gaps[k]); }
+  mgReport('end');
+}
+async function mgChant(i, alive) {
+  if (!mgHost.voice || mgHost.broken) return mgTones(i, alive);
+  let opened = false;
+  for (const part of MG_PATS[i]) {
+    if (!alive()) break;
+    const ok = await mgSpeak(part.t, part.r, () => { if (!opened) { opened = true; mgReport('start'); } });
+    if (!ok) { if (!opened) { mgHost.broken = true; return mgTones(i, alive); } break; }   // 음성이 안 나오면 가락으로
+    if (part.wait && alive()) await sleep(part.wait);
+  }
+  if (opened) mgReport('end');
+}
+async function mgRun() {
+  const my = ++mgHost.token, startAt = st.startAt;
+  const alive = () => mgHost.token === my && st.state === 'playing' && st.game === 'mugung' && st.startAt === startAt && hostNow() < st.endAt - 400;
+  if (mgHost.voice === undefined || !mgHost.voice) mgHost.voice = mgPickVoice();
+  await sleep(Math.max(0, startAt - hostNow()) + 1500);     // 시작하고 1.5초 조용히 (이때 누르면 탈락)
+  let last = -1, first = true;
+  while (alive()) {
+    let i = first ? 0 : Math.floor(Math.random() * MG_PATS.length);
+    if (!first && i === last) i = (i + 1) % MG_PATS.length;
+    first = false; last = i;
+    await mgChant(i, alive);
+    if (!alive()) break;
+    await sleep(1200 + Math.random() * 1800);                // 술래가 보고 있는 시간 1.2~3초
+  }
+}
+function mgWatch() {
+  if (st.state === 'playing' && st.game === 'mugung') { if (mgHost.runFor !== st.startAt) { mgHost.runFor = st.startAt; mgRun(); } }
+  else if (mgHost.runFor !== null) { mgHost.runFor = null; mgHost.token++; try { speechSynthesis.cancel(); } catch (_) {} }
+}
+
 // ---------------- 소리 ----------------
 let soundPrev = null, lastSec = null, finishedSeen = 0;
 function soundForState() {
@@ -577,7 +649,7 @@ function soundForState() {
   if (st.state === 'playing') {
     SND.fx.go();
     // 10초 맞추기는 음악 박자로 시간을 셀 수 있어서 음악 없음, 순발력은 긴장감 있는 소리
-    if (st.type === 'timing') SND.stopBgm(); else SND.playBgm(st.type === 'reaction' ? 'tense' : 'game');
+    if (st.type === 'timing' || st.game === 'mugung') SND.stopBgm(); else SND.playBgm(st.type === 'reaction' ? 'tense' : 'game');   // 무궁화는 구호가 잘 들리게 음악 없음
   }
   if (st.state === 'result') { SND.stopBgm(); SND.fx.whistle(); setTimeout(() => SND.fx.fanfare(), 700); }   // 결과 화면은 음악 없이 팡파레만
   if (st.state === 'final') SND.stopBgm();            // 최종 발표 소리는 renderFinal 의 연출에서
@@ -591,6 +663,7 @@ window.addEventListener('pointerdown', () => $('#muteBtn').classList.remove('hin
 
 function onState() {
   soundForState();
+  mgWatch();
   if (st.state === 'lobby') { if (!$('#mode').classList.contains('on')) show('lobby'); renderLobbyPlayers(); markTeamOnly(); }   // 팀 이름이 바뀌어도 다시 그림
   const tag = st.tour ? `🏆 종합 대회 ${st.tour.idx + 1}/${st.tour.count} · ` : '';
   if (st.state === 'intro') { renderIntro(); show('intro'); }
@@ -846,7 +919,7 @@ function renderArena(reset) {
   }
   if (st.type === 'race') {
     // 도착한 사람은 도착 순서대로 위에서부터, 나머지는 많이 간 순서대로
-    const shown = [...list].sort((a, b) => (a.finishedAt ?? 9e12) - (b.finishedAt ?? 9e12) || (b.score || 0) - (a.score || 0)).slice(0, limit);
+    const shown = [...list].sort((a, b) => (a.out ? 1 : 0) - (b.out ? 1 : 0) || (a.finishedAt ?? 9e12) - (b.finishedAt ?? 9e12) || (b.score || 0) - (a.score || 0)).slice(0, limit);
     const best = Math.max(0, ...shown.map(p => p.score || 0));
     // 허들 위치 표시 (모든 레인 같은 코스) / 숫자 순서는 가운데(16장)에 반환점 표시
     const marks = st.game === 'hurdle' ? (st.hurdles || []) : st.game === 'numbers' ? [16] : [];
@@ -858,10 +931,10 @@ function renderArena(reset) {
       const val = p.finishedAt != null ? '🏁 ' + (p.finishedAt / 1000).toFixed(1) + 's'
         : st.game === 'numbers' ? (sc < 16 ? `⬆️ ${sc}/16` : `⬇️ ${sc - 16}/16`)
         : st.game === 'hurdle' ? `${sc}칸`
-        : st.game === 'mugung' ? `${sc}걸음`
+        : st.game === 'mugung' ? (p.out ? '<span style="color:#ff6b6b">탈락</span>' : `${sc}걸음`)
         : st.game === 'updown' ? (p.lo != null ? `🔍 ${p.tries || 0}번 도전` : '') : sc;
       const rk = shown.indexOf(p) + 1;
-      return `<div class="row lane ${p.finishedAt != null ? 'done' : ''} ${lead ? 'lead' : ''}"><div class="nm"><span class="trk">${rk}</span>${esc(p.name)}</div>
+      return `<div class="row lane ${p.finishedAt != null ? 'done' : ''} ${lead && !p.out ? 'lead' : ''} ${p.out ? 'out' : ''}"><div class="nm"><span class="trk">${rk}</span>${esc(p.name)}</div>
         <div class="track">${hurdleMarks}<div class="lfill" style="width:calc(${pct}% * 0.94 + 3%);background:${p.hex};color:${p.hex}"></div>
           <div class="runner ${p.trip ? 'fall' : ''}" style="left:calc(${pct}% * 0.94 + 3%)">${av(p, shown.length > 8 ? 5 : 6.5)}${p.trip ? '<span class="dizzy">💫</span>' : ''}</div></div>
         <div class="val">${val}</div></div>`;

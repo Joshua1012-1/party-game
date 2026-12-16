@@ -171,32 +171,20 @@
   #bSize { font-size:44px; font-weight:900; font-variant-numeric:tabular-nums; }
   #bMsg { font-size:20px; font-weight:700; min-height:1.4em; text-align:center; padding:0 16px; }
   #bMsg.good { color:#2ee59d; } #bMsg.bad { color:#ff6b6b; font-size:28px; }
-  /* 무궁화 꽃이 피었습니다 */
-  #mugung { justify-content:flex-start; padding:max(54px, env(safe-area-inset-top)) 0 max(14px, env(safe-area-inset-bottom)); gap:10px; transition:background .12s; }
-  #mugung.look { background:#7a0f22; }
-  #mugung.caught { background:#3a0d18; }
-  #mgStage { display:flex; flex-direction:column; align-items:center; gap:6px; width:100%; }
+  /* 무궁화 꽃이 피었습니다 (화면은 가운데 술래만 바뀜, 소리는 진행자 화면에서) */
+  #mugung { justify-content:flex-start; padding:max(54px, env(safe-area-inset-top)) 0 max(14px, env(safe-area-inset-bottom)); gap:12px; }
+  #mgStage { display:flex; flex-direction:column; align-items:center; gap:4px; width:100%; }
   #mgWho { font-size:15px; font-weight:700; color:var(--dim); }
-  #mgTagger { font-size:96px; line-height:1; transition:transform .15s;
-              font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
-  #mugung.look #mgTagger { transform:scale(1.25); }
-  #mgChant { display:flex; gap:2px; font-size:30px; font-weight:900; }
-  #mgChant span { color:#ffffff26; transition:color .06s, transform .06s; }
-  #mgChant span.on { color:#fff; transform:translateY(-3px); }
-  #mugung.look #mgChant span { color:#ff9aa8; }
-  #mgSay { font-size:26px; font-weight:900; min-height:1.3em; text-align:center; }
-  #mugung.look #mgSay { color:#fff; font-size:34px; }
-  #mgTrack { position:relative; width:86vw; height:44px; border-radius:22px; background:#ffffff14; margin-top:4px; }
+  #mgTagger { font-size:110px; line-height:1.05; font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
+  #mgTrack { position:relative; width:86vw; height:44px; border-radius:22px; background:#ffffff14; margin-top:6px; }
   #mgFill { position:absolute; left:0; top:0; bottom:0; width:0; border-radius:22px; background:var(--accent); opacity:.35; }
   #mgMe { position:absolute; top:50%; left:0; transform:translate(-10%, -50%); font-size:34px; transition:left .08s linear; }
-  #mgFlag { position:absolute; right:6px; top:50%; transform:translateY(-50%); font-size:28px; }
+  #mgFlag { position:absolute; right:8px; top:50%; transform:translateY(-50%); font-size:26px; }
   #mgPos { font-size:18px; color:var(--dim); font-weight:700; } #mgPos b { color:var(--text); font-size:28px; }
-  #mgCaught { color:#ff6b6b; margin-left:6px; }
   #mgZone { flex:1; width:92vw; min-height:150px; border:none; border-radius:28px; font:inherit; font-size:44px; font-weight:900;
             background:var(--accent); color:#1a1300; box-shadow:0 8px 0 #0007; touch-action:none; }
   #mgZone:active { transform:translateY(4px); box-shadow:0 3px 0 #0007; }
-  #mugung.look #mgZone { background:#2a0a12; color:#ff6b6b; box-shadow:none; outline:4px solid #ff6b6b; }
-  #mugung.caught #mgZone, #mugung.done #mgZone { background:#333; color:#aaa; box-shadow:none; }
+  #mugung.out #mgZone, #mugung.done #mgZone { background:#333; color:#aaa; box-shadow:none; }
   /* 업다운 */
   #updown { justify-content:flex-start; padding-top:max(58px, env(safe-area-inset-top)); gap:8px; }
   #uRange { font-size:20px; font-weight:700; color:var(--dim); }
@@ -411,14 +399,9 @@
 
 <section id="mugung" class="view">
   <div class="timer"></div>
-  <div id="mgStage">
-    <div id="mgWho">술래</div>
-    <div id="mgTagger">🙈</div>
-    <div id="mgChant"><span>무</span><span>궁</span><span>화</span><span>꽃</span><span>이</span><span>피</span><span>었</span><span>습</span><span>니</span><span>다</span></div>
-    <div id="mgSay">준비…</div>
-  </div>
-  <div id="mgTrack"><div id="mgFill"></div><span id="mgMe">🏃</span><span id="mgFlag">🙈</span></div>
-  <div id="mgPos"><b id="mgN">0</b> / 100걸음 <span id="mgCaught"></span></div>
+  <div id="mgStage"><div id="mgWho">술래</div><div id="mgTagger">👀</div></div>
+  <div id="mgTrack"><div id="mgFill"></div><span id="mgMe">🏃</span><span id="mgFlag">🏁</span></div>
+  <div id="mgPos"><b id="mgN">0</b> / 100걸음</div>
   <button id="mgZone">연타!</button>
 </section>
 
@@ -562,7 +545,7 @@ let react = { phase:'wait', t0:0, sent:false };
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타! 👆', reaction:'초록색이 되면 터치! ⚡',
   rub:'손가락을 대고 좌우로 문질러! 👉👈', color:'글자 말고 네모 색깔을 골라! 🎨', tensec:'속으로 10초를 세고 멈춰! ⏱️', gauge:'꾹 누르면 올라가고, 떼면 내려가요! 📊',
   numbers:'1 → 16, 그다음 16 → 1! 🔢', hurdle:'평지는 달려! 허들은 점프! 🏃‍♂️',
-  tug:'다 같이 연타! 밧줄을 당겨요 🪢', balloon:'누르면 커져요! 터지면 탈락 🎈', updown:'1~100 숫자를 맞혀요! 🔼', mugung:'연타로 다가가요! 돌아보면 멈춰! 🙈', nunchi:'번호를 혼자 외치면 세이프! 👀', balance:'폰을 평평하게! ⚖️' };
+  tug:'다 같이 연타! 밧줄을 당겨요 🪢', balloon:'누르면 커져요! 터지면 탈락 🎈', updown:'1~100 숫자를 맞혀요! 🔼', mugung:'진행자 화면 소리를 잘 들어요! 🔊', nunchi:'번호를 혼자 외치면 세이프! 👀', balance:'폰을 평평하게! ⚖️' };
 const VIEW = { shake:'shake', tap:'tap', reaction:'reaction', rub:'rub', color:'colorgame', tensec:'tensec', gauge:'gauge', numbers:'numbers', hurdle:'hurdle',
   tug:'tug', balloon:'balloon', nunchi:'nunchi', balance:'balance', updown:'updown', mugung:'mugung' };
 const pidKey = () => 'pg_pid_' + code;
@@ -777,10 +760,11 @@ function connect() {
     if (es.readyState === EventSource.CLOSED) scheduleReconnect();
   };
   es.addEventListener('you', e => { me = JSON.parse(e.data); applyMe(); });
-  es.addEventListener('state', e => { lastMsg = Date.now(); const s = JSON.parse(e.data); offset = s.serverNow - Date.now(); onState(s); });
+  es.addEventListener('state', e => { lastMsg = Date.now(); const s = JSON.parse(e.data); offset = s.serverNow - Date.now(); addOffSample(offset); onState(s); });
   es.addEventListener('go', onGo);
   es.addEventListener('tug', e => tugUpdate(JSON.parse(e.data)));
   es.addEventListener('nunchi', e => nunchiUpdate(JSON.parse(e.data)));
+  es.addEventListener('mg', e => { const m = JSON.parse(e.data); addOffSample(m.serverNow - Date.now()); st.mg = m; if (st.state === 'playing' && st.game === 'mugung') mgUi(); });
   es.addEventListener('kicked', () => { es.close(); es = null; me = null; sessionStorage.removeItem(pidKey()); show('join'); $('#joinBtn').disabled = false; $('#err').textContent = '진행자가 내보냈어요.'; });
 }
 async function scheduleReconnect() {
@@ -825,6 +809,7 @@ function phoneSound() {
   if (st.state === 'playing') {
     if (!me.inGame) return SND.playBgm('lobby');
     // 10초 맞추기는 박자로 셀 수 있어서 음악 없음, 순발력은 긴장감 있는 소리
+    if (st.game === 'mugung') return SND.stopBgm();     // 진행자 화면의 구호 소리가 잘 들리게 폰은 조용히
     return st.type === 'timing' ? SND.stopBgm() : SND.playBgm(st.type === 'reaction' ? 'tense' : 'game');
   }
   if (st.state === 'result' || st.state === 'final') SND.stopBgm();   // 결과 화면은 음악 없이 팡파레만
@@ -849,7 +834,7 @@ function onState(s) {
       if (s.game === 'hurdle') hd.pos = hd.disp = hd.from = me.score || 0;
       if (s.game === 'balance') bal.hold = me.score || 0;
       if (s.game === 'balloon') Object.assign(bl, { pumps: me.pumps || 0, popped: !!me.popped });
-      if (s.game === 'mugung') Object.assign(mg, { pos: me.score || 0, taps: me.taps || 0, caught: me.caught || 0, done: me.finishedAt != null, sentKey: '' });
+      if (s.game === 'mugung') Object.assign(mg, { taps: me.taps || 0, queue: [], out: me.mgOut != null, done: me.finishedAt != null, score: me.score || 0 });
       if (s.game === 'updown' && me.ud) Object.assign(ud, { lo: me.ud.lo, hi: me.ud.hi, hist: me.ud.hist || [], lockUntil: 0, done: me.finishedAt != null });
       if (s.game === 'nunchi') Object.assign(nn, { k: s.nunchi ? s.nunchi.k : 1, sent: null });
       if (s.game === 'tensec' && me.stopMs != null) tsDone(me.stopMs);
@@ -897,7 +882,7 @@ function onState(s) {
     if (st.game === 'tug') { $('#tugCount').textContent = localCount; tugUpdate(tugLast); show('tug'); }
     if (st.game === 'balloon') { if (!bl.th) balloonStart(); balloonUi(); show('balloon'); }
     if (st.game === 'updown') { updownUi(); show('updown'); }
-    if (st.game === 'mugung') { if (!mg.plan) mgStart(); show('mugung'); mgUi(); mgLoop(); }
+    if (st.game === 'mugung') { show('mugung'); mgUi(); }
     if (st.game === 'nunchi') { if (st.nunchi) nunchiUpdate(st.nunchi, true); else nunchiUi(); show('nunchi'); }
     if (st.game === 'balance') { balanceUi(true); show('balance'); }
     return;
@@ -1126,7 +1111,7 @@ function resetNewGames(s) {
   $('#balloon').classList.remove('popped');
   $('#bMsg').textContent = '화면을 누르면 풍선이 커져요!'; $('#bMsg').className = '';
   Object.assign(ud, { lo: 1, hi: 100, hist: [], typed: '', lockUntil: 0, done: false, busy: false });
-  Object.assign(mg, { plan: null, pos: 0, taps: 0, caught: 0, done: false, finishAt: null, stunUntil: 0, last: 0, sentKey: '', syl: -1, look: false });
+  Object.assign(mg, { taps: 0, queue: [], last: 0, out: false, done: false, score: 0 });
   $('#uPad').classList.remove('locked'); $('#uPad .ok').textContent = '확인';
   Object.assign(nn, { k: 1, sent: null, log: [], safe: 0, out: 0, left: 0 });
   Object.assign(bal, { x: 0, y: 0, vx: 0, vy: 0, hold: 0, sent: -1, last: 0, gust: null, touch: null, wasIn: false });
@@ -1215,96 +1200,38 @@ $('#bZone').addEventListener('pointerdown', e => {
   balloonUi();
 });
 
-// ---------------- 무궁화 꽃이 피었습니다: 모든 폰이 같은 술래 시간표 (판마다 바뀜) ----------------
-const MG_GRACE = 300;                 // 돌아본 직후 0.3초는 봐줌 (손가락 멈추는 시간)
-const mg = { plan: null, pos: 0, taps: 0, caught: 0, done: false, finishAt: null, stunUntil: 0, last: 0, sentKey: '', syl: -1, look: false, raf: 0 };
-function mgMake(seed, dur) {
-  const r = seededRandom(((seed || 1) ^ 0x5bd1e995) >>> 0), out = [];
-  const pats = [
-    () => Array(10).fill(240),                                   // 보통
-    () => Array(10).fill(390),                                   // 느~리~게
-    () => Array(10).fill(115),                                   // 빠르게!
-    () => [480, 480, 480, 95, 95, 95, 95, 95, 95, 95],           // 무~궁~화~ 꽃이피었습니다!
-    () => [210, 210, 210, 210, 950, 100, 100, 100, 100, 100],    // 무궁화꽃이… 피었습니다!
-    () => [120, 120, 120, 120, 120, 420, 420, 420, 420, 420],    // 무궁화꽃이 피~었~습~니~다
-  ];
-  let t = 700, first = true;
-  while (t < dur) {
-    const g = pats[first ? 0 : Math.floor(r() * pats.length)](); first = false;
-    const syl = []; for (const x of g) { syl.push(t); t += x; }
-    const look = t, lookDur = 1300 + Math.floor(r() * 1700);   // 1.3~3초 동안 돌아봄
-    out.push({ syl, look, end: look + lookDur });
-    t = look + lookDur + 350;                                     // 다시 뒤돌아서는 시간
-  }
-  return out;
-}
-function mgStart() { mg.plan = mgMake(st.seed, (st.endAt - st.startAt) || 60000); }
-function mgPhase(t) {                 // t: 시작 후 ms
-  for (const c of mg.plan || []) {
-    if (t >= c.end) continue;
-    if (t >= c.look) return { look: true, since: t - c.look, n: 10 };
-    return { look: false, n: c.syl.filter(x => x <= t).length };
-  }
-  return { look: false, n: 0 };
-}
+// ---------------- 무궁화 꽃이 피었습니다 ----------------
+// 구호 소리는 진행자 화면에서만 나와요. 폰은 누른 순간(서버 시각)만 보내고, 판정은 서버가 진행자 화면 구호 시간과 비교해서 해요.
+const mg = { taps: 0, queue: [], last: 0, out: false, done: false, score: 0 };
+const offSamples = []; let bestOff = null;            // 시계 맞추기: 가장 빨리 도착한 소식 기준 (인터넷 지연 영향 최소)
+function addOffSample(v) { offSamples.push(v); if (offSamples.length > 40) offSamples.shift(); bestOff = Math.max(...offSamples); }
+const mgNow = () => Date.now() + (bestOff ?? offset);
 function mgUi() {
-  const pct = Math.min(1, mg.pos / (st.goal || 100));
-  $('#mgN').textContent = mg.pos;
+  const look = !st.mg || st.mg.look;
+  const sec = $('#mugung');
+  const o = st.mg && st.mg.out && me ? st.mg.out[me.id] : undefined;
+  if (o !== undefined && !mg.out) { mg.out = true; mg.score = o; vibrate([120, 60, 220]); }
+  sec.classList.toggle('out', mg.out); sec.classList.toggle('done', mg.done);
+  $('#mgTagger').textContent = mg.out ? '😵' : look ? '👀' : '🙈';
+  const shown = mg.out ? mg.score : mg.taps;
+  const pct = Math.min(1, shown / (st.goal || 100));
+  $('#mgN').textContent = shown;
   $('#mgFill').style.width = (pct * 100) + '%';
-  $('#mgMe').style.left = `calc(${(pct * 88).toFixed(1)}%)`;
+  $('#mgMe').style.left = (pct * 88).toFixed(1) + '%';
   $('#mgMe').textContent = ANIMALS[me.animal] ? ANIMALS[me.animal].e : '🏃';
-  $('#mgCaught').textContent = mg.caught ? `😱 ${mg.caught}번 걸림` : '';
-}
-function mgLoop() {
-  if (mg.raf) return;
-  const f = () => {
-    if (!$('#mugung').classList.contains('on')) { mg.raf = 0; return; }
-    mg.raf = requestAnimationFrame(f);
-    if (!mg.plan) return;
-    const t = serverNow() - st.startAt, now = performance.now();
-    const ph = t < 0 ? { look: false, n: 0 } : mgPhase(t);
-    const stun = now < mg.stunUntil, over = st.state !== 'playing' || timeLeft() <= 0;
-    const sec = $('#mugung');
-    sec.classList.toggle('look', ph.look && !stun && !mg.done && !over);
-    sec.classList.toggle('caught', stun);
-    sec.classList.toggle('done', mg.done);
-    document.querySelectorAll('#mgChant span').forEach((el, i) => el.classList.toggle('on', i < ph.n));
-    $('#mgTagger').textContent = ph.look ? '👀' : '🙈';
-    $('#mgFlag').textContent = ph.look ? '👀' : '🙈';
-    if (!over && t >= 0 && ph.n !== mg.syl) {                   // 한 글자씩 소리
-      if (!ph.look && ph.n > 0 && ph.n > mg.syl) SND.fx.syl(ph.n - 1);
-      mg.syl = ph.n;
-    }
-    if (ph.look !== mg.look) { mg.look = ph.look; if (ph.look && !over && !mg.done) { SND.fx.turn(); vibrate(40); } }
-    let say;
-    if (mg.done) say = '🏁 술래 터치! 도착!';
-    else if (over) say = $('#mgSay').textContent;
-    else if (t < 0) say = '준비…';
-    else if (stun) say = '😱 걸렸어요! 처음부터';
-    else if (ph.look) say = '✋ 멈춰!!';
-    else say = '지금이야! 연타!';
-    if ($('#mgSay').textContent !== say) $('#mgSay').textContent = say;
-    const z = mg.done ? '도착! 🎉' : stun ? '😵' : ph.look ? '✋ 멈춰!' : '연타!';
-    if ($('#mgZone').textContent !== z) $('#mgZone').textContent = z;
-  };
-  mg.raf = requestAnimationFrame(f);
+  const z = mg.out ? '탈락 😵' : mg.done ? '도착! 🎉' : '연타!';
+  if ($('#mgZone').textContent !== z) $('#mgZone').textContent = z;
 }
 $('#mgZone').addEventListener('pointerdown', e => {
   e.preventDefault();
-  if (!playing('mugung') || !mg.plan || mg.done || timeLeft() <= 0 || serverNow() < st.startAt) return;
+  if (!playing('mugung') || mg.out || mg.done || timeLeft() <= 0 || serverNow() < st.startAt) return;
   const now = performance.now();
-  if (now < mg.stunUntil || now - mg.last < 70) return;
+  if (now - mg.last < 70) return;
   mg.last = now;
-  const t = serverNow() - st.startAt, ph = mgPhase(t);
-  if (ph.look) {
-    if (ph.since < MG_GRACE) return;                            // 막 돌아봤을 때는 그냥 무시
-    mg.caught++; mg.pos = 0; mg.stunUntil = now + 1200;           // 걸림 → 출발점으로
-    SND.fx.trip(); vibrate([120, 60, 220]); mgUi(); flush(); return;
-  }
-  mg.taps++; mg.pos++;
-  SND.fx.step(mg.pos / (st.goal || 100));
-  if (mg.pos >= st.goal) { mg.done = true; mg.finishAt = Math.round(t); SND.fx.finish(); vibrate(200); flush(); }
-  mgUi();
+  mg.queue.push(Math.round(mgNow() - st.startAt));
+  mg.taps++;
+  if (mg.taps >= (st.goal || 100)) mg.done = true;         // 도착 (최종 판정은 서버)
+  vibrate(8); mgUi(); flush();
 });
 
 // ---------------- 업다운: 1~100 (모두 같은 숫자, 정답은 서버만 앎) ----------------
@@ -1739,10 +1666,10 @@ async function flush() {
     sending = false; return;
   }
   if (!sending && me && playing('mugung')) {                                 // 무궁화: 지금 위치를 통째로
-    const key = mg.taps + ':' + mg.pos + ':' + mg.caught;
-    if (key === mg.sentKey) return;
+    if (!mg.queue.length) return;
+    const batch = mg.queue.slice(0, 60);
     sending = true;
-    try { await post('/api/input', { r:code, pid:me.id, kind:'mg', taps: mg.taps, pos: mg.pos, caught: mg.caught, at: mg.finishAt }, 5000); mg.sentKey = key; } catch (_) {}
+    try { await post('/api/input', { r:code, pid:me.id, kind:'mg', times: batch }, 5000); mg.queue.splice(0, batch.length); } catch (_) {}
     sending = false; return;
   }
   if (!sending && me && playing('balloon')) {                                // 풍선: 지금 상태를 통째로
@@ -1798,7 +1725,6 @@ function tick() {
       if (st.game === 'hurdle' && hd.pos < st.goal) $('#hMsg').textContent = '그만! 집계 중…';
       if (st.game === 'tug') $('#tugCall').textContent = '그만!';
       if (st.game === 'balloon' && !bl.popped && !bl.endShown) { bl.endShown = true; balloonMsg(`🎉 살아남았어요! ${bl.pumps}번 불었어요`, 'good'); SND.fx.bank(); }
-      if (st.game === 'mugung' && !mg.done) $('#mgSay').textContent = '그만! 집계 중…';
       if (st.game === 'updown' && !ud.done) { $('#uHint').textContent = '시간 끝! 😢'; $('#uHint').className = ''; }
       if (st.game === 'balance') $('#blMsg').textContent = '그만! 집계 중…';
       flush();
