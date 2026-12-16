@@ -570,45 +570,72 @@ const offSamples = []; let bestOff = null;
 function addOffSample(v) { offSamples.push(v); if (offSamples.length > 40) offSamples.shift(); bestOff = Math.max(...offSamples); }
 const hostNow = () => Date.now() + (bestOff ?? offset);
 const rnd = (a, b) => a + Math.random() * (b - a);
+// 가락: 솔 솔 라 솔 미 / 솔 솔 미 레 도 (무궁화 꼬치 / 피었습니 다)
+// 컴퓨터 음성은 노래를 못 해서, 덩어리마다 높낮이를 바꿔 가락을 따라가요. 발음은 소리 나는 대로 ('꼬치', '얻', '씀')
+const MG_P = { 무: 1.3, 궁: 1.3, 화: 1.5, 꼬: 1.3, 치: 0.95, 피: 1.3, 얻: 1.3, 씀: 1.0, 니: 0.85, 다: 0.6,
+               무궁화: 1.38, 꼬치: 1.1, 피었습니: 1.15, 무궁화꼬치: 1.3, 꼬치피었습니: 1.1 };
 // 매번 무작위: 말하는 방식·빠르기·중간에 쉬는 곳·'다' 전에 뜸 들이기
 function mgMakePattern(prevK) {
   let k; do { k = Math.floor(Math.random() * 7); } while (k === prevK);
-  const j = x => +(x * rnd(0.85, 1.15)).toFixed(2);
+  const j = x => +(x * rnd(0.88, 1.12)).toFixed(2);
+  const c = (t, r, wait = 0) => ({ t, r: j(r), p: MG_P[t] ?? 1, wait });
   const P = [
-    () => [{ t: '무궁화 꽃이 피었습니', r: j(1.0) }],
-    () => [{ t: '무궁화 꽃이 피었습니', r: j(0.6) }],
-    () => [{ t: '무궁화꽃이피었습니', r: j(1.9) }],
-    () => [{ t: '무, 궁, 화', r: j(0.6) }, { t: '꽃이피었습니', r: j(1.9) }],
-    () => [{ t: '무궁화 꽃이', r: j(1.1), wait: rnd(300, 1300) }, { t: '피었습니', r: j(1.6) }],
-    () => [{ t: '무궁화꽃이', r: j(1.8) }, { t: '피, 었, 습, 니', r: j(0.7) }],
-    () => [{ t: '무궁화', r: j(1.4), wait: rnd(200, 900) }, { t: '꽃이 피었습니', r: j(0.9) }],
+    () => [c('무궁화', 1.6), c('꼬치', 1.6), c('피었습니', 1.6)],                                   // 보통
+    () => [c('무궁화', 1.0, 150), c('꼬치', 1.0, 150), c('피었습니', 1.0, 120)],                   // 느~리~게
+    () => [c('무궁화', 2.4), c('꼬치', 2.4), c('피었습니', 2.4)],                                   // 빠르게!
+    () => [c('무', 1.2, 120), c('궁', 1.2, 120), c('화', 1.2, 150), c('꼬치', 2.4), c('피었습니', 2.4)],   // 무~ 궁~ 화~ 꼬치피었습니!
+    () => [c('무궁화', 1.6), c('꼬치', 1.6, rnd(300, 1300)), c('피었습니', 2.0)],                   // 무궁화 꼬치… (뜸) …피었습니
+    () => [c('무궁화', 2.4), c('꼬치', 2.4), c('피', 1.1, 90), c('얻', 1.1, 90), c('씀', 1.1, 90), c('니', 1.1, 90)],   // 무궁화꼬치 피~었~습~니
+    () => [c('무궁화', 1.6, rnd(200, 900)), c('꼬치', 1.3), c('피었습니', 1.3)],                    // 무궁화… 꼬치 피었습니
   ];
-  return { k, parts: P[k](), holdDa: Math.random() < 0.35 ? rnd(300, 1200) : 0, da: j(1.2) };
+  return { k, parts: P[k](), holdDa: Math.random() < 0.35 ? rnd(300, 1200) : 0, da: j(1.6) };
 }
 // 한국어 음성이 없는 컴퓨터: 같은 모양의 가락 (글자 9개 + '다')
 function mgToneGaps(pat) {
-  const n = pat.parts.map(x => x.t.replace(/[ ,]/g, '').length), g = [];
-  pat.parts.forEach((x, i) => { const per = Math.max(90, 260 / x.r); for (let c = 0; c < n[i]; c++) g.push(per); if (x.wait) g[g.length - 1] += x.wait; });
+  const g = [];
+  pat.parts.forEach(x => { const n = x.t.length, per = 190 / Math.pow(x.r, 0.45); for (let c2 = 0; c2 < n; c2++) g.push(per); g[g.length - 1] += x.wait; });
   return g.slice(0, 9);
 }
-const mgHost = { token: 0, runFor: null, voice: undefined, broken: false };
+const mgHost = { token: 0, runFor: null, voice: undefined, broken: false, warm: false };
 function mgPickVoice() {                            // 지연이 적은 컴퓨터 내장 음성 우선, 없으면 구글 음성
   try { const vs = speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang)); return vs.find(v => v.localService) || vs.find(v => /google/i.test(v.name)) || vs[0] || null; } catch (_) { return null; }
 }
 try { speechSynthesis.getVoices(); speechSynthesis.addEventListener('voiceschanged', () => { mgHost.voice = mgPickVoice(); }); } catch (_) {}
 const mgReport = (ev, t) => api('/api/host', { r: room.code, key: room.hostKey, action: 'mg', ev, t: Math.round(t ?? hostNow()) }).catch(() => {});
-function mgSpeak(text, rate, onStart) {
+// 덩어리 하나 말하기. 컴퓨터 음성은 말끝에 1초 가까이 쉬어서, 글자 수만큼 말하면 끊고 바로 다음 덩어리로
+const mgCutMs = (t, r) => 110 + t.length * 190 / Math.pow(r, 0.45);
+function mgSay(text, rate, pitch, onStart, cut = true) {
   return new Promise(res => {
     let started = false, done = false;
     const fin = ok => { if (done) return; done = true; clearTimeout(t1); clearTimeout(t2); res(ok); };
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ko-KR'; if (mgHost.voice) u.voice = mgHost.voice; u.rate = rate; u.volume = 1;
-    u.onstart = () => { started = true; onStart(); };
-    u.onend = () => fin(started); u.onerror = () => fin(false);
-    const t1 = setTimeout(() => { if (!started) { try { speechSynthesis.cancel(); } catch (_) {} fin(false); } }, 2500);
-    const t2 = setTimeout(() => fin(started), 9000);
+    u.lang = 'ko-KR'; if (mgHost.voice) u.voice = mgHost.voice; u.rate = rate; u.pitch = pitch; u.volume = 1;
+    u.onstart = () => {
+      started = true; onStart && onStart();
+      if (cut) setTimeout(() => { if (!done) { try { speechSynthesis.cancel(); } catch (_) {} setTimeout(() => fin(true), 25); } }, mgCutMs(text, rate));
+    };
+    u.onend = () => fin(started); u.onerror = () => fin(started);
+    const t1 = setTimeout(() => { if (!started) { try { speechSynthesis.cancel(); } catch (_) {} fin(false); } }, 1600);
+    const t2 = setTimeout(() => fin(started), 6000);
     speechSynthesis.speak(u);
   });
+}
+function mgWarm() {                                 // 음성 엔진 깨우기 (처음 한두 번은 안 나올 때가 있어요) — 한 번만
+  if (mgHost.warm || !mgHost.voice) return Promise.resolve();
+  return mgHost.warming || (mgHost.warming = mgWarm1().finally(() => { mgHost.warming = null; }));
+}
+async function mgWarm1() {
+  for (let i = 0; i < 2 && !mgHost.warm; i++) {
+    try { speechSynthesis.cancel(); } catch (_) {}
+    await sleep(60);
+    const ok = await new Promise(res => {
+      const u = new SpeechSynthesisUtterance('.'); u.lang = 'ko-KR'; u.voice = mgHost.voice; u.volume = 0; u.rate = 1;
+      let st0 = false; u.onstart = () => { st0 = true; }; u.onend = () => res(st0); u.onerror = () => res(false);
+      speechSynthesis.speak(u); setTimeout(() => res(st0), 1500);
+    });
+    if (ok) mgHost.warm = true;
+  }
+  try { speechSynthesis.cancel(); } catch (_) {}
 }
 const MG_TURN = 250;                                // '다'를 말하기 시작하고 0.25초 뒤 → 모든 폰의 술래가 동시에 돌아봄
 async function mgTones(pat, alive) {
@@ -622,17 +649,17 @@ async function mgTones(pat, alive) {
 }
 async function mgChant(pat, alive) {
   if (!mgHost.voice || mgHost.broken) return mgTones(pat, alive);
-  let opened = false;
+  let opened = false, fails = 0;
   const open = () => { if (!opened) { opened = true; mgReport('start'); } };
   for (const part of pat.parts) {
     if (!alive()) return null;
-    const ok = await mgSpeak(part.t, part.r, open);
-    if (!ok && !opened) { mgHost.broken = true; return mgTones(pat, alive); }   // 음성이 안 나오면 가락으로
+    const ok = await mgSay(part.t, part.r, part.p, open);
+    if (!ok) { fails++; if (!opened && fails >= 1) { mgHost.broken = true; return mgTones(pat, alive); } }   // 음성이 안 나오면 가락으로
     if (part.wait && alive()) await sleep(part.wait);
   }
   if (pat.holdDa && alive()) await sleep(pat.holdDa);   // 가끔 "…피었습니… (뜸) …다!"
   let turnAt = null;
-  await mgSpeak('다!', pat.da, () => { open(); turnAt = hostNow() + MG_TURN; mgReport('end', turnAt); });
+  await mgSay('다!', pat.da, MG_P['다'], () => { open(); turnAt = hostNow() + MG_TURN; mgReport('end', turnAt); }, false);
   if (turnAt == null) { turnAt = hostNow() + MG_TURN; mgReport('end', turnAt); }
   return turnAt;
 }
@@ -640,6 +667,7 @@ async function mgRun() {
   const my = ++mgHost.token, startAt = st.startAt;
   const alive = () => mgHost.token === my && st.state === 'playing' && st.game === 'mugung' && st.startAt === startAt && hostNow() < st.endAt - 400;
   if (!mgHost.voice) mgHost.voice = mgPickVoice();
+  await mgWarm();
   await sleep(Math.max(0, startAt - hostNow()) + rnd(1000, 3500));   // 첫 구호도 언제 나올지 모름 (이때 누르면 탈락)
   let prevK = -1;
   while (alive()) {
@@ -650,6 +678,7 @@ async function mgRun() {
   }
 }
 function mgWatch() {
+  if (st.state === 'countdown' && st.game === 'mugung') { if (!mgHost.voice) mgHost.voice = mgPickVoice(); mgWarm(); }   // 카운트다운 동안 음성 엔진 미리 깨우기
   if (st.state === 'playing' && st.game === 'mugung') { if (mgHost.runFor !== st.startAt) { mgHost.runFor = st.startAt; mgRun(); } }
   else if (mgHost.runFor !== null) { mgHost.runFor = null; mgHost.token++; try { speechSynthesis.cancel(); } catch (_) {} }
 }

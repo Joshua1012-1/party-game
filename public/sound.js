@@ -150,7 +150,7 @@
       tone(140 + Math.random() * 30, 0.08, { type: 'square', vol: 0.12 }); noise(0.05, { vol: 0.08, freq: 900, filter: 'bandpass' }); },
     pump(size = 0) { const n = performance.now(); if (n - lastTick < 30) return; lastTick = n;         // 풍선 바람: 커질수록 높은 '쉭'
       noise(0.08, { vol: 0.12, freq: 1200 + size * 40, filter: 'bandpass' }); tone(220 + size * 9, 0.06, { type: 'sine', vol: 0.08 }); },
-    syl(i = 0) { const m = [67, 67, 69, 67, 67, 64, 64, 62, 64, 60][i % 10];                   // 무궁화 꽃이 피었습니다 한 글자씩
+    syl(i = 0) { const m = [67, 67, 69, 67, 64, 67, 67, 64, 62, 60][i % 10];   // 솔 솔 라 솔 미 / 솔 솔 미 레 도                   // 무궁화 꽃이 피었습니다 한 글자씩
       tone(midi(m), 0.13, { type: 'triangle', vol: 0.2 }); tone(midi(m + 12), 0.06, { type: 'square', vol: 0.03 }); },
     turn() { tone(1200, 0.08, { type: 'square', vol: 0.18 }); tone(1600, 0.25, { type: 'square', vol: 0.16, delay: 0.08 });   // 휙! 돌아봄
       noise(0.15, { vol: 0.25, freq: 2000, filter: 'bandpass' }); },
