@@ -175,7 +175,10 @@
   #mugung { justify-content:flex-start; padding:max(54px, env(safe-area-inset-top)) 0 max(14px, env(safe-area-inset-bottom)); gap:12px; }
   #mgStage { display:flex; flex-direction:column; align-items:center; gap:4px; width:100%; }
   #mgWho { font-size:15px; font-weight:700; color:var(--dim); }
-  #mgTagger { font-size:110px; line-height:1.05; font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
+  #mgTagger { position:relative; width:150px; height:180px; }
+  #mgTagger .tg { position:absolute; inset:0; width:100%; height:100%; transition:transform .14s ease-in, opacity .14s; }
+  #mgTagger .front { transform:scaleX(0); opacity:0; }  #mgTagger .back { transform:scaleX(1); }
+  #mgTagger.look .front { transform:scaleX(1); opacity:1; }  #mgTagger.look .back { transform:scaleX(0); opacity:0; }
   #mgTrack { position:relative; width:86vw; height:44px; border-radius:22px; background:#ffffff14; margin-top:6px; }
   #mgFill { position:absolute; left:0; top:0; bottom:0; width:0; border-radius:22px; background:var(--accent); opacity:.35; }
   #mgMe { position:absolute; top:50%; left:0; transform:translate(-10%, -50%); font-size:34px; transition:left .08s linear; }
@@ -399,7 +402,7 @@
 
 <section id="mugung" class="view">
   <div class="timer"></div>
-  <div id="mgStage"><div id="mgWho">술래</div><div id="mgTagger">👀</div></div>
+  <div id="mgStage"><div id="mgWho">술래</div><div id="mgTagger" class="look"><svg class="tg back" viewBox="0 0 140 168"><path d="M14 168 Q16 120 70 116 Q124 120 126 168Z" fill="#e85d75"/><rect x="59" y="100" width="22" height="20" rx="6" fill="#f0c49b"/><ellipse cx="27" cy="66" rx="9" ry="12" fill="#f0c49b"/><ellipse cx="113" cy="66" rx="9" ry="12" fill="#f0c49b"/><circle cx="70" cy="60" r="44" fill="#3b2a21"/><path d="M44 30 Q70 18 96 30" stroke="#5c4334" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M70 20 Q66 34 70 44" stroke="#5c4334" stroke-width="3" fill="none" stroke-linecap="round"/></svg><svg class="tg front" viewBox="0 0 140 168"><path d="M14 168 Q16 120 70 116 Q124 120 126 168Z" fill="#e85d75"/><rect x="59" y="100" width="22" height="20" rx="6" fill="#f0c49b"/><ellipse cx="27" cy="66" rx="9" ry="12" fill="#f0c49b"/><ellipse cx="113" cy="66" rx="9" ry="12" fill="#f0c49b"/><circle cx="70" cy="62" r="42" fill="#f0c49b"/><path d="M26 58 Q26 16 70 16 Q114 16 114 58 Q104 34 70 32 Q36 34 26 58Z" fill="#3b2a21"/><circle cx="53" cy="66" r="11" fill="#fff"/><circle cx="87" cy="66" r="11" fill="#fff"/><circle cx="53" cy="68" r="6" fill="#111"/><circle cx="87" cy="68" r="6" fill="#111"/><path d="M41 50 L62 55 M99 50 L78 55" stroke="#3b2a21" stroke-width="4" stroke-linecap="round"/><ellipse cx="70" cy="90" rx="8" ry="6" fill="#b3203d"/></svg></div></div>
   <div id="mgTrack"><div id="mgFill"></div><span id="mgMe">🏃</span><span id="mgFlag">🏁</span></div>
   <div id="mgPos"><b id="mgN">0</b> / 100걸음</div>
   <button id="mgZone">연타!</button>
@@ -1206,13 +1209,18 @@ const mg = { taps: 0, queue: [], last: 0, out: false, done: false, score: 0 };
 const offSamples = []; let bestOff = null;            // 시계 맞추기: 가장 빨리 도착한 소식 기준 (인터넷 지연 영향 최소)
 function addOffSample(v) { offSamples.push(v); if (offSamples.length > 40) offSamples.shift(); bestOff = Math.max(...offSamples); }
 const mgNow = () => Date.now() + (bestOff ?? offset);
+let mgTurnTimer = 0;
 function mgUi() {
-  const look = !st.mg || st.mg.look;
+  let look = !st.mg || st.mg.look;
+  if (look && st.mg && st.mg.turnAt) {              // '다' 순간에 모든 폰이 같은 시각에 돌아봄
+    const wait = st.mg.turnAt - mgNow();
+    if (wait > 0) { look = false; clearTimeout(mgTurnTimer); mgTurnTimer = setTimeout(mgUi, wait + 5); }
+  }
   const sec = $('#mugung');
   const o = st.mg && st.mg.out && me ? st.mg.out[me.id] : undefined;
   if (o !== undefined && !mg.out) { mg.out = true; mg.score = o; vibrate([120, 60, 220]); }
   sec.classList.toggle('out', mg.out); sec.classList.toggle('done', mg.done);
-  $('#mgTagger').textContent = mg.out ? '😵' : look ? '👀' : '🙈';
+  $('#mgTagger').classList.toggle('look', look || mg.out);
   const shown = mg.out ? mg.score : mg.taps;
   const pct = Math.min(1, shown / (st.goal || 100));
   $('#mgN').textContent = shown;

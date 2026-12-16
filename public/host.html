@@ -569,23 +569,34 @@ function show(id) { document.querySelectorAll('.view').forEach(v => v.classList.
 const offSamples = []; let bestOff = null;
 function addOffSample(v) { offSamples.push(v); if (offSamples.length > 40) offSamples.shift(); bestOff = Math.max(...offSamples); }
 const hostNow = () => Date.now() + (bestOff ?? offset);
-const MG_PATS = [                                   // 말하는 빠르기를 매번 바꿔요 (wait: 중간에 뜸 들이기, 아직 구호 중)
-  [{ t: '무궁화 꽃이 피었습니다', r: 1.0 }],
-  [{ t: '무궁화 꽃이 피었습니다', r: 0.6 }],
-  [{ t: '무궁화 꽃이 피었습니다', r: 1.7 }],
-  [{ t: '무, 궁, 화', r: 0.6 }, { t: '꽃이피었습니다', r: 1.9 }],
-  [{ t: '무궁화 꽃이', r: 1.1, wait: 900 }, { t: '피었습니다', r: 1.8 }],
-  [{ t: '무궁화꽃이', r: 1.7 }, { t: '피, 었, 습, 니, 다', r: 0.7 }],
-];
-const MG_TONES = [                                  // 한국어 음성이 없는 컴퓨터: 같은 빠르기의 가락으로
-  Array(10).fill(240), Array(10).fill(390), Array(10).fill(120), [480, 480, 480, 100, 100, 100, 100, 100, 100, 150],
-  [210, 210, 210, 210, 950, 110, 110, 110, 110, 150], [120, 120, 120, 120, 120, 420, 420, 420, 420, 420]];
+const rnd = (a, b) => a + Math.random() * (b - a);
+// 매번 무작위: 말하는 방식·빠르기·중간에 쉬는 곳·'다' 전에 뜸 들이기
+function mgMakePattern(prevK) {
+  let k; do { k = Math.floor(Math.random() * 7); } while (k === prevK);
+  const j = x => +(x * rnd(0.85, 1.15)).toFixed(2);
+  const P = [
+    () => [{ t: '무궁화 꽃이 피었습니', r: j(1.0) }],
+    () => [{ t: '무궁화 꽃이 피었습니', r: j(0.6) }],
+    () => [{ t: '무궁화꽃이피었습니', r: j(1.9) }],
+    () => [{ t: '무, 궁, 화', r: j(0.6) }, { t: '꽃이피었습니', r: j(1.9) }],
+    () => [{ t: '무궁화 꽃이', r: j(1.1), wait: rnd(300, 1300) }, { t: '피었습니', r: j(1.6) }],
+    () => [{ t: '무궁화꽃이', r: j(1.8) }, { t: '피, 었, 습, 니', r: j(0.7) }],
+    () => [{ t: '무궁화', r: j(1.4), wait: rnd(200, 900) }, { t: '꽃이 피었습니', r: j(0.9) }],
+  ];
+  return { k, parts: P[k](), holdDa: Math.random() < 0.35 ? rnd(300, 1200) : 0, da: j(1.2) };
+}
+// 한국어 음성이 없는 컴퓨터: 같은 모양의 가락 (글자 9개 + '다')
+function mgToneGaps(pat) {
+  const n = pat.parts.map(x => x.t.replace(/[ ,]/g, '').length), g = [];
+  pat.parts.forEach((x, i) => { const per = Math.max(90, 260 / x.r); for (let c = 0; c < n[i]; c++) g.push(per); if (x.wait) g[g.length - 1] += x.wait; });
+  return g.slice(0, 9);
+}
 const mgHost = { token: 0, runFor: null, voice: undefined, broken: false };
-function mgPickVoice() {
-  try { const vs = speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang)); return vs.find(v => /google/i.test(v.name)) || vs[0] || null; } catch (_) { return null; }
+function mgPickVoice() {                            // 지연이 적은 컴퓨터 내장 음성 우선, 없으면 구글 음성
+  try { const vs = speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang)); return vs.find(v => v.localService) || vs.find(v => /google/i.test(v.name)) || vs[0] || null; } catch (_) { return null; }
 }
 try { speechSynthesis.getVoices(); speechSynthesis.addEventListener('voiceschanged', () => { mgHost.voice = mgPickVoice(); }); } catch (_) {}
-const mgReport = ev => api('/api/host', { r: room.code, key: room.hostKey, action: 'mg', ev, t: Math.round(hostNow()) }).catch(() => {});
+const mgReport = (ev, t) => api('/api/host', { r: room.code, key: room.hostKey, action: 'mg', ev, t: Math.round(t ?? hostNow()) }).catch(() => {});
 function mgSpeak(text, rate, onStart) {
   return new Promise(res => {
     let started = false, done = false;
@@ -599,36 +610,43 @@ function mgSpeak(text, rate, onStart) {
     speechSynthesis.speak(u);
   });
 }
-async function mgTones(i, alive) {
-  const gaps = MG_TONES[i];
+const MG_TURN = 250;                                // '다'를 말하기 시작하고 0.25초 뒤 → 모든 폰의 술래가 동시에 돌아봄
+async function mgTones(pat, alive) {
+  const gaps = mgToneGaps(pat);
   mgReport('start');
-  for (let k = 0; k < 10 && alive(); k++) { SND.fx.syl(k); await sleep(gaps[k]); }
-  mgReport('end');
+  for (let k = 0; k < gaps.length && alive(); k++) { SND.fx.syl(k); await sleep(gaps[k]); }
+  if (pat.holdDa && alive()) await sleep(pat.holdDa);
+  const turnAt = hostNow() + MG_TURN;
+  mgReport('end', turnAt); SND.fx.syl(9);
+  return turnAt;
 }
-async function mgChant(i, alive) {
-  if (!mgHost.voice || mgHost.broken) return mgTones(i, alive);
+async function mgChant(pat, alive) {
+  if (!mgHost.voice || mgHost.broken) return mgTones(pat, alive);
   let opened = false;
-  for (const part of MG_PATS[i]) {
-    if (!alive()) break;
-    const ok = await mgSpeak(part.t, part.r, () => { if (!opened) { opened = true; mgReport('start'); } });
-    if (!ok) { if (!opened) { mgHost.broken = true; return mgTones(i, alive); } break; }   // 음성이 안 나오면 가락으로
+  const open = () => { if (!opened) { opened = true; mgReport('start'); } };
+  for (const part of pat.parts) {
+    if (!alive()) return null;
+    const ok = await mgSpeak(part.t, part.r, open);
+    if (!ok && !opened) { mgHost.broken = true; return mgTones(pat, alive); }   // 음성이 안 나오면 가락으로
     if (part.wait && alive()) await sleep(part.wait);
   }
-  if (opened) mgReport('end');
+  if (pat.holdDa && alive()) await sleep(pat.holdDa);   // 가끔 "…피었습니… (뜸) …다!"
+  let turnAt = null;
+  await mgSpeak('다!', pat.da, () => { open(); turnAt = hostNow() + MG_TURN; mgReport('end', turnAt); });
+  if (turnAt == null) { turnAt = hostNow() + MG_TURN; mgReport('end', turnAt); }
+  return turnAt;
 }
 async function mgRun() {
   const my = ++mgHost.token, startAt = st.startAt;
   const alive = () => mgHost.token === my && st.state === 'playing' && st.game === 'mugung' && st.startAt === startAt && hostNow() < st.endAt - 400;
-  if (mgHost.voice === undefined || !mgHost.voice) mgHost.voice = mgPickVoice();
-  await sleep(Math.max(0, startAt - hostNow()) + 1500);     // 시작하고 1.5초 조용히 (이때 누르면 탈락)
-  let last = -1, first = true;
+  if (!mgHost.voice) mgHost.voice = mgPickVoice();
+  await sleep(Math.max(0, startAt - hostNow()) + rnd(1000, 3500));   // 첫 구호도 언제 나올지 모름 (이때 누르면 탈락)
+  let prevK = -1;
   while (alive()) {
-    let i = first ? 0 : Math.floor(Math.random() * MG_PATS.length);
-    if (!first && i === last) i = (i + 1) % MG_PATS.length;
-    first = false; last = i;
-    await mgChant(i, alive);
+    const pat = mgMakePattern(prevK); prevK = pat.k;
+    const turnAt = await mgChant(pat, alive);
     if (!alive()) break;
-    await sleep(1200 + Math.random() * 1800);                // 술래가 보고 있는 시간 1.2~3초
+    await sleep(Math.max(0, (turnAt ?? hostNow()) - hostNow()) + rnd(1200, 3500));   // 술래가 보고 있는 시간도 매번 다름
   }
 }
 function mgWatch() {
