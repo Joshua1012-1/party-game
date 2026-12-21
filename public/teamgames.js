@@ -146,6 +146,7 @@
   function bakScene(box, T) {
     injectCss();
     box.classList.add('bk-scene');
+    box.classList.remove('open');                       // 지난 판에 열린 박이 남아 있지 않게 (새 판은 항상 닫힌 박으로)
     box.style.setProperty('--tc', T.c);
     box.innerHTML = `<div class="bk-rope"></div><div class="bk-ball"><div class="bk-half l"></div><div class="bk-half r"></div></div>
       <div class="bk-banner">축하합니다</div><div class="bk-title">${T.e} ${esc(T.n)}</div>
