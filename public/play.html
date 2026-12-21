@@ -233,10 +233,13 @@
   #nCall:active { transform:translateY(4px); box-shadow:0 3px 0 #0006; }
   #nCall:disabled { background:#555; color:#ddd; }
   #nCall.safe { background:radial-gradient(circle, #6ff0b8, #12a86a); color:#fff; } #nCall.out { background:radial-gradient(circle, #ff8a8a, #b3203d); color:#fff; }
-  #nStat { font-size:15px; }
-  #nFeed { display:flex; flex-direction:column; gap:6px; width:100%; max-width:380px; }
-  #nFeed div { background:var(--card); border-radius:12px; padding:8px 12px; font-size:15px; font-weight:700; }
-  #nFeed div.bad { background:#5a1525; }
+  #nStat { font-size:15px; font-weight:800; display:flex; gap:10px; justify-content:center; } #nStat .g { color:#2ee59d; } #nStat .r { color:#ff6b6b; }
+  #nFeed { display:flex; flex-direction:column; gap:5px; width:100%; max-width:400px; flex:1; min-height:0; overflow-y:auto; padding-bottom:6px; }
+  #nFeed div { background:var(--card); border-radius:12px; padding:6px 10px; font-size:15px; font-weight:700; display:flex; align-items:center; gap:8px; border-left:5px solid #2ee59d; }
+  #nFeed div b { font-size:20px; min-width:26px; text-align:center; color:#2ee59d; } #nFeed div span { flex:1; text-align:left; } #nFeed div i { font-style:normal; font-size:13px; }
+  #nFeed div.bad { background:#5a1525; border-left-color:#ff6b6b; } #nFeed div.bad b { color:#ff6b6b; }
+  #nFeed div.new { animation:pop .35s; } #nFeed div.me { outline:2px solid var(--accent); }
+  #nFeed .nw { font-size:13px; color:var(--dim); text-align:left; margin-top:2px; }
   /* 균형 */
   #balance { gap:12px; }
   #blHud { font-size:18px; font-weight:700; } #blHud b { font-size:34px; color:var(--accent); font-variant-numeric:tabular-nums; }
@@ -426,7 +429,6 @@
 
 <section id="bak" class="view">
   <div class="timer"></div>
-  <div id="bkOthers"></div>
   <div id="bkScene"></div>
   <div id="bkPlay">
     <div id="bkBar"><i id="bkRing"></i><b id="bkBag"></b></div>
@@ -949,7 +951,7 @@ function showIntro() {
   $('#iHow').innerHTML = g.how.map((h, i) => `<div><b>${i + 1}</b><span>${h}</span></div>`).join('');
   $('#iInfo').innerHTML = `<span>⏱ ${g.time}</span><span>🏆 ${g.win}</span>` +
     (me && me.team != null ? `<span>👥 ${g.teamNote || '팀 점수 = 팀원 기록의 평균' + (g.team ? ' (' + g.team + ')' : '')}</span>` : '') +
-    (st.game === 'bak' && st.bak ? `<span>🎯 <b>${st.bak.target}번</b> 맞히면 박이 열려요</span>` : '');
+    (st.game === 'bak' && st.bak && me && me.team != null ? `<span>🎯 팀원 1명당 ${st.bak.per}번 · 우리 팀은 <b>${st.bak.targets[me.team]}번</b> 맞히면 박이 열려요 (몇 번 맞혔는지는 비밀!)</span>` : '');
   relayOrderUi();
   // 흔들기는 미리 센서 확인 (아이폰은 여기서 허용 버튼)
   const shake = st.game === 'shake' || st.game === 'balance';
@@ -1313,7 +1315,7 @@ function bakView() {
   const B = st.bak; if (!B || me.team == null || !st.teams) return;
   const T = st.teams[me.team];
   if (!bk.scene || bk.team !== me.team || !$('#bkScene').firstChild) {
-    bk.team = me.team; bk.scene = TG.bakScene($('#bkScene'), { c: T.c, e: T.e, n: T.n }, B.target);
+    bk.team = me.team; bk.scene = TG.bakScene($('#bkScene'), { c: T.c, e: T.e, n: T.n });
   }
   if (B.info) bakUpdate(B.info, true);
   bakLoop();
@@ -1322,12 +1324,9 @@ function bakUpdate(m, quiet) {
   if (!bk.scene) return bakView();
   const mine = m.t.find(x => x[0] === me.team);
   if (mine) {
-    bk.hits = mine[1];
     if (TG.bakSet(bk.scene, mine[1], mine[3] != null) && !quiet) { bk.opened = true; SND.fx.finish(); vibrate([100, 50, 100, 50, 300]); try { FX.confetti && FX.confetti(); } catch (_) {} }
     if (mine[3] != null) { bk.opened = true; $('#bkTip').textContent = '🎉 우리 팀 박이 열렸어요!'; $('#bkTip').className = 'hit'; }
   }
-  $('#bkOthers').innerHTML = m.t.filter(x => x[0] !== me.team && st.teams[x[0]] && st.teams[x[0]].count > 0).map(x => { const T = st.teams[x[0]];
-    return `<span class="${x[3] != null ? 'open' : ''}" style="--c:${T.c}">${T.e} ${x[3] != null ? '🎊 열림' : `${x[1]}/${m.target}`}</span>`; }).join('');
   for (const th of m.th || []) if (th.t === me.team && th.id !== me.id) TG.bakThrow(bk.scene, { h: th.h, d: th.d, a: th.a, c: th.c });   // 팀원이 던진 것
 }
 function bakLoop() {
@@ -1417,13 +1416,15 @@ function nunchiUi() {
   else if (me && me.nout) { btn.textContent = `💥 ${me.nout}번 동시 탈락`; btn.disabled = true; $('#nTop').textContent = '아깝다! 다른 사람들을 구경해요'; }
   else if (nn.sent) { btn.textContent = `${nn.sent}번! ⏳`; btn.disabled = true; $('#nTop').textContent = '두근두근… 혼자였을까?'; }
   else { btn.textContent = `${nn.k}번!`; btn.disabled = !playing('nunchi') || timeLeft() <= 0; $('#nTop').textContent = '지금 외칠 번호'; }
-  $('#nStat').textContent = `✅ 세이프 ${nn.safe} · 💥 탈락 ${nn.out} · ⏳ 남은 사람 ${nn.left}`;
-  $('#nFeed').innerHTML = [...nn.log].reverse().slice(0, 3).map(x =>
-    `<div class="${x.ok ? '' : 'bad'}">${x.k}번 · ${x.ok ? esc(x.names[0]) + ' 세이프' : x.names.map(esc).join(', ') + ' 동시! 💥'}</div>`).join('');
+  $('#nStat').innerHTML = `<span class="g">✅ 세이프 ${nn.safe}명</span> <span class="r">💥 탈락 ${nn.out}명</span> <span>⏳ 아직 ${nn.left}명</span>`;
+  // 실시간 현황판: 번호마다 누가 외쳤는지 (최신이 위)
+  $('#nFeed').innerHTML = [...nn.log].reverse().map((x, i) =>
+    `<div class="${x.ok ? '' : 'bad'} ${i === 0 ? 'new' : ''} ${x.ids && me && x.ids.includes(me.id) ? 'me' : ''}"><b>${x.k}</b><span>${x.names.map(esc).join(', ')}</span><i>${x.ok ? '✅ 세이프' : '💥 탈락'}</i></div>`).join('') +
+    ((nn.wait || []).length ? `<p class="nw">⏳ 아직: ${nn.wait.slice(0, 30).map(esc).join(', ')}${nn.wait.length > 30 ? ` 외 ${nn.wait.length - 30}명` : ''}</p>` : '');
 }
 function nunchiUpdate(info, quiet) {
   const prevK = nn.k;
-  Object.assign(nn, { k: info.k, log: info.log || [], safe: info.safe, out: info.out, left: info.left });
+  Object.assign(nn, { k: info.k, log: info.log || [], safe: info.safe, out: info.out, left: info.left, wait: info.wait || [] });
   const last = nn.log[nn.log.length - 1];
   if (last && me && last.ids && last.ids.includes(me.id)) {      // 내 결과
     if (last.ok) { me.ncall = last.k; if (!quiet) { SND.fx.safe(); vibrate(80); } }

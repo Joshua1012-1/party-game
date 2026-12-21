@@ -143,19 +143,18 @@
   }
 
   // ================= 박 터트리기 =================
-  function bakScene(box, T, target) {
+  function bakScene(box, T) {
     injectCss();
     box.classList.add('bk-scene');
     box.style.setProperty('--tc', T.c);
     box.innerHTML = `<div class="bk-rope"></div><div class="bk-ball"><div class="bk-half l"></div><div class="bk-half r"></div></div>
       <div class="bk-banner">축하합니다</div><div class="bk-title">${T.e} ${esc(T.n)}</div>
-      <div class="bk-count"><b>0</b><small> / ${target}</small></div><div class="bk-meter"><i></i></div><div class="bk-fly"></div>`;
-    box._bk = { target, hits: -1, open: false };
+      <div class="bk-fly"></div>`;                       // 몇 번 맞혔는지는 비밀 (숫자·막대 없음)
+    box._bk = { open: false };
     return box;
   }
   function bakSet(box, hits, open) {
     const s = box._bk; if (!s) return;
-    if (hits !== s.hits) { s.hits = hits; box.querySelector('.bk-count b').textContent = Math.min(hits, s.target); box.querySelector('.bk-meter i').style.width = Math.min(100, hits / s.target * 100) + '%'; }
     if (open && !s.open) { s.open = true; box.classList.add('open'); return true; }   // 방금 열림
     return false;
   }

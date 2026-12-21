@@ -156,6 +156,17 @@
   .nbig { text-align:center; } .nbig .dim { font-size:3vh; display:block; }
   .nbig b { display:block; font-size:26vh; line-height:1.05; color:var(--accent); font-variant-numeric:tabular-nums; }
   .ncnt { display:flex; justify-content:center; gap:1.4vw; font-size:2.6vh; font-weight:700; }
+  .ncnt .g { color:#2ee59d; } .ncnt .r { color:#ff6b6b; }
+  .nboard { display:flex; flex-direction:column; gap:2vh; min-height:0; max-height:76vh; }
+  .ntiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(15vw, 1fr)); gap:1vh; align-content:start; overflow:hidden; }
+  .nt { background:var(--card); border-radius:1.4vh; padding:.9vh 1vw; display:flex; align-items:center; gap:.8vw; font-size:2.3vh; font-weight:700; border-left:.6vw solid #2ee59d; }
+  .nt b { font-size:3.6vh; min-width:4.5vh; text-align:center; color:#2ee59d; } .nt span { flex:1; display:flex; flex-wrap:wrap; gap:.3vw .6vw; min-width:0; }
+  .nt em { font-style:normal; display:inline-flex; align-items:center; gap:.3vw; } .nt i { font-style:normal; font-size:1.8vh; opacity:.8; }
+  .nt.bad { background:#5a1525; border-left-color:#ff6b6b; } .nt.bad b, .nt.bad i { color:#ff6b6b; }
+  .nt.new { animation:pop .4s; outline:3px solid var(--accent); }
+  .ntiles.many { grid-template-columns:repeat(auto-fill, minmax(11vw, 1fr)); } .ntiles.many .nt { font-size:1.8vh; padding:.5vh .6vw; } .ntiles.many .nt b { font-size:2.6vh; }
+  .nwait { font-size:2vh; color:var(--dim); line-height:1.8; } .nwait b { color:var(--text); margin-right:.6vw; }
+  .nwait em { font-style:normal; background:#ffffff14; border-radius:99px; padding:.2vh .8vw; margin:0 .3vw; white-space:nowrap; }
   .nlog { display:flex; flex-direction:column; gap:1.2vh; }
   .nlog > div { background:var(--card); border-radius:16px; padding:1.4vh 1.4vw; font-size:3vh; font-weight:700; display:flex; gap:1.2vw; align-items:center; }
   .nlog > div b { font-size:4vh; min-width:5vh; text-align:center; }
@@ -645,11 +656,12 @@ function introExtraHTML() {
       <div class="dim" style="font-size:1.9vh">👑 팀장이 폰에서 순서를 바꿀 수 있어요 · 한 명당 150번, 마지막 주자(🏁) 200번</div>`;
   }
   if (st.game === 'bak' && st.bak) {                               // 몇 번 맞히면 박이 열릴지
-    return `<div class="bakpick"><span>🎯 박이 열리는 횟수</span>${[10, 20, 30, 40, 50].map(n => `<button class="btn ${n === st.bak.target ? '' : 'ghost'}" data-bak="${n}">${n}번</button>`).join('')}</div>`;
+    return `<div class="bakpick"><span>🎯 팀원 1명당 ${st.bak.per}번 맞히면 열려요 (인원이 달라도 공평)</span></div>
+      <div class="iro-wrap">${(st.teams || []).filter(T => T.count > 0).map(T => `<div class="iro" style="--c:${T.c}"><b>${T.e} ${esc(T.n)}</b>${st.bak.targets[T.i] / st.bak.per}명 → <b style="display:inline;color:var(--accent)">${st.bak.targets[T.i]}번</b></div>`).join('')}</div>
+      <div class="dim" style="font-size:1.9vh">게임 중에는 몇 번 맞혔는지 아무 화면에도 안 나와요 🤫</div>`;
   }
   return '';
 }
-$('#introExtra').addEventListener('click', e => { const b = e.target.closest('[data-bak]'); if (b) host('bakTarget', { n: +b.dataset.bak }); });
 $('#introStart').onclick = () => host('begin');
 $('#introBack').onclick = () => { if (st.tour && !confirm('대회를 중단하고 대기실로 돌아갈까요? (점수가 사라져요)')) return; host('lobby'); };
 
@@ -830,12 +842,18 @@ function balloonRows(list) {
 }
 function nunchiView(list) {
   const nn = nunchi || st.nunchi || { k: 1, log: [], safe: 0, out: 0, left: list.length };
-  const log = [...nn.log].reverse().slice(0, 6);
+  // 실시간 현황판: 번호마다 누가 외쳤는지 (혼자면 세이프 ✅, 같이 외치면 둘 다 탈락 💥) + 아직 못 외친 사람
+  const pl = id => players.find(p => p.id === id);
+  const tile = (x, i, n) => `<div class="nt ${x.ok ? 'ok' : 'bad'} ${i === n - 1 ? 'new' : ''}"><b>${x.k}</b><span>${x.names.map((nm, j) => {
+      const p = pl(x.ids && x.ids[j]); return `<em>${p ? av(p, 2.6) : ''}${esc(nm)}</em>`; }).join('')}</span><i>${x.ok ? '세이프' : '탈락'}</i></div>`;
+  const wait = nn.wait || [];
   return `<div class="nunchi">
     <div class="nbig"><span class="dim">지금 외칠 번호</span><b>${nn.k}</b>
-      <div class="ncnt"><span>✅ 세이프 ${nn.safe}</span><span>💥 탈락 ${nn.out}</span><span>⏳ 남은 사람 ${nn.left}</span></div></div>
-    <div class="nlog">${log.map((x, i) => `<div class="${x.ok ? 'ok' : 'bad'} ${i === 0 ? 'new' : ''}"><b>${x.k}</b>
-      ${x.ok ? `${esc(x.names[0])} 세이프!` : `${x.names.map(esc).join(' · ')} 동시! 💥`}</div>`).join('') || '<div class="dim">누가 먼저 외칠까요? 👀</div>'}</div>
+      <div class="ncnt"><span class="g">✅ 세이프 ${nn.safe}명</span><span class="r">💥 탈락 ${nn.out}명</span><span>⏳ 아직 ${nn.left}명</span></div></div>
+    <div class="nboard">
+      <div class="ntiles ${nn.log.length > 16 ? 'many' : ''}">${nn.log.map((x, i) => tile(x, i, nn.log.length)).join('') || '<div class="dim" style="font-size:3vh">누가 먼저 1을 외칠까요? 👀</div>'}</div>
+      ${wait.length ? `<div class="nwait"><b>⏳ 아직 못 외친 사람</b> ${wait.slice(0, 40).map(n => `<em>${esc(n)}</em>`).join('')}${wait.length > 40 ? ` 외 ${wait.length - 40}명` : ''}</div>` : ''}
+    </div>
   </div>`;
 }
 function gustNow() {
@@ -875,11 +893,11 @@ function bakHost(m) {
   const B = st.bak; if (!B || !st.teams) return;
   const arena = $('#arena');
   const teams = st.teams.filter(T => T.count > 0);
-  if (!hBak || !$('#hBak') || hBak.target !== B.target) {
+  if (!hBak || !$('#hBak')) {
     const n = teams.length, cols = n <= 4 ? n : n <= 6 ? 3 : 5;
     arena.innerHTML = `<div id="hBak" style="grid-template-columns:repeat(${cols}, minmax(0,1fr))">${teams.map(T => `<div class="hbk" id="hbk${T.i}"></div>`).join('')}</div>`;
-    hBak = { target: B.target, scenes: {} };
-    for (const T of teams) hBak.scenes[T.i] = TG.bakScene($('#hbk' + T.i), { c: T.c, e: T.e, n: T.n }, B.target);
+    hBak = { scenes: {} };
+    for (const T of teams) hBak.scenes[T.i] = TG.bakScene($('#hbk' + T.i), { c: T.c, e: T.e, n: T.n });
   }
   const info = m || B.info; if (!info) return;
   for (const [i, hits, miss, open] of info.t) {
