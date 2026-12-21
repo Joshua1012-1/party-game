@@ -34,14 +34,15 @@ const GAMES = {
   gauge:    { name: '게이지 유지하기', type: 'hold', duration: 30000, phases: 3 },
   numbers:  { name: '숫자 순서',       type: 'race', duration: 35000, maxPerSec: 10, goal: 32, unit: '장' },   // 1→16 다음 16→1 (총 32장)
   hurdle:   { name: '허들 달리기',     type: 'race', duration: 40000, maxPerSec: 12, goal: 50, unit: '칸' },     // 천국의 계단처럼 50칸: 평지=달려, 허들=점프
+  relay:    { name: '이어달리기',      type: 'relay', duration: 0, maxPerSec: 14, leg: 150, lastLeg: 200, teamOnly: true },   // 팀전 전용: 한 명당 150번(마지막 주자 200번) 누르면 바톤터치
+  bak:      { name: '박 터트리기',     type: 'bak', duration: 90000, teamOnly: true, target: 30, cool: 450 },                // 팀전 전용: 콩주머니를 타이밍 맞춰 던져 박을 먼저 여는 팀 승리
   tug:      { name: '줄다리기',        type: 'count', duration: 20000, maxPerSec: 20, unit: '번', teamOnly: true },  // 팀전 전용: 팀원 연타 평균으로 당김 (3팀 이상은 사방 줄다리기)
   balloon:  { name: '풍선 불기',       type: 'balloon', duration: 15000, maxPerSec: 14, unit: '번' },
   updown:   { name: '업다운',          type: 'race', duration: 45000, goal: 100, lock: 2000 },
-  mugung:   { name: '무궁화 꽃이 피었습니다', type: 'race', duration: 60000, maxPerSec: 14, goal: 100, unit: '걸음' },   // 진행자 화면 구호가 나올 때만 연타, 조용할 때 누르면 탈락      // 각자 다른 1~100 숫자, 틀리면 2초 잠금
   nunchi:   { name: '눈치 게임',       type: 'nunchi', duration: 45000 },
   balance:  { name: '균형 잡기',       type: 'hold', duration: 30000 },
 };
-const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'mugung'];
+const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'relay', 'bak'];
 const TUG_WIN = 25;          // 줄다리기(2팀): 팀 평균 당긴 횟수가 이만큼 벌어지면 끝선 도달 → 바로 승리
 const NUNCHI_WINDOW = 500;   // 눈치 게임: 같은 번호를 0.5초 안에 외치면 '동시'
 const { ANIMALS, COLORS, TEAMS } = require('./public/animals.js');   // 동물 100종, 색상 20가지, 팀 10개
@@ -74,7 +75,7 @@ const playerList = room => [...room.players.values()]
 const scoreList = room => [...room.players.values()].filter(p => p.inGame)
   .map(p => ({ id: p.id, score: p.score, finishedAt: p.finishedAt, reaction: p.reaction, falseStart: p.falseStart, stopped: p.stopMs != null,
     trip: p.tripAt && Date.now() - p.tripAt < 1500 ? 1 : 0, trips: p.trips || 0,
-    cur: p.cur || 0, pops: p.pops || 0, bdone: p.bdone || 0, ncall: p.ncall || null, nout: p.nout || null, popped: !!p.popped, out: p.mgOut != null,
+    cur: p.cur || 0, pops: p.pops || 0, bdone: p.bdone || 0, ncall: p.ncall || null, nout: p.nout || null, popped: !!p.popped,
     lo: p.ud ? p.ud.lo : null, hi: p.ud ? p.ud.hi : null, tries: p.ud ? p.ud.hist.length : 0 }));
 
 // 참가자가 많을수록 폰이 기록을 덜 자주 보내게 해서 서버 부담을 줄인다 (100명 기준 약 1/2.5)
@@ -97,6 +98,69 @@ function teamsInfo(room) {
       leader: lead ? lead.id : null, leaderName: lead ? lead.name : null };
   });
 }
+// ---------------- 이어달리기: 팀별 달리는 순서 ----------------
+function relayMembersAny(room, i) { return [...room.players.values()].some(p => p.team === i && p.inGame); }
+function relayMembers(room, i) {         // 순서를 정할 수 있는 팀원 (접속 중인 사람)
+  return [...room.players.values()].filter(p => p.team === i && isActive(p)).sort((a, b) => (a.teamAt || 0) - (b.teamAt || 0));
+}
+function relayOrder(room, i) {           // 팀장이 정한 순서 + 새로 온 사람은 뒤에, 나간 사람은 빼기
+  const mem = relayMembers(room, i), ids = new Set(mem.map(p => p.id));
+  const saved = ((room.relayOrders || {})[i] || []).filter(id => ids.has(id));
+  return [...saved, ...mem.map(p => p.id).filter(id => !saved.includes(id))];
+}
+function relayRoster(room) {             // 화면에 그릴 팀별 주자 명단 (이름·동물)
+  if (room.mode !== 'team') return null;
+  const src = room.relay ? room.relay.teams : TEAMS.slice(0, room.teamCount).map((_, i) => ({ i, order: relayOrder(room, i) }));
+  return src.map(T => ({ i: T.i, n: teamName(room, T.i), c: TEAMS[T.i].c, e: TEAMS[T.i].e, legs: T.legs || null,
+    order: T.order.map(id => { const p = room.players.get(id); return p ? { id, name: p.name, ...look(p) } : { id, name: '?', animal: 0, hex: '#888' }; }) }));
+}
+function relayInfo(room) {               // 자주 보내는 것: 팀별 몇 번째 주자, 이번 구간 몇 번, 지금까지 합계, 도착 시간
+  return { t: room.relay.teams.map(T => [T.i, T.idx, T.taps, T.sum, T.fin]) };
+}
+function relayTick(room) {
+  if (room.state !== 'playing' || room.game !== 'relay' || !room.relay) return;
+  const now = Date.now();
+  let rosterChanged = false;
+  for (const T of room.relay.teams) {    // 달리던 사람이 나가면 남은 거리를 다음 주자가 이어서
+    if (T.fin != null) continue;
+    const cur = room.players.get(T.order[T.idx]);
+    if (cur && !leftGame(cur)) continue;
+    const left = T.legs[T.idx] - T.taps;
+    const sub = T.order.slice(T.idx + 1).find(id => { const q = room.players.get(id); return q && !leftGame(q); });
+    if (sub) { T.legs[T.idx] = T.taps; T.legs[T.idx + 1] += left; T.idx++; T.taps = 0; T.legStart = now; }
+    else {
+      const any = T.order.find(id => { const q = room.players.get(id); return q && !leftGame(q); });
+      if (!any) continue;                // 팀 전원이 나감 → 그대로 멈춤
+      T.legs[T.idx] = T.taps; T.order.push(any); T.legs.push(left); T.idx++; T.taps = 0; T.legStart = now;
+    }
+    rosterChanged = true; room.relay.dirty = true;
+  }
+  if (rosterChanged) toAll(room, 'state', stateMsg(room));
+  if (room.relay.dirty || now - (room.relay.sentAt || 0) > 1500) {
+    room.relay.dirty = false; room.relay.sentAt = now;
+    toAll(room, 'relay', relayInfo(room));
+  }
+  later(room, 220, () => relayTick(room));
+}
+// ---------------- 박 터트리기 ----------------
+function bakInfo(room, throws) {
+  return { target: room.bak.target, t: room.bak.teams.map(T => [T.i, T.hits, T.miss, T.open]), th: throws || [] };
+}
+function bakTick(room) {
+  if (room.state !== 'playing' || room.game !== 'bak' || !room.bak) return;
+  const B = room.bak, now = Date.now();
+  if (B.throws.length || now - (B.sentAt || 0) > 1500) {
+    const th = B.throws.splice(0, B.throws.length);
+    B.sentAt = now;
+    toHost(room, 'bak', bakInfo(room, th.slice(-30)));                 // 진행자: 모든 팀 (너무 많으면 최근 것만, 화면 연출용)
+    for (const p of room.players.values()) {                           // 폰: 우리 팀이 던진 것만 (데이터 절약)
+      if (!p.conn) continue;
+      sse(p.conn, 'bak', bakInfo(room, th.filter(x => x.t === p.team).slice(-12)));
+    }
+  }
+  later(room, 160, () => bakTick(room));
+}
+
 function stateMsg(room) {
   const g = GAMES[room.game] || {};
   return {
@@ -104,15 +168,16 @@ function stateMsg(room) {
     target: g.target, showUntil: g.showUntil, zones: room.zones, hurdles: room.game === 'hurdle' ? room.hurdles : null, seed: room.seed, phaseMs: g.phases ? g.duration / g.phases : null,
     gusts: room.game === 'balance' ? room.gusts : null, balloons: g.balloons, teamOnly: !!g.teamOnly,
     nunchi: room.game === 'nunchi' && room.nunchi ? nunchiInfo(room) : null,
-    mg: room.game === 'mugung' && room.mg ? mgInfo(room) : null,
     startAt: room.startAt, endAt: room.endAt, go: !!room.goAt, serverNow: Date.now(), finalAt: room.state === 'final' ? room.finalAt : null,
     results: room.results, teamResults: room.teamResults,
     flushMs: flushMsFor(room), tour: tourInfo(room), mode: room.mode, teams: teamsInfo(room),
+    relay: room.game === 'relay' && room.mode === 'team' ? { roster: relayRoster(room), info: room.relay ? relayInfo(room) : null } : null,
+    bak: room.game === 'bak' ? { target: room.bak ? room.bak.target : (room.bakTarget || GAMES.bak.target), info: room.bak ? bakInfo(room) : null } : null,
   };
 }
 const youMsg = p => ({ id: p.id, name: p.name, ...look(p), inGame: p.inGame, score: p.score, finishedAt: p.finishedAt,
   reacted: p.reaction != null || p.falseStart, stopMs: p.stopMs, ncall: p.ncall || null, nout: p.nout || null,
-  pumps: p.pumps || 0, pops: p.pops || 0, bdone: p.bdone || 0, popped: !!p.popped, taps: p.taps || 0, mgOut: p.mgOut ?? null,
+  pumps: p.pumps || 0, pops: p.pops || 0, bdone: p.bdone || 0, popped: !!p.popped,
   ud: p.ud ? { lo: p.ud.lo, hi: p.ud.hi, hist: p.ud.hist, lockUntil: p.ud.lockUntil } : null });
 function clearTimers(room) { room.timers.forEach(clearTimeout); room.timers = []; }
 function later(room, ms, fn) { room.timers.push(setTimeout(fn, Math.max(0, ms))); }
@@ -170,15 +235,31 @@ function startGame(room, gameId) {
   Object.assign(room, {
     gusts: gameId === 'balance' ? makeGusts(g.duration) : null,
     nunchi: gameId === 'nunchi' ? { k: 1, win: null, log: [] } : null,
-    mg: gameId === 'mugung' ? { chants: [], open: false } : null,
     udSecret: 1 + Math.floor(Math.random() * 100),   // 업다운: 모두 같은 숫자 (서버만 앎)
     game: gameId, state: 'countdown', results: null, teamResults: null, goAt: null, endingSoon: false, zones, hurdles,
     seed: Math.floor(Math.random() * 2 ** 31),       // 색깔 맞추기: 모두 같은 문제를 풀도록 같은 번호를 나눠줌
-    startAt: now + COUNTDOWN_MS, endAt: g.duration ? now + COUNTDOWN_MS + g.duration : null,
+    startAt: now + COUNTDOWN_MS, endAt: null, relay: null, bak: null,
   });
+  let dur = g.duration;
+  if (gameId === 'relay') {               // 팀별 순서대로, 한 명당 150번 (마지막 주자 200번)
+    const teams = TEAMS.slice(0, room.teamCount).map((_, i) => {
+      const order = relayOrder(room, i);
+      if (!order.length) return null;
+      const legs = order.map((_, k) => k === order.length - 1 ? g.lastLeg : g.leg);
+      return { i, order, legs, idx: 0, taps: 0, sum: 0, fin: null, legStart: room.startAt, legTimes: {} };
+    }).filter(Boolean);
+    room.relay = { teams, dirty: true };
+    const most = Math.max(...teams.map(T => T.legs.reduce((a, b) => a + b, 0)), 1);
+    dur = Math.min(300000, Math.max(60000, Math.ceil(most / 6) * 1000 + 20000));   // 제일 긴 팀 기준 (1초에 6번쯤) + 여유
+  }
+  if (gameId === 'bak') {
+    room.bak = { target: room.bakTarget || g.target, throws: [],
+      teams: TEAMS.slice(0, room.teamCount).map((_, i) => ({ i, hits: 0, miss: 0, open: null })) };
+  }
+  room.endAt = dur ? room.startAt + dur : null;
   for (const p of room.players.values()) {
     Object.assign(p, { score: 0, finishedAt: null, claimAt: null, reaction: null, falseStart: false, stopMs: null, tripAt: 0, trips: 0,
-      cur: 0, pops: 0, bdone: 0, pumps: 0, ncall: null, nout: null, popped: false, taps: 0, mgT: gameId === 'mugung' ? [] : null, mgOut: null, inGame: isActive(p),
+      cur: 0, pops: 0, bdone: 0, pumps: 0, ncall: null, nout: null, popped: false, taps: 0, miss: 0, lastThrow: 0, inGame: isActive(p),
       ud: gameId === 'updown' ? { secret: room.udSecret, lo: 1, hi: 100, hist: [], lockUntil: 0 } : null });
     if (p.conn) sse(p.conn, 'you', youMsg(p));
   }
@@ -195,8 +276,10 @@ function startGame(room, gameId) {
         later(room, 4000, () => endGame(room));
       });
     } else {
-      later(room, g.duration + GRACE_MS, () => endGame(room));
+      later(room, (room.endAt - room.startAt) + GRACE_MS, () => endGame(room));
       if (gameId === 'tug') tugTick(room);
+      if (gameId === 'relay') { for (const T of room.relay.teams) T.legStart = Date.now(); relayTick(room); }
+      if (gameId === 'bak') bakTick(room);
     }
   });
   return true;
@@ -254,7 +337,7 @@ function rankKey(g, p) {
     case 'count': case 'hold': return -p.score;
     case 'balloon': return p.popped ? 1e9 : -p.score;                 // 터지면 탈락 (살아남은 사람 다음)
     case 'nunchi': return p.ncall ? p.ncall : p.nout ? 5000 : 9000;     // 성공(작은 번호부터) → 동시 탈락 → 끝까지 못 외침
-    case 'race': return p.mgOut != null ? 2e9 - p.score : p.finishedAt != null ? p.finishedAt : 1e9 - p.score;   // 무궁화 탈락은 맨 뒤
+    case 'race': return p.finishedAt != null ? p.finishedAt : 1e9 - p.score;
     case 'reaction': return p.falseStart ? 2e9 : (p.reaction ?? 1e9);
     case 'timing': return p.stopMs == null ? 1e9 : p.score;
   }
@@ -268,7 +351,6 @@ function label(g, p) {
     case 'balloon': return p.popped ? `💥 탈락 (${p.cur}번째에 펑)` : `🎈 ${p.score}번 불고 생존`;
     case 'nunchi': return p.ncall ? `${p.ncall}번 세이프` : p.nout ? `${p.nout}번 동시 탈락` : '끝까지 못 외침';
     case 'race':
-      if (p.mgOut != null) return `🚫 탈락 (${p.score}걸음)`;
       if (p.ud) return p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(1)}초 · ${p.ud.hist.length}번 만에 정답` : `못 맞힘 (정답 ${p.ud.secret})`;
       return (p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(2)}초 완주` : `${p.score} / ${g.goal}${g.unit === '칸' ? '칸' : ''}`)
       + (p.trips ? ` · 넘어짐 ${p.trips}번` : '');
@@ -288,7 +370,8 @@ function noRecord(g, p) {
     case 'timing': return p.stopMs == null;
     case 'nunchi': return !p.ncall;
     case 'balloon': return p.popped || p.score === 0;
-    case 'race': return p.finishedAt == null && p.score === 0 && p.mgOut == null;
+    case 'race': return p.finishedAt == null && p.score === 0;
+    case 'relay': case 'bak': return false;          // 팀 게임: 팀 순위대로 점수
     default: return p.score === 0;
   }
 }
@@ -327,57 +410,13 @@ function withRanks(list, keyOf) {       // 같은 기록은 같은 순위
   });
 }
 
-// ---------------- 무궁화 꽃이 피었습니다 판정 ----------------
-// 진행자 화면이 "구호 시작/끝" 시각을 알려줌. 구호가 나오는 동안 누른 건 한 걸음, 조용할 때 누르면 탈락.
-// 아직 진행자 소식이 안 온 구간의 터치는 보류했다가 소식이 오면 판정 (인터넷이 느려도 억울하지 않게)
-function mgJudge(room, p, final = false) {
-  const g = GAMES.mugung, ch = room.mg.chants;
-  let steps = 0, out = null, fin = null, ci = 0;
-  for (const t of p.mgT) {
-    while (ci < ch.length && ch[ci].e != null && t > ch[ci].e) ci++;
-    if (ci < ch.length) {
-      if (t >= ch[ci].s) { steps++; if (steps >= g.goal) { fin = t; break; } continue; }
-      out = t; break;                               // 구호와 구호 사이(술래가 보고 있을 때) 누름 → 탈락
-    }
-    const lastE = ch.length && ch[ch.length - 1].e;
-    if (final || (lastE != null && lastE !== false && t - lastE <= 1000)) out = t;   // 구호 끝나고 1초 안(다음 구호는 최소 1.2초 뒤) → 확실히 탈락
-    break;                                          // 아직 모름 → 보류
-  }
-  p.score = steps;
-  p.mgOut = out;
-  p.finishedAt = fin != null ? Math.max(fin, Math.round(g.goal / g.maxPerSec * 1000)) : null;
-}
-function mgInfo(room) {                            // 폰에 보내는 것: 술래 모양 + 탈락한 사람(걸음 수)
-  const lc = room.mg.chants[room.mg.chants.length - 1];
-  return { look: !room.mg.open, turnAt: lc && lc.e != null ? room.startAt + lc.e : null, out: Object.fromEntries([...room.players.values()].filter(q => q.mgOut != null).map(q => [q.id, q.score])), serverNow: Date.now() };
-}
-const mgSend = room => toAll(room, 'mg', mgInfo(room));
-function mgCheckEnd(room) {
-  const live = [...room.players.values()].filter(q => q.inGame && isActive(q));
-  if (live.length && live.every(q => q.finishedAt != null || q.mgOut != null)) endSoon(room, 1500);
-}
-function mgHostEvent(room, ev, t) {                 // 진행자 화면: 구호 시작(start) / 끝(end)
-  if (room.state !== 'playing' || room.game !== 'mugung' || !room.mg) return false;
-  const now = Date.now();
-  const rel = Math.round(Math.min(Math.max(Number(t) || now, now - 3000), now + 300) - room.startAt);
-  const ch = room.mg.chants, lastC = ch[ch.length - 1];
-  if (ev === 'start' && !room.mg.open) { ch.push({ s: Math.max(rel, lastC ? lastC.e : 0), e: null }); room.mg.open = true; }
-  else if (ev === 'end' && room.mg.open) { lastC.e = Math.max(lastC.s, rel); room.mg.open = false; }
-  else return false;
-  for (const q of room.players.values()) if (q.inGame && q.mgT) mgJudge(room, q);
-  mgSend(room);
-  mgCheckEnd(room);
-  room.dirty = true;
-  return true;
-}
-
 function endGame(room) {
   if (room.state !== 'playing') return;
   if (room.nunchi && room.nunchi.win) nunchiResolve(room);   // 판정 중이던 번호는 마저 판정
-  if (room.mg) for (const q of room.players.values()) if (q.inGame && q.mgT) mgJudge(room, q, true);   // 보류된 터치 마저 판정
   clearTimers(room);
   room.state = 'result';
   const g = GAMES[room.game];
+  if (g.type === 'relay' || g.type === 'bak') { teamGameResults(room, g); return; }
   const sorted = [...room.players.values()].filter(p => p.inGame).sort((a, b) => rankKey(g, a) - rankKey(g, b));
   room.results = withRanks(sorted, p => rankKey(g, p)).map(({ x: p, rank }) =>
     ({ id: p.id, name: p.name, ...look(p), rank, score: p.score, label: label(g, p) }));
@@ -395,6 +434,45 @@ function endGame(room) {
     }).filter(Boolean).sort((a, b) => lowerBetter(g) ? a.avg - b.avg : b.avg - a.avg);
     room.teamResults = withRanks(teams, t => t.avg).map(({ x, rank }) => ({ ...x, rank }));
   }
+  if (room.tour) addTourPoints(room, sorted);
+  toHost(room, 'scores', scoreList(room));
+  toAll(room, 'state', stateMsg(room));
+}
+
+// 이어달리기·박 터트리기: 팀 기록으로 팀 순위, 개인은 팀 순위 → 팀 안에서 기여도 순
+function teamGameResults(room, g) {
+  const relay = g.type === 'relay';
+  const teamsSrc = relay ? room.relay.teams : room.bak.teams.filter(T => relayMembersAny(room, T.i));
+  const B = room.bak;
+  const val = T => relay ? (T.fin != null ? T.fin : 1e9 - T.sum / T.legs.reduce((a, b) => a + b, 0) * 1e6)
+                         : (T.open != null ? T.open : 1e9 - T.hits * 1000 + T.miss * 0.001);
+  const tlabel = T => relay
+    ? (T.fin != null ? `${(T.fin / 1000).toFixed(2)}초 완주` : `${Math.round(T.sum / T.legs.reduce((a, b) => a + b, 0) * 100)}% 지점 (${T.idx + 1}번 주자)`)
+    : (T.open != null ? `${(T.open / 1000).toFixed(1)}초에 박 열림! 🎊` : `${T.hits} / ${B.target}번 맞힘`);
+  const ranked = withRanks([...teamsSrc].sort((a, b) => val(a) - val(b)), val);
+  const trank = new Map(ranked.map(({ x, rank }) => [x.i, rank]));
+  const pval = p => {                       // 팀 안 순위: 이어달리기 = 구간 기록(빠를수록), 박 = 맞힌 수
+    if (relay) { const T = room.relay.teams.find(x => x.i === p.team); const lt = T && T.legTimes[p.id];
+      return lt != null ? lt / Math.max(1, T.legs[T.order.indexOf(p.id)] || g.leg) : 1e6 - p.score; }
+    return -(p.score * 100) + (p.miss || 0);
+  };
+  const plabel = p => {
+    if (relay) { const T = room.relay.teams.find(x => x.i === p.team); const lt = T && T.legTimes[p.id];
+      if (lt != null) return `구간 ${(lt / 1000).toFixed(1)}초`;
+      if (leftGame(p)) return `중간에 나갔어요${p.score ? ` (${p.score}번)` : ''}`;
+      return p.score ? `${p.score}번 누름 (달리는 중)` : '차례가 안 왔어요'; }
+    return `${p.score}번 맞힘${p.miss ? ` · 빗나감 ${p.miss}` : ''}`;
+  };
+  const sorted = [...room.players.values()].filter(p => p.inGame)
+    .sort((a, b) => (trank.get(a.team) ?? 99) - (trank.get(b.team) ?? 99) || pval(a) - pval(b));
+  room.results = withRanks(sorted, p => (trank.get(p.team) ?? 99) * 1e9 + pval(p)).map(({ x: p, rank }) =>
+    ({ id: p.id, name: p.name, ...look(p), rank, score: p.score, label: plabel(p) }));
+  room.teamResults = ranked.map(({ x: T, rank }) => {
+    const mem = sorted.filter(p => p.team === T.i);
+    const best = [...mem].sort((a, b) => pval(a) - pval(b))[0];
+    return { i: T.i, n: teamName(room, T.i), c: TEAMS[T.i].c, e: TEAMS[T.i].e, avg: val(T), label: tlabel(T), members: mem.length, rank,
+      mvp: best ? { name: best.name, animal: best.animal, hex: best.hex, label: plabel(best) } : null };
+  });
   if (room.tour) addTourPoints(room, sorted);
   toHost(room, 'scores', scoreList(room));
   toAll(room, 'state', stateMsg(room));
@@ -482,6 +560,39 @@ function handleInput(room, p, body) {
   const now = Date.now();
   const g = GAMES[room.game];
 
+  if (g.type === 'relay') {               // 지금 달리는 주자만 셀 수 있음
+    const T = room.relay && room.relay.teams.find(x => x.i === p.team);
+    if (!T || T.fin != null || T.order[T.idx] !== p.id || body.kind !== 'relay') return;
+    const n = Math.max(0, Math.min(40, Math.floor(Number(body.n) || 0)));
+    const cap = Math.floor((now - T.legStart) / 1000 * g.maxPerSec) + g.maxPerSec - T.taps;
+    const need = T.legs[T.idx] - T.taps;
+    const add = Math.max(0, Math.min(n, cap, need));
+    T.taps += add; T.sum += add; p.score += add;
+    if (T.taps >= T.legs[T.idx]) {        // 바톤터치!
+      T.legTimes[p.id] = now - T.legStart;
+      T.idx++; T.taps = 0; T.legStart = now;
+      if (T.idx >= T.order.length) {
+        T.fin = now - room.startAt;
+        if (room.relay.teams.every(x => x.fin != null)) endSoon(room, 2000);
+      }
+    }
+    room.relay.dirty = true;
+    return;
+  }
+  if (g.type === 'bak') {                 // 콩주머니 던지기 (맞음/빗나감은 폰에서 타이밍으로 판정)
+    const B = room.bak, T = B && B.teams.find(x => x.i === p.team);
+    if (!T || T.open != null || body.kind !== 'bak' || now - (p.lastThrow || 0) < g.cool) return;
+    p.lastThrow = now;
+    const hit = !!body.hit;
+    if (hit) { T.hits++; p.score++; } else { T.miss++; p.miss = (p.miss || 0) + 1; }
+    B.throws.push({ t: T.i, h: hit ? 1 : 0, d: Number(body.d) < 0 ? -1 : 1, a: p.animal, c: p.hex, id: p.id });
+    if (T.hits >= B.target && T.open == null) {
+      T.open = now - room.startAt;      // 박이 열림!
+      if (B.teams.filter(x => relayMembersAny(room, x.i)).every(x => x.open != null)) endSoon(room, 2500);
+    }
+    return;
+  }
+
   if (g.type === 'reaction') {
     if (p.reaction != null || p.falseStart) return;
     const ms = Math.round(Number(body.ms));
@@ -547,25 +658,6 @@ function handleInput(room, p, body) {
       const allDone = [...room.players.values()].every(q => !q.inGame || !isActive(q) || q.finishedAt != null);
       if (allDone) endSoon(room, 1200);
     }
-    return;
-  }
-  if (room.game === 'mugung') {         // 무궁화: 폰은 누른 순간(서버 시각)만 보냄 → 진행자 화면의 구호 시간과 비교해 서버가 판정
-    if (body.kind !== 'mg' || !room.mg || p.finishedAt != null || p.mgOut != null) return;
-    const el2 = Math.max(0, Math.min(now, room.endAt) - room.startAt);
-    const cap = Math.floor((el2 / 1000) * g.maxPerSec) + g.maxPerSec;
-    const list = Array.isArray(body.times) ? body.times.slice(0, 60) : [];
-    let last = p.mgT.length ? p.mgT[p.mgT.length - 1] : -1;
-    for (const x of list) {
-      const t = Math.round(Number(x));
-      if (!Number.isFinite(t) || t < 0 || t <= last || t > el2 + 1500 || p.mgT.length >= cap) continue;
-      p.mgT.push(t); last = t;
-    }
-    p.taps = p.mgT.length;
-    const wasOut = p.mgOut != null;
-    mgJudge(room, p);
-    if (!wasOut && p.mgOut != null) mgSend(room);
-    mgCheckEnd(room);
-    room.dirty = true;
     return;
   }
   if (body.kind === 'trip') {           // 허들에 걸려 넘어짐 (진행자 화면에 표시)
@@ -834,6 +926,20 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, youMsg(pl));
     }
 
+    if (p === '/api/relayorder') {        // 이어달리기 순서 정하기 (팀장만, 게임 설명 화면에서)
+      const b = await readBody(req);
+      const room = rooms.get(String(b.r));
+      const pl = room && room.players.get(b.pid);
+      if (!pl || room.mode !== 'team' || pl.team == null) return json(res, 404, { error: '팀을 찾을 수 없어요.' });
+      const lead = teamLeader(room, pl.team);
+      if (!lead || lead.id !== pl.id) return json(res, 403, { error: '순서는 팀장만 정할 수 있어요.' });
+      if (room.game !== 'relay' || room.state !== 'intro') return json(res, 409, { error: '지금은 순서를 바꿀 수 없어요.' });
+      const cur = relayOrder(room, pl.team), want = Array.isArray(b.order) ? b.order.map(String) : [];
+      if (want.length !== cur.length || !want.every(id => cur.includes(id))) return json(res, 400, { error: '팀원이 바뀌었어요. 다시 시도해 주세요.' });
+      room.relayOrders = room.relayOrders || {}; room.relayOrders[pl.team] = want;
+      toAll(room, 'state', stateMsg(room));
+      return json(res, 200, { ok: true });
+    }
     if (p === '/api/teamname') {          // 팀 이름 바꾸기 (팀장만, 대기실에서)
       const b = await readBody(req);
       const room = rooms.get(String(b.r));
@@ -877,7 +983,11 @@ const server = http.createServer(async (req, res) => {
       if (b.action === 'shuffle' && room.mode === 'team') { shuffleTeams(room); return json(res, 200, { ok: true }); }
       if (b.action === 'next') return json(res, nextTourGame(room, b.skipIntro) ? 200 : 400, { ok: true });
       if (b.action === 'lobby') { backToLobby(room); return json(res, 200, { ok: true }); }
-      if (b.action === 'mg') return json(res, mgHostEvent(room, b.ev, b.t) ? 200 : 400, { ok: true });
+      if (b.action === 'bakTarget') {        // 박 터트리기: 몇 번 맞혀야 열리는지 (게임 설명 화면에서)
+        const n = Math.round(Number(b.n));
+        if (![10, 20, 30, 40, 50].includes(n) || room.state === 'playing' || room.state === 'countdown') return json(res, 400, { error: 'n' });
+        room.bakTarget = n; toAll(room, 'state', stateMsg(room)); return json(res, 200, { ok: true });
+      }
       if (b.action === 'kick') {
         const pl = room.players.get(b.pid);
         if (pl) { room.players.delete(b.pid); if (pl.conn) { sse(pl.conn, 'kicked', {}); pl.conn.end(); } }
