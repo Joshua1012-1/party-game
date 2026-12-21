@@ -204,6 +204,25 @@
   #bkBag.gone { visibility:hidden; }
   #bkTip { font-size:16px; font-weight:800; color:var(--dim); min-height:1.3em; }
   #bkTip.hit { color:#2ee59d; } #bkTip.miss { color:#ff6b6b; }
+  /* 단체줄넘기 */
+  #jump { justify-content:flex-start; padding:max(50px, env(safe-area-inset-top)) 8px max(12px, env(safe-area-inset-bottom)); gap:8px; }
+  #jrOthers { display:flex; flex-wrap:wrap; gap:5px; justify-content:center; font-size:13px; font-weight:700; min-height:1em; }
+  #jrOthers span { background:var(--card); border-radius:99px; padding:3px 9px; border:2px solid var(--c); }
+  #jrScene { width:100%; max-width:520px; border-radius:18px; overflow:hidden; }
+  #jrBtn { flex:1; width:100%; max-width:520px; min-height:120px; border:none; border-radius:26px; font:inherit; font-size:36px; font-weight:900;
+           background:#2b2843; color:var(--dim); touch-action:none; }
+  #jrBtn.go { background:var(--accent); color:#1a1300; box-shadow:0 8px 0 #0007; } #jrBtn.go:active { transform:translateY(4px); box-shadow:0 3px 0 #0007; }
+  #jrBtn.enter { background:#2ee59d; color:#062; box-shadow:0 8px 0 #0007; }
+  #jrTip { font-size:15px; color:var(--dim); min-height:1.3em; text-align:center; }
+  /* 달려달려 */
+  #dash { padding:0; touch-action:none; }
+  #dsCv { position:absolute; inset:0; width:100%; height:100%; }
+  #dsHud { position:absolute; top:max(14px, env(safe-area-inset-top)); left:50%; transform:translateX(-50%); white-space:nowrap; font-size:20px; font-weight:900; color:#5a3a00; background:#fff6c8cc; border-radius:12px; padding:4px 10px; }
+  #dsHud b { font-variant-numeric:tabular-nums; }
+  #dash .timer { color:#5a3a00; }
+  #dsMsg { position:absolute; left:0; right:0; top:38%; text-align:center; font-size:34px; font-weight:900; color:#fff; text-shadow:0 3px 8px #000a; pointer-events:none; }
+  #dsArrows { position:absolute; left:0; right:0; bottom:max(14px, env(safe-area-inset-bottom)); display:flex; justify-content:space-between; padding:0 16px; pointer-events:none; }
+  #dsArrows span { font-size:17px; font-weight:900; color:#5a3a00; background:#fff6c8aa; border-radius:12px; padding:6px 12px; }
   /* 업다운 */
   #updown { justify-content:flex-start; padding-top:max(58px, env(safe-area-inset-top)); gap:8px; }
   #uRange { font-size:20px; font-weight:700; color:var(--dim); }
@@ -439,6 +458,22 @@
   </div>
 </section>
 
+<section id="jump" class="view">
+  <div class="timer"></div>
+  <div id="jrOthers"></div>
+  <div id="jrScene"></div>
+  <button id="jrBtn" disabled>잠깐만요</button>
+  <div id="jrTip"></div>
+</section>
+
+<section id="dash" class="view">
+  <canvas id="dsCv"></canvas>
+  <div class="timer"></div>
+  <div id="dsHud">⏱ <b id="dsT">0.0</b>초</div>
+  <div id="dsMsg"></div>
+  <div id="dsArrows"><span>◀ 왼쪽</span><span>오른쪽 ▶</span></div>
+</section>
+
 <section id="updown" class="view">
   <div class="timer"></div>
   <div id="uRange">1 ~ 100</div>
@@ -579,15 +614,15 @@ let react = { phase:'wait', t0:0, sent:false };
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타! 👆', reaction:'초록색이 되면 터치! ⚡',
   rub:'손가락을 대고 좌우로 문질러! 👉👈', color:'글자 말고 네모 색깔을 골라! 🎨', tensec:'속으로 10초를 세고 멈춰! ⏱️', gauge:'꾹 누르면 올라가고, 떼면 내려가요! 📊',
   numbers:'1 → 16, 그다음 16 → 1! 🔢', hurdle:'평지는 달려! 허들은 점프! 🏃‍♂️',
-  tug:'다 같이 연타! 밧줄을 당겨요 🪢', balloon:'누르면 커져요! 터지면 탈락 🎈', updown:'1~100 숫자를 맞혀요! 🔼', relay:'내 차례가 오면 연타! 🏃', bak:'동그라미에 맞춰 던져요! 🎊', nunchi:'번호를 혼자 외치면 세이프! 👀', balance:'폰을 평평하게! ⚖️' };
+  tug:'다 같이 연타! 밧줄을 당겨요 🪢', balloon:'누르면 커져요! 터지면 탈락 🎈', updown:'1~100 숫자를 맞혀요! 🔼', relay:'내 차례가 오면 연타! 🏃', jump:'다 같이 들어가서 점프! 🪢', dash:'왼쪽·오른쪽으로 길을 따라가요! 🏃‍♂️', bak:'동그라미에 맞춰 던져요! 🎊', nunchi:'번호를 혼자 외치면 세이프! 👀', balance:'폰을 평평하게! ⚖️' };
 const VIEW = { shake:'shake', tap:'tap', reaction:'reaction', rub:'rub', color:'colorgame', tensec:'tensec', gauge:'gauge', numbers:'numbers', hurdle:'hurdle',
-  tug:'tug', balloon:'balloon', nunchi:'nunchi', balance:'balance', updown:'updown', relay:'relay', bak:'bak' };
+  tug:'tug', balloon:'balloon', nunchi:'nunchi', balance:'balance', updown:'updown', relay:'relay', bak:'bak', jump:'jump', dash:'dash' };
 const pidKey = () => 'pg_pid_' + code;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function show(id) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
-  $('#meTag').classList.toggle('on', !!me && ['countdown', 'shake', 'tap', 'reaction', 'rub', 'colorgame', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'relay', 'bak'].includes(id));
+  $('#meTag').classList.toggle('on', !!me && ['countdown', 'shake', 'tap', 'reaction', 'rub', 'colorgame', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'relay', 'bak', 'jump', 'dash'].includes(id));
   $('#muteBtn').hidden = !['wait', 'result', 'final', 'intro'].includes(id);   // 게임 중에는 실수로 눌리지 않게 숨김
   if (id === 'join') refreshTaken();
 }
@@ -679,11 +714,12 @@ function updatePick() {
 }
 
 // 입장 화면이 보이는 동안 2.5초마다 다른 사람이 고른 동물/색을 새로 받아온다
+let modeKicked = false;          // 진행자가 방식을 바꿔서 나가진 경우: 안내 문구를 그대로 둬요
 async function refreshTaken() {
   if (!code || !$('#join').classList.contains('on')) return;
   try {
     const r = await fetch(`/api/taken?r=${code}&pid=${sessionStorage.getItem(pidKey()) || ''}`, { cache:'no-store' });
-    if (r.status === 404) { $('#err').textContent = '방을 찾을 수 없어요. 진행자 화면의 QR을 다시 찍어주세요.'; return; }
+    if (r.status === 404) { if (!modeKicked) $('#err').textContent = '방을 찾을 수 없어요. 진행자 화면의 QR을 다시 찍어주세요.'; $('#joinBtn').disabled = true; return; }
     taken = await r.json();
     updatePick();
     if (taken.count >= taken.max) $('#err').textContent = `인원이 가득 찼어요. (최대 ${taken.max}명)`;
@@ -799,8 +835,14 @@ function connect() {
   es.addEventListener('tug', e => tugUpdate(JSON.parse(e.data)));
   es.addEventListener('nunchi', e => nunchiUpdate(JSON.parse(e.data)));
   es.addEventListener('relay', e => { const m = JSON.parse(e.data); if (st.relay) st.relay.info = m; if (st.state === 'playing' && st.game === 'relay') relayView(); });
+  es.addEventListener('jr', e => { st.jr = JSON.parse(e.data); if (st.state === 'playing' && st.game === 'jump') jumpView(); });
   es.addEventListener('bak', e => { const m = JSON.parse(e.data); if (st.bak) st.bak.info = m; if (st.state === 'playing' && st.game === 'bak') bakUpdate(m); });
-  es.addEventListener('kicked', () => { es.close(); es = null; me = null; sessionStorage.removeItem(pidKey()); show('join'); $('#joinBtn').disabled = false; $('#err').textContent = '진행자가 내보냈어요.'; });
+  es.addEventListener('kicked', e => {
+    const why = (() => { try { return JSON.parse(e.data).reason; } catch (_) { return null; } })();
+    es.close(); es = null; me = null; sessionStorage.removeItem(pidKey()); show('join');
+    if (why === 'mode') { modeKicked = true; clearTimeout(reconnectTimer); $('#joinBtn').disabled = true; $('#err').textContent = '진행자가 게임 방식(개인전/팀전)을 바꿨어요. 진행자 화면의 새 QR을 다시 찍어주세요 📷'; }
+    else { $('#joinBtn').disabled = false; $('#err').textContent = '진행자가 내보냈어요.'; }
+  });
 }
 async function scheduleReconnect() {
   clearTimeout(reconnectTimer);
@@ -917,6 +959,8 @@ function onState(s) {
     if (st.game === 'updown') { updownUi(); show('updown'); }
     if (st.game === 'relay') { show('relay'); relayView(); }
     if (st.game === 'bak') { show('bak'); bakView(); }
+    if (st.game === 'jump') { show('jump'); jumpView(); }
+    if (st.game === 'dash') { show('dash'); dashStart(); }
     if (st.game === 'nunchi') { if (st.nunchi) nunchiUpdate(st.nunchi, true); else nunchiUi(); show('nunchi'); }
     if (st.game === 'balance') { balanceUi(true); show('balance'); }
     return;
@@ -1148,6 +1192,8 @@ function resetNewGames(s) {
   $('#bMsg').textContent = '화면을 누르면 풍선이 커져요!'; $('#bMsg').className = '';
   Object.assign(ud, { lo: 1, hi: 100, hist: [], typed: '', lockUntil: 0, done: false, busy: false });
   Object.assign(rl, { view: null, key: '', leg: -1, taps: 0, pending: 0, last: 0, wasNext: false, wasMine: false });
+  Object.assign(jr, { view: null, team: null, last: 0 });
+  Object.assign(ds, { dir: 1, x: 0.5, dead: false, ms: 0, sent: -1, sentDead: false, lastT: null, road: null });
   Object.assign(bk, { scene: null, team: null, lastThrow: 0, gone: 0, phase: Math.random(), opened: false, hits: 0 });
   $('#uPad').classList.remove('locked'); $('#uPad .ok').textContent = '확인';
   Object.assign(nn, { k: 1, sent: null, log: [], safe: 0, out: 0, left: 0 });
@@ -1305,6 +1351,110 @@ $('#rlZone').addEventListener('pointerdown', e => {
   $('#rlBig').textContent = `${rl.taps} / ${need}`;
   if (rl.taps >= need) { $('#rlSub').textContent = '바톤 터치! 🙌'; vibrate(150); SND.fx.finish(); flush(); }
   else SND.fx.step && SND.fx.step(rl.taps / need);
+});
+
+// ---------------- 단체줄넘기 ----------------
+const jr = { view: null, team: null, last: 0 };
+function jrRow() { return st.jr && st.jr.t ? st.jr.t.find(x => x[0] === me.team) : null; }
+function jumpView() {
+  if (!st.teams || me.team == null) return;
+  const T = st.teams[me.team], row = jrRow();
+  if (!jr.view || jr.team !== me.team || !$('#jrScene').firstChild) {
+    jr.team = me.team;
+    jr.view = TG.jrMount($('#jrScene'), { c: T.c, e: T.e, n: T.n }, { me: me.id, clock: serverNow, startAt: () => st.startAt, onPass: () => { SND.fx.tick && SND.fx.tick(); } });
+  }
+  if (row) jr.view.update(row);
+  $('#jrOthers').innerHTML = (st.jr ? st.jr.t : []).filter(x => x[0] !== me.team && st.teams[x[0]]).map(x => { const O = st.teams[x[0]]; return `<span style="--c:${O.c}">${O.e} ${x[3]}번</span>`; }).join('');
+  const b = $('#jrBtn'), tip = $('#jrTip');
+  const mine = row && row[6] ? row[6].find(m => m[0] === me.id) : null, inside = mine && mine[4];
+  if (!row || !playing('jump')) { b.disabled = true; b.className = ''; b.textContent = '잠깐만요'; return; }
+  if (row[1] === 'enter') {
+    b.disabled = !!inside; b.className = inside ? '' : 'enter';
+    b.textContent = inside ? '들어왔어요! 기다려요' : '줄 안으로 들어가기 🏃';
+    tip.textContent = inside ? '팀원이 모두 들어오면 줄이 돌아가요' : '눌러서 줄 안으로 들어가요!';
+  } else if (row[1] === 'pause') {
+    b.disabled = true; b.className = ''; b.textContent = '💥 걸렸어요!'; tip.textContent = '2초 뒤에 다시 돌려요';
+  } else { b.disabled = false; b.className = 'go'; b.textContent = '점프! 🦘'; tip.textContent = '줄이 발밑에 오기 직전에 눌러요'; }
+}
+$('#jrBtn').addEventListener('pointerdown', async e => {
+  e.preventDefault();
+  const row = jrRow(); if (!row || !playing('jump') || timeLeft() <= 0) return;
+  if (row[1] === 'enter') { $('#jrBtn').disabled = true; try { await post('/api/input', { r:code, pid:me.id, kind:'jin' }, 5000); } catch (_) { $('#jrBtn').disabled = false; } return; }
+  if (row[1] !== 'run') return;
+  const now = performance.now(); if (now - jr.last < 160) return; jr.last = now;
+  const t = Math.round(serverNow());
+  jr.view && jr.view.jump(t); vibrate(25); SND.fx.step && SND.fx.step(0.5);
+  try { await post('/api/input', { r:code, pid:me.id, kind:'jump', t }, 5000); } catch (_) {}
+});
+
+// ---------------- 달려달려: 다가오는 길을 따라 왼쪽/오른쪽 (멈출 수 없어요) ----------------
+const ds = { dir: 1, x: 0.5, dead: false, ms: 0, sent: -1, sentDead: false, lastT: null, road: null, raf: 0, sand: null };
+const DS = { side: 0.34, yMe: 0.8, r: 0.034 };          // 옆으로 가는 빠르기(화면 폭/초), 내 위치(화면 높이 비율), 내 크기
+function dsRoad() {                                     // 모두 같은 길 (판마다 바뀜)
+  if (ds.road && ds.road.seed === st.seed) return ds.road;
+  const r = seededRandom((st.seed ^ 0x2545f491) >>> 0), p1 = r() * 6.28, p2 = r() * 6.28;
+  const w = d => Math.max(0.15, 0.78 - d * 0.0115);      // 처음엔 넓게 (0.78) → 점점 좁게 (최소 0.15)
+  const c = d => { const k = Math.min(1, d / 3), ww = w(d); const v = 0.5 + k * (0.17 * Math.sin(0.7 * d + p1) + 0.07 * Math.sin(1.7 * d + p2)); return Math.min(1 - ww / 2 - 0.03, Math.max(ww / 2 + 0.03, v)); };
+  return ds.road = { seed: st.seed, c, w };
+}
+const dsDist = t => 0.55 * t + 0.006 * t * t;           // 지금까지 달린 거리 (화면 높이 단위), 점점 빨라짐
+function dashStart() { dsRoad(); if (!ds.raf) ds.raf = requestAnimationFrame(dashFrame); }
+function dashSand(W, H) {
+  if (ds.sand && ds.sand.width === W && ds.sand.height === H) return ds.sand;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = '#f2c447'; g.fillRect(0, 0, W, H);
+  const r = seededRandom(7);
+  for (let i = 0; i < W * H / 60; i++) { g.fillStyle = r() < .5 ? '#e7b23a' : '#f8d662'; g.fillRect(r() * W, r() * H, 2, 2); }
+  return ds.sand = c;
+}
+function dashFrame(ts) {
+  if (!$('#dash').classList.contains('on')) { ds.raf = 0; return; }
+  ds.raf = requestAnimationFrame(dashFrame);
+  const cv = $('#dsCv'), dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
+  if (!W || !H) return;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const g = cv.getContext('2d'), R = dsRoad();
+  const t = Math.max(0, (serverNow() - st.startAt) / 1000), run = playing('dash') && serverNow() >= st.startAt && timeLeft() > 0;
+  const dt = ds.lastT == null ? 0 : Math.min(0.05, (ts - ds.lastT) / 1000); ds.lastT = ts;
+  const dMe = dsDist(t);
+  if (run && !ds.dead) {
+    ds.x += ds.dir * DS.side * dt * (H / W > 1.2 ? 1 : W / H * 0.8);   // 가로 화면이면 조금 느리게
+    ds.ms = t * 1000;
+    const half = R.w(dMe) / 2, off = Math.abs(ds.x - R.c(dMe));
+    if (off > half - DS.r * 0.6 || ds.x < 0.02 || ds.x > 0.98) {      // 길을 벗어남!
+      ds.dead = true; SND.fx.pop && SND.fx.pop(); vibrate([120, 60, 260]); flush();
+    }
+  }
+  // 그리기: 모래 + 길(조금 밝게) + 길 가장자리 선 + 테두리 + 나
+  g.drawImage(dashSand(W, H), 0, 0);
+  const rowsY = [], step = Math.max(4, Math.round(H / 140));
+  for (let y = -step; y <= H + step; y += step) rowsY.push(y);
+  const at = y => dMe + (DS.yMe * H - y) / H;
+  g.beginPath();
+  rowsY.forEach((y, i) => { const d = at(y), x = (R.c(d) - R.w(d) / 2) * W; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+  for (let i = rowsY.length - 1; i >= 0; i--) { const y = rowsY[i], d = at(y); g.lineTo((R.c(d) + R.w(d) / 2) * W, y); }
+  g.closePath(); g.fillStyle = '#ffe58a88'; g.fill();
+  g.lineWidth = Math.max(2, 2.4 * dpr); g.strokeStyle = '#4a2a06';
+  for (const side of [-1, 1]) { g.beginPath(); rowsY.forEach((y, i) => { const d = at(y), x = (R.c(d) + side * R.w(d) / 2) * W; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); }
+  g.setLineDash([10 * dpr, 6 * dpr]); g.lineWidth = 6 * dpr; g.strokeStyle = '#e48a12'; g.strokeRect(8 * dpr, 8 * dpr, W - 16 * dpr, H - 16 * dpr); g.setLineDash([]);
+  const px = ds.x * W, py = DS.yMe * H, pr = DS.r * Math.min(W, H) * 1.3;
+  g.fillStyle = '#0003'; g.beginPath(); g.ellipse(px, py + pr * 0.9, pr * 0.9, pr * 0.3, 0, 0, 7); g.fill();
+  const grd = g.createRadialGradient(px - pr * .35, py - pr * .4, pr * .1, px, py, pr);
+  grd.addColorStop(0, ds.dead ? '#ff9a9a' : '#7fc4ff'); grd.addColorStop(1, ds.dead ? '#b3203d' : '#1f6fd6');
+  g.fillStyle = grd; g.beginPath(); g.arc(px, py, pr, 0, 7); g.fill();
+  g.lineWidth = 2 * dpr; g.strokeStyle = '#0b2f63'; g.stroke();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(px + ds.dir * pr * .3, py - pr * .15, pr * .22, 0, 7); g.fill();
+  g.fillStyle = '#ff9db0'; g.beginPath(); g.arc(px + ds.dir * pr * .05, py + pr * .35, pr * .14, 0, 7); g.fill();
+  setTxt($('#dsT'), (ds.ms / 1000).toFixed(1));
+  const msg = !playing('dash') ? '' : serverNow() < st.startAt ? '준비…' : ds.dead ? `💥 길을 벗어났어요!<br><small style="font-size:20px">${(ds.ms / 1000).toFixed(1)}초 버팀</small>` : timeLeft() <= 0 ? '🏁 끝까지 달렸어요!' : '';
+  if ($('#dsMsg').innerHTML !== msg) $('#dsMsg').innerHTML = msg;
+}
+$('#dash').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (!playing('dash') || ds.dead) return;
+  const r = $('#dash').getBoundingClientRect();
+  ds.dir = e.clientX < r.left + r.width / 2 ? -1 : 1;     // 왼쪽 반 → 계속 왼쪽, 오른쪽 반 → 계속 오른쪽
+  vibrate(10);
 });
 
 // ---------------- 박 터트리기 ----------------
@@ -1790,6 +1940,11 @@ async function flush() {
   if (!sending && me && ho && Math.round(ho.hold) !== ho.sent) {
     const ms = Math.round(ho.hold); sending = true;
     try { await post('/api/input', { r:code, pid:me.id, kind:'hold', ms }, 5000); ho.sent = ms; } catch (_) {}
+    sending = false; return;
+  }
+  if (!sending && me && playing('dash') && (ds.ms - ds.sent >= 300 || (ds.dead && !ds.sentDead))) {   // 달려달려: 버틴 시간
+    const b = { r:code, pid:me.id, kind:'run', ms: Math.round(ds.ms), dead: ds.dead }; sending = true;
+    try { await post('/api/input', b, 5000); ds.sent = b.ms; if (b.dead) ds.sentDead = true; } catch (_) {}
     sending = false; return;
   }
   if (!sending && me && playing('relay') && rl.pending > 0) {               // 이어달리기: 내 구간 연타

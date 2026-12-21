@@ -195,5 +195,82 @@
     setTimeout(() => bag.remove(), dur + 200);
   }
 
-  root.TG = { relayMount, bakScene, bakSet, bakThrow, pointAt };
+  // ================= 단체줄넘기 =================
+  // 서버와 같은 규칙: 한 바퀴 시간은 게임 시간이 갈수록 짧아짐 (1.5초 → 0.62초)
+  const jrPeriod = el => Math.max(620, 1500 - el * 0.016);
+  function jrGround(ropeStart, startAt, now) {     // 지금 바퀴의 시작(줄이 바닥) 과 다음 바닥 시각
+    let a = ropeStart, b = a + jrPeriod(a - startAt), guard = 0;
+    while (now >= b && guard++ < 400) { a = b; b = a + jrPeriod(a - startAt); }
+    return [a, b];
+  }
+  // box: 그릴 곳, T: {c,e,n}, opts: { me, clock(): 서버 시각, startAt, onPass() }
+  function jrMount(box, T, opts) {
+    injectCss();
+    const W2 = 420, H2 = 300, HY = 150, FEET = 222;
+    box.innerHTML = `<svg viewBox="0 0 ${W2} ${H2}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">
+      <rect x="0" y="${FEET + 8}" width="${W2}" height="${H2 - FEET}" fill="#3c6e3a"/><rect x="0" y="0" width="${W2}" height="${FEET + 8}" fill="#1b1838"/>
+      <text x="${W2 / 2}" y="44" text-anchor="middle" font-size="40" font-weight="900" fill="#ffd23f" class="jr-cnt">0</text>
+      <text x="${W2 / 2}" y="68" text-anchor="middle" font-size="15" fill="#ffffffaa" class="jr-sub"></text>
+      <path class="jr-back" fill="none" stroke="${T.c}" stroke-width="5" stroke-linecap="round"/>
+      <g class="jr-mem"></g>
+      <path class="jr-front" fill="none" stroke="${T.c}" stroke-width="6" stroke-linecap="round"/>
+      <text x="20" y="${HY + 60}" font-size="54">🧍</text><text x="${W2 - 66}" y="${HY + 60}" font-size="54">🧍</text>
+      <circle cx="40" cy="${HY}" r="6" fill="#fff"/><circle cx="${W2 - 40}" cy="${HY}" r="6" fill="#fff"/>
+      <g class="jr-fail" opacity="0"><rect x="40" y="96" width="${W2 - 80}" height="44" rx="12" fill="#b3203d"/><text x="${W2 / 2}" y="126" text-anchor="middle" font-size="20" font-weight="900" fill="#fff" class="jr-failt"></text></g>
+      <text x="${W2 / 2}" y="${H2 - 14}" text-anchor="middle" font-size="18" font-weight="900" fill="#fff">${T.e} ${esc(T.n)}</text></svg>`;
+    const q = c => box.querySelector(c);
+    const back = q('.jr-back'), front = q('.jr-front'), gMem = q('.jr-mem'), cnt = q('.jr-cnt'), sub = q('.jr-sub'), fail = q('.jr-fail'), failt = q('.jr-failt');
+    let row = null, mem = [], els = new Map(), alive = true, lastA = null, myJump = 0;
+    function layout() {
+      const ids = mem.map(m => m[0]).join(',');
+      if (layout.k === ids) return; layout.k = ids;
+      gMem.innerHTML = ''; els.clear();
+      mem.forEach(m => {
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.innerHTML = `<circle r="17" fill="${m[3]}" stroke="${opts.me === m[0] ? '#ffd23f' : '#fff'}" stroke-width="${opts.me === m[0] ? 4 : 2}"/>` +
+          `<text text-anchor="middle" dy="7" font-size="20">${emo(m[2])}</text><text text-anchor="middle" dy="34" font-size="11" fill="#fff">${esc(m[1]).slice(0, 5)}</text>`;
+        gMem.appendChild(g); els.set(m[0], g);
+      });
+    }
+    function update(r) {                            // r = [팀, 상태, 줄 시작, 넘은 수, 최고, 실패, 팀원들]
+      row = r; if (r[6]) { mem = r[6]; layout(); }
+      cnt.textContent = r[3] + '번';
+      sub.textContent = r[1] === 'enter' ? `줄 안으로 들어와요 (${mem.filter(m => m[4]).length}/${mem.length}명)` : `최고 연속 ${r[4]}번`;
+    }
+    function frame() {
+      if (!alive || !box.isConnected) { alive = false; return; }
+      requestAnimationFrame(frame);
+      if (!row) return;
+      const now = opts.clock(), st = row[1];
+      let ph = 0;
+      if (st === 'run' && row[2] && now >= row[2]) {
+        const [a, b] = jrGround(row[2], opts.startAt(), now);
+        ph = (now - a) / (b - a);
+        if (lastA !== null && a !== lastA && opts.onPass) opts.onPass();
+        lastA = a;
+      } else lastA = null;
+      const cy = HY + (st === 'run' && row[2] && now >= row[2] ? 150 * Math.cos(2 * Math.PI * ph) : 150);   // 줄 가운데 높이 (바닥 ↔ 머리 위)
+      const d = `M40,${HY} Q${W2 / 2},${cy} ${W2 - 40},${HY}`;
+      const behind = Math.sin(2 * Math.PI * ph) > 0;   // 줄이 뒤로 넘어갈 때는 사람 뒤에
+      back.setAttribute('d', behind ? d : ''); front.setAttribute('d', behind ? '' : d);
+      // 사람들: 들어온 사람은 가운데, 아직 안 들어온 사람은 오른쪽 아래 밖
+      const ins = mem.filter(m => m[4] || st !== 'enter'), out = mem.filter(m => !(m[4] || st !== 'enter'));
+      const span = Math.min(230, ins.length * 44), x0 = W2 / 2 - span / 2 + 22;
+      ins.forEach((m, k) => {
+        const el = els.get(m[0]); if (!el) return;
+        const jt = opts.me === m[0] ? Math.max(myJump, m[5] || 0) : (m[5] || 0), dt = now - jt;
+        const up = dt >= 0 && dt < 380 ? 46 * Math.sin(Math.PI * dt / 380) : 0;
+        el.setAttribute('transform', `translate(${ins.length === 1 ? W2 / 2 : x0 + k * (span - 44) / Math.max(1, ins.length - 1)},${FEET - 17 - up})`);
+        el.style.opacity = 1;
+      });
+      out.forEach((m, k) => { const el = els.get(m[0]); if (el) { el.setAttribute('transform', `translate(${W2 - 30 - (k % 6) * 30},${FEET + 40 + Math.floor(k / 6) * 26}) scale(.7)`); el.style.opacity = .6; } });
+      const f = row[5], showF = st === 'pause' && f;
+      fail.setAttribute('opacity', showF ? 1 : 0);
+      if (showF) failt.textContent = `💥 ${f.names.join(', ')} 걸렸어요! 다시 돌려요`;
+    }
+    requestAnimationFrame(frame);
+    return { update, jump(t) { myJump = t; }, stop() { alive = false; } };
+  }
+
+  root.TG = { relayMount, bakScene, bakSet, bakThrow, pointAt, jrMount, jrGround, jrPeriod };
 })(typeof window !== 'undefined' ? window : globalThis);

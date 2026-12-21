@@ -126,6 +126,7 @@
   .hrmain { flex:1; display:flex; flex-direction:column; gap:.4vh; font-size:2vh; min-width:0; }
   .hrmain b { font-size:2.5vh; } .hrfin { color:#2ee59d; font-weight:900; font-size:2.4vh; }
   .hrbar { display:block; height:.9vh; border-radius:99px; background:#ffffff1c; overflow:hidden; } .hrbar i { display:block; height:100%; background:var(--c); }
+  #hJr { flex:1; display:grid; gap:1.4vw; align-content:center; min-height:0; } .hjr { border-radius:2vh; overflow:hidden; } .hjr svg { max-height:var(--jh, 38vh); margin:0 auto; }
   #hBak { flex:1; display:grid; gap:1.6vw; min-height:0; align-content:stretch; }
   .hbk { min-height:28vh; }
   .iro-wrap { display:flex; flex-wrap:wrap; gap:1vw; justify-content:center; max-width:92vw; }
@@ -411,6 +412,8 @@
       <button class="game" data-game="gauge"><div class="ic">📊</div><b>게이지 유지하기</b><span>꾹 눌러 게이지를 구역 안에 (30초)</span></button>
       <button class="game" data-game="numbers"><div class="ic">🔢</div><b>숫자 순서</b><span>1→16 다음 16→1, 숫자 카드를 순서대로 빨리!</span></button>
       <button class="game" data-game="hurdle"><div class="ic">🏃‍♂️</div><b>허들 달리기</b><span>평지는 달려, 허들은 점프! 50칸 먼저 도착</span></button>
+      <button class="game" data-game="dash"><div class="ic">🏃‍♂️</div><b>달려달려</b><span>다가오는 길을 따라 좌우로! 오래 버티기</span></button>
+      <button class="game" data-game="jump"><div class="ic">🪢</div><b class="long">단체줄넘기</b><span>모두 들어가서 점프! 점점 빨라져요</span><i class="teamonly">팀전 전용</i></button>
       <button class="game" data-game="relay"><div class="ic">🏃</div><b class="long">이어달리기</b><span>150번 연타하면 바톤터치! 타원 트랙 경주</span><i class="teamonly">팀전 전용</i></button>
       <button class="game" data-game="bak"><div class="ic">🎊</div><b>박 터트리기</b><span>타이밍 맞춰 콩주머니! 박을 먼저 열어라</span><i class="teamonly">팀전 전용</i></button>
       <button class="game" data-game="tug"><div class="ic">🪢</div><b>줄다리기</b><span>팀원 모두 연타! 밧줄을 끝선까지</span><i class="teamonly">팀전 전용</i></button>
@@ -489,15 +492,15 @@ const $ = s => document.querySelector(s);
 const { ANIMALS, COLORS, TEAMS } = window.PG;
 const GAME_INFO = { shake:['📳','흔들기 대결'], tap:['🏃','연타 달리기'], reaction:['⚡','순발력 테스트'], rub:['👉👈','문질문질'],
   color:['🎨','색깔 맞추기'], tensec:['⏱️','10초 맞추기'], gauge:['📊','게이지 유지하기'], numbers:['🔢','숫자 순서'], hurdle:['🏃‍♂️','허들 달리기'],
-  tug:['🪢','줄다리기'], balloon:['🎈','풍선 불기'], nunchi:['👀','눈치 게임'], balance:['⚖️','균형 잡기'], updown:['🔼','업다운'], relay:['🏃','이어달리기'], bak:['🎊','박 터트리기'] };
-const TEAM_ONLY = ['tug', 'relay', 'bak'];
+  tug:['🪢','줄다리기'], balloon:['🎈','풍선 불기'], nunchi:['👀','눈치 게임'], balance:['⚖️','균형 잡기'], updown:['🔼','업다운'], relay:['🏃','이어달리기'], bak:['🎊','박 터트리기'], jump:['🪢','단체줄넘기'], dash:['🏃‍♂️','달려달려'] };
+const TEAM_ONLY = ['tug', 'relay', 'bak', 'jump'];
 const gameOk = k => !TEAM_ONLY.includes(k) || (room && room.mode === 'team');
 const teamAva = (t, vh) => { const s = Math.round(innerHeight * vh / 100); return `<span class="ava" style="width:${s}px;height:${s}px;font-size:${Math.round(s * .6)}px;background:${t.c}">${t.e}</span>`; };
 const av = (p, vh) => PG.avatar(p, Math.round(innerHeight * vh / 100));   // 화면 높이에 맞춘 동물 아이콘
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타하세요! 👆', reaction:'초록색이 되면 바로 터치! ⚡',
   rub:'손가락을 대고 좌우로 문질러요! 👉👈', color:'글자에 속지 말고 네모 색깔을 고르세요! 🎨', tensec:'속으로 10초를 세고 멈추세요! ⏱️', gauge:'꾹 누르면 올라가고 떼면 내려가요! 구역 안에 유지! 📊',
-  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', tug:'다 같이 연타! 밧줄을 우리 팀 쪽으로 🪢', balloon:'누를수록 커져요! 터지면 탈락 🎈', updown:'숫자를 맞혀요! 힌트는 업·다운뿐 🔼', relay:'내 차례가 오면 연타! 150번이면 바톤터치 🏃', bak:'동그라미에 맞춰 콩주머니를 던져요 🎊',
+  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', tug:'다 같이 연타! 밧줄을 우리 팀 쪽으로 🪢', balloon:'누를수록 커져요! 터지면 탈락 🎈', updown:'숫자를 맞혀요! 힌트는 업·다운뿐 🔼', relay:'내 차례가 오면 연타! 150번이면 바톤터치 🏃', jump:'팀원 모두 줄 안으로! 그리고 점프 🪢', dash:'왼쪽·오른쪽! 길을 벗어나지 마요 🏃‍♂️', bak:'동그라미에 맞춰 콩주머니를 던져요 🎊',
   nunchi:'번호를 혼자 외치면 세이프! 겹치면 탈락 👀', balance:'폰을 평평하게! 구슬을 가운데 원 안에 ⚖️', hurdle:'다음 칸이 평지면 달려, 허들이면 점프! 틀리면 넘어져요 🏃‍♂️' };
 
 let room = null, cfg = null, es = null, offset = 0;
@@ -533,8 +536,10 @@ async function init() {
 }
 async function createRoom(mode, teams) {
   mode = mode || (room && room.mode) || 'solo'; teams = teams || (room && room.teamCount) || 2;
+  const old = room ? { r: room.code, key: room.hostKey } : null;      // 예전 방은 닫고 참가자는 자동으로 나가요
+  if (es) { es.close(); es = null; }
   for (;;) {
-    try { room = await api('/api/room', { mode, teams }); localStorage.setItem('pg_room', JSON.stringify(room)); return; }
+    try { room = await api('/api/room', { mode, teams, old }); localStorage.setItem('pg_room', JSON.stringify(room)); return; }
     catch (_) { net(true); await sleep(2000); }
   }
 }
@@ -543,7 +548,7 @@ $('#tcount').onclick = e => { const b = e.target.closest('button'); if (!b) retu
   document.querySelectorAll('#tcount button').forEach(x => x.classList.toggle('sel', x === b)); };
 $('#soloCard').onclick = async () => { await createRoom('solo'); players = []; seenChips.clear(); connect(); show('lobby'); };
 $('#teamStart').onclick = async e => { e.stopPropagation(); await createRoom('team', teamN); players = []; seenChips.clear(); connect(); show('lobby'); };
-$('#modeBtn').onclick = () => { if (players.length && !confirm('방식을 바꾸면 새 방이 만들어지고, 참가자는 QR을 다시 찍어야 해요. 바꿀까요?')) return; show('mode'); };
+$('#modeBtn').onclick = () => { if (players.length && !confirm('방식을 바꾸면 지금 들어온 참가자는 모두 자동으로 나가지고, 새 QR을 다시 찍어야 해요. 바꿀까요?')) return; show('mode'); };
 $('#shuffleBtn').onclick = () => confirm('참가자를 팀에 골고루 무작위로 다시 나눌까요?') && host('shuffle');
 function connect() {
   if (es) es.close();
@@ -558,6 +563,7 @@ function connect() {
   es.addEventListener('go', () => { reactGo = true; renderArena(); });
   es.addEventListener('tug', e => { tug = JSON.parse(e.data); if (st.state === 'playing') renderArena(); });
   es.addEventListener('relay', e => { const m = JSON.parse(e.data); if (st.relay) st.relay.info = m; if (st.state === 'playing' && st.game === 'relay') relayHost(); });
+  es.addEventListener('jr', e => { st.jr = JSON.parse(e.data); if (st.state === 'playing' && st.game === 'jump') jumpHost(); });
   es.addEventListener('bak', e => { const m = JSON.parse(e.data); if (st.bak) st.bak.info = m; if (st.state === 'playing' && st.game === 'bak') bakHost(m); });
   es.addEventListener('nunchi', e => { const prev = nunchi; nunchi = JSON.parse(e.data); nunchiSound(prev, nunchi); if (st.state === 'playing') renderArena(); });
   es.addEventListener('state', e => { lastMsg = Date.now(); st = JSON.parse(e.data); offset = st.serverNow - Date.now(); if (st.go) reactGo = true; onState(); });
@@ -642,7 +648,7 @@ function onState() {
   if (st.state === 'lobby') { if (!$('#mode').classList.contains('on')) show('lobby'); renderLobbyPlayers(); markTeamOnly(); }   // 팀 이름이 바뀌어도 다시 그림
   const tag = st.tour ? `🏆 종합 대회 ${st.tour.idx + 1}/${st.tour.count} · ` : '';
   if (st.state === 'intro') { renderIntro(); show('intro'); }
-  if (st.state === 'countdown') { scores = {}; reactGo = false; lastCd = null; tug = null; nunchi = null; if (hRelay) hRelay.stop(); hRelay = null; hBak = null; $('#cdGame').textContent = tag + st.gameName; $('#cdHint').textContent = HINT[st.game]; show('countdown'); }
+  if (st.state === 'countdown') { scores = {}; reactGo = false; lastCd = null; tug = null; nunchi = null; if (hRelay) hRelay.stop(); hRelay = null; hBak = null; if (hJr) Object.values(hJr.views).forEach(v => v.stop()); hJr = null; $('#cdGame').textContent = tag + st.gameName; $('#cdHint').textContent = HINT[st.game]; show('countdown'); }
   if (st.state === 'playing') { $('#playTitle').textContent = tag + st.gameName; show('play'); renderArena(true); }
   if (st.state === 'result') { renderResult(); show('result'); }
   if (st.state !== 'final' && finalKey !== null) { finalTimers.forEach(clearTimeout); finalTimers = []; finalKey = null; FX.clear(); }
@@ -902,6 +908,27 @@ function relayHost() {
       `</div></div>`;
   }).join('');
 }
+// ---------------- 단체줄넘기 (팀별 줄) ----------------
+let hJr = null;
+function jumpHost() {
+  if (!st.jr || !st.teams) return;
+  const arena = $('#arena'), rows = st.jr.t;
+  if (!hJr || !$('#hJr')) {
+    const n = rows.length, cols = n <= 2 ? n : n <= 4 ? 2 : n <= 6 ? 3 : 4;
+    arena.innerHTML = `<div id="hJr" style="grid-template-columns:repeat(${cols}, minmax(0,1fr)); --jh:${n <= 2 ? 64 : n <= 6 ? 36 : 30}vh">${rows.map(r => `<div class="hjr" id="hjr${r[0]}"></div>`).join('')}</div>`;
+    hJr = { views: {} };
+    rows.forEach(r => { const T = st.teams[r[0]]; hJr.views[r[0]] = TG.jrMount($('#hjr' + r[0]), { c: T.c, e: T.e, n: T.n }, { clock: () => Date.now() + offset, startAt: () => st.startAt, onPass: () => {} }); });
+  }
+  rows.forEach(r => { const v = hJr.views[r[0]]; if (v) v.update(r); });
+}
+// ---------------- 달려달려 ----------------
+function dashRows(list) {
+  const alive = list.filter(p => !p.dead), out = [...list.filter(p => p.dead)].sort((a, b) => (b.score || 0) - (a.score || 0));
+  const chip = p => `<div class="bchip ${p.dead ? 'out' : ''}" style="--c:${p.dead ? '#ff6b6b' : '#2ee59d'}">${av(p, 3)} <b>${esc(p.name)}</b>${p.dead ? ` 💥 ${((p.score || 0) / 1000).toFixed(1)}초` : ''}</div>`;
+  return `<div class="bwrap ${list.length <= 12 ? 'few' : list.length <= 30 ? 'mid' : ''}"><div class="bcount">🏃‍♂️ 아직 달리는 사람 <b>${alive.length}</b> / ${list.length}명</div>
+    <div class="bchips">${alive.map(chip).join('')}${out.map(chip).join('')}</div></div>`;
+}
+
 // ---------------- 박 터트리기 (팀별 박) ----------------
 let hBak = null;
 function bakHost(m) {
@@ -935,6 +962,8 @@ function renderArena(reset) {
   if (st.game === 'nunchi') { arena.innerHTML = nunchiView(list) + (team ? teamBars(list) : ''); return; }
   if (st.game === 'relay') { relayHost(); return; }
   if (st.game === 'bak') { bakHost(); return; }
+  if (st.game === 'jump') { jumpHost(); return; }
+  if (st.game === 'dash') { arena.innerHTML = dashRows(list); return; }
   const gust = gustNow() ? '<div class="gustban">🌬️ 바람이 불어요! 버티세요!</div>' : '';
   if (team) {                                   // 팀전: 개인 대신 팀 막대
     if (st.game === 'balance') { arena.innerHTML = gust + teamBars(list); return; }
