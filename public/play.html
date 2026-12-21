@@ -224,22 +224,25 @@
   #uPad.locked button { opacity:.35; }
   #uPad.locked .ok { opacity:1; background:#555; color:#fff; }
   /* 눈치 */
-  #nunchi { gap:12px; }
+  #nunchi { gap:8px; justify-content:flex-start; padding-top:max(46px, env(safe-area-inset-top)); }
   #nTop { font-size:18px; }
-  #nNum { font-size:min(38vw, 170px); font-weight:900; line-height:1; color:var(--accent); font-variant-numeric:tabular-nums; }
+  #nNum { font-size:min(26vw, 110px); font-weight:900; line-height:1; color:var(--accent); font-variant-numeric:tabular-nums; }
   #nNum.bump { animation:pop .35s; }
-  #nCall { font:inherit; font-size:42px; font-weight:900; width:min(70vw, 300px); height:min(70vw, 300px); max-height:34vh; max-width:34vh; border-radius:50%;
+  #nCall { font:inherit; font-size:42px; font-weight:900; width:min(52vw, 210px); height:min(52vw, 210px); max-height:25vh; max-width:25vh; border-radius:50%;
            border:6px solid #ffffff55; color:#1a1300; background:radial-gradient(circle at 35% 30%, #fff3b0, #ffd23f 60%, #f59e0b); box-shadow:0 8px 0 #0006; touch-action:manipulation; }
   #nCall:active { transform:translateY(4px); box-shadow:0 3px 0 #0006; }
   #nCall:disabled { background:#555; color:#ddd; }
   #nCall.safe { background:radial-gradient(circle, #6ff0b8, #12a86a); color:#fff; } #nCall.out { background:radial-gradient(circle, #ff8a8a, #b3203d); color:#fff; }
   #nStat { font-size:15px; font-weight:800; display:flex; gap:10px; justify-content:center; } #nStat .g { color:#2ee59d; } #nStat .r { color:#ff6b6b; }
-  #nFeed { display:flex; flex-direction:column; gap:5px; width:100%; max-width:400px; flex:1; min-height:0; overflow-y:auto; padding-bottom:6px; }
-  #nFeed div { background:var(--card); border-radius:12px; padding:6px 10px; font-size:15px; font-weight:700; display:flex; align-items:center; gap:8px; border-left:5px solid #2ee59d; }
-  #nFeed div b { font-size:20px; min-width:26px; text-align:center; color:#2ee59d; } #nFeed div span { flex:1; text-align:left; } #nFeed div i { font-style:normal; font-size:13px; }
-  #nFeed div.bad { background:#5a1525; border-left-color:#ff6b6b; } #nFeed div.bad b { color:#ff6b6b; }
-  #nFeed div.new { animation:pop .35s; } #nFeed div.me { outline:2px solid var(--accent); }
-  #nFeed .nw { font-size:13px; color:var(--dim); text-align:left; margin-top:2px; }
+  #nFeed { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:5px; width:100%; max-width:420px; flex:1; min-height:0; overflow-y:auto; align-content:start; padding-bottom:6px; }
+  #nFeed.m { grid-template-columns:repeat(3, minmax(0, 1fr)); } #nFeed.s { grid-template-columns:repeat(4, minmax(0, 1fr)); gap:3px; }
+  #nFeed div { display:flex; align-items:center; gap:5px; background:#2b2843; border:2px solid #ffffff14; border-radius:10px; padding:5px 6px; font-size:14px; font-weight:800; min-width:0; transition:background .3s; }
+  #nFeed.s div { font-size:11px; padding:3px 4px; gap:3px; }
+  #nFeed div span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
+  #nFeed div b { white-space:nowrap; font-size:13px; }
+  #nFeed div.safe { background:#0f5a3c; border-color:#2ee59d; } #nFeed div.safe b { color:#7dffc7; }
+  #nFeed div.out { background:#6e1529; border-color:#ff6b6b; } #nFeed div.out b { color:#ffb3b3; }
+  #nFeed div.new { animation:pop .4s; } #nFeed div.me { outline:3px solid var(--accent); outline-offset:-1px; }
   /* 균형 */
   #balance { gap:12px; }
   #blHud { font-size:18px; font-weight:700; } #blHud b { font-size:34px; color:var(--accent); font-variant-numeric:tabular-nums; }
@@ -1417,14 +1420,15 @@ function nunchiUi() {
   else if (nn.sent) { btn.textContent = `${nn.sent}번! ⏳`; btn.disabled = true; $('#nTop').textContent = '두근두근… 혼자였을까?'; }
   else { btn.textContent = `${nn.k}번!`; btn.disabled = !playing('nunchi') || timeLeft() <= 0; $('#nTop').textContent = '지금 외칠 번호'; }
   $('#nStat').innerHTML = `<span class="g">✅ 세이프 ${nn.safe}명</span> <span class="r">💥 탈락 ${nn.out}명</span> <span>⏳ 아직 ${nn.left}명</span>`;
-  // 실시간 현황판: 번호마다 누가 외쳤는지 (최신이 위)
-  $('#nFeed').innerHTML = [...nn.log].reverse().map((x, i) =>
-    `<div class="${x.ok ? '' : 'bad'} ${i === 0 ? 'new' : ''} ${x.ids && me && x.ids.includes(me.id) ? 'me' : ''}"><b>${x.k}</b><span>${x.names.map(esc).join(', ')}</span><i>${x.ok ? '✅ 세이프' : '💥 탈락'}</i></div>`).join('') +
-    ((nn.wait || []).length ? `<p class="nw">⏳ 아직: ${nn.wait.slice(0, 30).map(esc).join(', ')}${nn.wait.length > 30 ? ` 외 ${nn.wait.length - 30}명` : ''}</p>` : '');
+  // 모든 참가자 카드: 아직(회색) / 세이프(초록 + 번호) / 탈락(빨강 + 번호)
+  const ps = [...(nn.ps || [])].sort((a, b) => (b[0] === (me && me.id)) - (a[0] === (me && me.id))), last = nn.log[nn.log.length - 1], fresh = new Set(last && last.ids || []);   // 내 카드는 맨 앞
+  $('#nFeed').className = ps.length > 40 ? 's' : ps.length > 16 ? 'm' : '';
+  $('#nFeed').innerHTML = ps.map(([id, name, animal, hex, stt, k]) =>
+    `<div class="${stt === 1 ? 'safe' : stt === 2 ? 'out' : ''} ${fresh.has(id) ? 'new' : ''} ${me && id === me.id ? 'me' : ''}">${PG.avatar({ animal, hex }, ps.length > 40 ? 18 : 22)}<span>${esc(name)}</span><b>${stt === 1 ? '✅ ' + k : stt === 2 ? '💥 ' + k : '⏳'}</b></div>`).join('');
 }
 function nunchiUpdate(info, quiet) {
   const prevK = nn.k;
-  Object.assign(nn, { k: info.k, log: info.log || [], safe: info.safe, out: info.out, left: info.left, wait: info.wait || [] });
+  Object.assign(nn, { k: info.k, log: info.log || [], safe: info.safe, out: info.out, left: info.left, ps: info.ps || [] });
   const last = nn.log[nn.log.length - 1];
   if (last && me && last.ids && last.ids.includes(me.id)) {      // 내 결과
     if (last.ok) { me.ncall = last.k; if (!quiet) { SND.fx.safe(); vibrate(80); } }
