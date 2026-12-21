@@ -35,7 +35,7 @@ const GAMES = {
   numbers:  { name: '숫자 순서',       type: 'race', duration: 35000, maxPerSec: 10, goal: 32, unit: '장' },   // 1→16 다음 16→1 (총 32장)
   hurdle:   { name: '허들 달리기',     type: 'race', duration: 40000, maxPerSec: 12, goal: 50, unit: '칸' },     // 천국의 계단처럼 50칸: 평지=달려, 허들=점프
   relay:    { name: '이어달리기',      type: 'relay', duration: 0, maxPerSec: 14, leg: 150, lastLeg: 200, teamOnly: true },   // 팀전 전용: 한 명당 150번(마지막 주자 200번) 누르면 바톤터치
-  bak:      { name: '박 터트리기',     type: 'bak', duration: 90000, teamOnly: true, target: 30, cool: 450 },                // 팀전 전용: 콩주머니를 타이밍 맞춰 던져 박을 먼저 여는 팀 승리
+  bak:      { name: '박 터트리기',     type: 'bak', duration: 90000, teamOnly: true, per: 10, cool: 450 },                  // 팀전 전용: 팀원 1명당 10번 맞히면 박이 열림 (인원이 달라도 공평)
   tug:      { name: '줄다리기',        type: 'count', duration: 20000, maxPerSec: 20, unit: '번', teamOnly: true },  // 팀전 전용: 팀원 연타 평균으로 당김 (3팀 이상은 사방 줄다리기)
   balloon:  { name: '풍선 불기',       type: 'balloon', duration: 15000, maxPerSec: 14, unit: '번' },
   updown:   { name: '업다운',          type: 'race', duration: 45000, goal: 100, lock: 2000 },
@@ -143,8 +143,20 @@ function relayTick(room) {
   later(room, 220, () => relayTick(room));
 }
 // ---------------- 박 터트리기 ----------------
-function bakInfo(room, throws) {
-  return { target: room.bak.target, t: room.bak.teams.map(T => [T.i, T.hits, T.miss, T.open]), th: throws || [] };
+// 목표 = 지금 남아 있는 팀원 수 × 10 (중간에 나가면 그만큼 줄어요)
+function bakTarget(room, i) {
+  const n = [...room.players.values()].filter(p => p.team === i && (room.state === 'playing' || room.state === 'result' ? p.inGame && !leftGame(p) : isActive(p))).length;
+  return Math.max(1, n) * GAMES.bak.per;
+}
+function bakTargets(room) { return Object.fromEntries(TEAMS.slice(0, room.teamCount).map((_, i) => [i, bakTarget(room, i)])); }
+function bakCheckOpen(room) {
+  const B = room.bak, now = Date.now();
+  for (const T of B.teams) if (T.open == null && T.hits > 0 && T.hits >= bakTarget(room, T.i)) T.open = now - room.startAt;   // 박이 열림!
+  if (B.teams.filter(x => relayMembersAny(room, x.i)).every(x => x.open != null)) endSoon(room, 2500);
+}
+// 폰에는 몇 번 맞혔는지 안 보냄 (진행 상황은 비밀), 진행자에게만 맞힌 수
+function bakInfo(room, throws, forHost) {
+  return { per: GAMES.bak.per, t: room.bak.teams.map(T => forHost ? [T.i, T.hits, T.miss, T.open] : [T.i, null, null, T.open]), th: throws || [] };
 }
 function bakTick(room) {
   if (room.state !== 'playing' || room.game !== 'bak' || !room.bak) return;
@@ -152,7 +164,8 @@ function bakTick(room) {
   if (B.throws.length || now - (B.sentAt || 0) > 1500) {
     const th = B.throws.splice(0, B.throws.length);
     B.sentAt = now;
-    toHost(room, 'bak', bakInfo(room, th.slice(-30)));                 // 진행자: 모든 팀 (너무 많으면 최근 것만, 화면 연출용)
+    bakCheckOpen(room);                                                // 팀원이 나가서 목표가 줄었을 수도
+    toHost(room, 'bak', bakInfo(room, th.slice(-30), true));           // 진행자: 모든 팀 (너무 많으면 최근 것만, 화면 연출용)
     for (const p of room.players.values()) {                           // 폰: 우리 팀이 던진 것만 (데이터 절약)
       if (!p.conn) continue;
       sse(p.conn, 'bak', bakInfo(room, th.filter(x => x.t === p.team).slice(-12)));
@@ -172,7 +185,7 @@ function stateMsg(room) {
     results: room.results, teamResults: room.teamResults,
     flushMs: flushMsFor(room), tour: tourInfo(room), mode: room.mode, teams: teamsInfo(room),
     relay: room.game === 'relay' && room.mode === 'team' ? { roster: relayRoster(room), info: room.relay ? relayInfo(room) : null } : null,
-    bak: room.game === 'bak' ? { target: room.bak ? room.bak.target : (room.bakTarget || GAMES.bak.target), info: room.bak ? bakInfo(room) : null } : null,
+    bak: room.game === 'bak' && room.mode === 'team' ? { per: GAMES.bak.per, targets: bakTargets(room), info: room.bak ? bakInfo(room) : null } : null,
   };
 }
 const youMsg = p => ({ id: p.id, name: p.name, ...look(p), inGame: p.inGame, score: p.score, finishedAt: p.finishedAt,
@@ -253,7 +266,7 @@ function startGame(room, gameId) {
     dur = Math.min(300000, Math.max(60000, Math.ceil(most / 6) * 1000 + 20000));   // 제일 긴 팀 기준 (1초에 6번쯤) + 여유
   }
   if (gameId === 'bak') {
-    room.bak = { target: room.bakTarget || g.target, throws: [],
+    room.bak = { throws: [],
       teams: TEAMS.slice(0, room.teamCount).map((_, i) => ({ i, hits: 0, miss: 0, open: null })) };
   }
   room.endAt = dur ? room.startAt + dur : null;
@@ -312,8 +325,9 @@ function tugTick(room) {
 // ---------------- 눈치 게임 ----------------
 function nunchiInfo(room) {
   const nn = room.nunchi, list = [...room.players.values()].filter(p => p.inGame);
-  return { k: nn.k, log: nn.log.slice(-8), safe: list.filter(p => p.ncall).length, out: list.filter(p => p.nout).length,
-    left: list.filter(p => !p.ncall && !p.nout).length };
+  const wait = list.filter(p => !p.ncall && !p.nout);
+  return { k: nn.k, log: nn.log.slice(-120), safe: list.filter(p => p.ncall).length, out: list.filter(p => p.nout).length,
+    left: wait.length, wait: wait.slice(0, 100).map(p => p.name) };   // 아직 못 외친 사람 이름 (실시간 현황판)
 }
 function nunchiResolve(room) {
   const nn = room.nunchi, w = nn.win;
@@ -336,7 +350,7 @@ function rankKey(g, p) {
   switch (g.type) {
     case 'count': case 'hold': return -p.score;
     case 'balloon': return p.popped ? 1e9 : -p.score;                 // 터지면 탈락 (살아남은 사람 다음)
-    case 'nunchi': return p.ncall ? p.ncall : p.nout ? 5000 : 9000;     // 성공(작은 번호부터) → 동시 탈락 → 끝까지 못 외침
+    case 'nunchi': return p.ncall ? p.ncall : 9000;     // 세이프(작은 번호부터) / 같은 번호를 외친 사람·끝까지 못 외친 사람은 모두 꼴찌
     case 'race': return p.finishedAt != null ? p.finishedAt : 1e9 - p.score;
     case 'reaction': return p.falseStart ? 2e9 : (p.reaction ?? 1e9);
     case 'timing': return p.stopMs == null ? 1e9 : p.score;
@@ -349,7 +363,7 @@ function label(g, p) {
     case 'count': return `${p.score}${g.unit}`;
     case 'hold': return `${(p.score / 1000).toFixed(1)}초 유지`;
     case 'balloon': return p.popped ? `💥 탈락 (${p.cur}번째에 펑)` : `🎈 ${p.score}번 불고 생존`;
-    case 'nunchi': return p.ncall ? `${p.ncall}번 세이프` : p.nout ? `${p.nout}번 동시 탈락` : '끝까지 못 외침';
+    case 'nunchi': return p.ncall ? `✅ ${p.ncall}번 세이프` : p.nout ? `💥 탈락 (${p.nout}번을 같이 외침)` : '💥 탈락 (끝까지 못 외침)';
     case 'race':
       if (p.ud) return p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(1)}초 · ${p.ud.hist.length}번 만에 정답` : `못 맞힘 (정답 ${p.ud.secret})`;
       return (p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(2)}초 완주` : `${p.score} / ${g.goal}${g.unit === '칸' ? '칸' : ''}`)
@@ -448,7 +462,7 @@ function teamGameResults(room, g) {
                          : (T.open != null ? T.open : 1e9 - T.hits * 1000 + T.miss * 0.001);
   const tlabel = T => relay
     ? (T.fin != null ? `${(T.fin / 1000).toFixed(2)}초 완주` : `${Math.round(T.sum / T.legs.reduce((a, b) => a + b, 0) * 100)}% 지점 (${T.idx + 1}번 주자)`)
-    : (T.open != null ? `${(T.open / 1000).toFixed(1)}초에 박 열림! 🎊` : `${T.hits} / ${B.target}번 맞힘`);
+    : (T.open != null ? `${(T.open / 1000).toFixed(1)}초에 박 열림! 🎊` : `${T.hits} / ${bakTarget(room, T.i)}번 맞힘`);
   const ranked = withRanks([...teamsSrc].sort((a, b) => val(a) - val(b)), val);
   const trank = new Map(ranked.map(({ x, rank }) => [x.i, rank]));
   const pval = p => {                       // 팀 안 순위: 이어달리기 = 구간 기록(빠를수록), 박 = 맞힌 수
@@ -586,10 +600,7 @@ function handleInput(room, p, body) {
     const hit = !!body.hit;
     if (hit) { T.hits++; p.score++; } else { T.miss++; p.miss = (p.miss || 0) + 1; }
     B.throws.push({ t: T.i, h: hit ? 1 : 0, d: Number(body.d) < 0 ? -1 : 1, a: p.animal, c: p.hex, id: p.id });
-    if (T.hits >= B.target && T.open == null) {
-      T.open = now - room.startAt;      // 박이 열림!
-      if (B.teams.filter(x => relayMembersAny(room, x.i)).every(x => x.open != null)) endSoon(room, 2500);
-    }
+    bakCheckOpen(room);
     return;
   }
 
@@ -983,11 +994,6 @@ const server = http.createServer(async (req, res) => {
       if (b.action === 'shuffle' && room.mode === 'team') { shuffleTeams(room); return json(res, 200, { ok: true }); }
       if (b.action === 'next') return json(res, nextTourGame(room, b.skipIntro) ? 200 : 400, { ok: true });
       if (b.action === 'lobby') { backToLobby(room); return json(res, 200, { ok: true }); }
-      if (b.action === 'bakTarget') {        // 박 터트리기: 몇 번 맞혀야 열리는지 (게임 설명 화면에서)
-        const n = Math.round(Number(b.n));
-        if (![10, 20, 30, 40, 50].includes(n) || room.state === 'playing' || room.state === 'countdown') return json(res, 400, { error: 'n' });
-        room.bakTarget = n; toAll(room, 'state', stateMsg(room)); return json(res, 200, { ok: true });
-      }
       if (b.action === 'kick') {
         const pl = room.players.get(b.pid);
         if (pl) { room.players.delete(b.pid); if (pl.conn) { sse(pl.conn, 'kicked', {}); pl.conn.end(); } }
