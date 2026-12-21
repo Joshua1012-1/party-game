@@ -10,6 +10,7 @@
 <script src="/sound.js"></script>
 <script src="/games.js"></script>
 <script src="/fx.js"></script>
+<script src="/teamgames.js"></script>
 <!-- 글꼴은 없어도 화면이 바로 뜨도록 비동기로 불러옴 -->
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -74,7 +75,7 @@
   .game:disabled { opacity:.4; cursor:not-allowed; }
   .game .ic { font-size:3.2vh; }
   .game b { display:block; font-size:min(2vh, 1.2vw); margin:.3vh 0 .2vh; word-break:keep-all; line-height:1.2; }
-  .game b.long { font-size:min(1.7vh, 0.98vw); }
+  .game b.long { font-size:min(1.8vh, 1.0vw); }
   .game span { color:var(--dim); font-size:1.25vh; line-height:1.3; display:block; }
   @keyframes pop { from { transform:scale(.6); opacity:0 } }
 
@@ -117,6 +118,21 @@
   .tbars .val { font-size:2.6vh; min-width:16vw; }
   .tbars.many .nm { font-size:2.2vh; } .tbars.many .val { font-size:2vh; }
   /* 줄다리기 */
+  #hRelay { flex:1; display:grid; grid-template-columns:minmax(0, 2.5fr) minmax(0, 1fr); gap:2vw; align-items:center; min-height:0; }
+  #hrTrack svg { max-height:76vh; }
+  #hrList { display:flex; flex-direction:column; gap:1vh; }
+  .hrrow { display:flex; align-items:center; gap:1vw; background:var(--card); border-left:.7vw solid var(--c); border-radius:1.4vh; padding:1vh 1vw; }
+  .hrk { font-size:3.4vh; font-weight:900; color:var(--accent); width:3vw; text-align:center; }
+  .hrmain { flex:1; display:flex; flex-direction:column; gap:.4vh; font-size:2vh; min-width:0; }
+  .hrmain b { font-size:2.5vh; } .hrfin { color:#2ee59d; font-weight:900; font-size:2.4vh; }
+  .hrbar { display:block; height:.9vh; border-radius:99px; background:#ffffff1c; overflow:hidden; } .hrbar i { display:block; height:100%; background:var(--c); }
+  #hBak { flex:1; display:grid; gap:1.6vw; min-height:0; align-content:stretch; }
+  .hbk { min-height:28vh; }
+  .iro-wrap { display:flex; flex-wrap:wrap; gap:1vw; justify-content:center; max-width:92vw; }
+  .iro { background:var(--card); border-top:.6vh solid var(--c); border-radius:1.4vh; padding:1vh 1.2vw; font-size:1.9vh; text-align:left; min-width:12vw; }
+  .iro b { display:block; font-size:2.2vh; margin-bottom:.5vh; } .iro div { padding:.2vh 0; }
+  .bakpick { display:flex; gap:1vw; align-items:center; justify-content:center; font-size:2.6vh; font-weight:900; }
+  .bakpick .btn { font-size:2.4vh; padding:1vh 2vw; }
   .tugwrap { flex:1; display:flex; flex-direction:column; justify-content:center; gap:4vh; }
   .tugteams { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:2vw; }
   .tugteams b { display:block; font-size:5vh; } .tugteams span { font-size:2.6vh; color:var(--text); }
@@ -367,12 +383,13 @@
       <button class="game" data-game="gauge"><div class="ic">📊</div><b>게이지 유지하기</b><span>꾹 눌러 게이지를 구역 안에 (30초)</span></button>
       <button class="game" data-game="numbers"><div class="ic">🔢</div><b>숫자 순서</b><span>1→16 다음 16→1, 숫자 카드를 순서대로 빨리!</span></button>
       <button class="game" data-game="hurdle"><div class="ic">🏃‍♂️</div><b>허들 달리기</b><span>평지는 달려, 허들은 점프! 50칸 먼저 도착</span></button>
+      <button class="game" data-game="relay"><div class="ic">🏃</div><b class="long">이어달리기</b><span>150번 연타하면 바톤터치! 타원 트랙 경주</span><i class="teamonly">팀전 전용</i></button>
+      <button class="game" data-game="bak"><div class="ic">🎊</div><b>박 터트리기</b><span>타이밍 맞춰 콩주머니! 박을 먼저 열어라</span><i class="teamonly">팀전 전용</i></button>
       <button class="game" data-game="tug"><div class="ic">🪢</div><b>줄다리기</b><span>팀원 모두 연타! 밧줄을 끝선까지</span><i class="teamonly">팀전 전용</i></button>
       <button class="game" data-game="balloon"><div class="ic">🎈</div><b>풍선 불기</b><span>터치로 불기! 터지면 탈락</span></button>
       <button class="game" data-game="nunchi"><div class="ic">👀</div><b>눈치 게임</b><span>번호를 혼자 외치면 세이프, 겹치면 탈락</span></button>
       <button class="game" data-game="balance"><div class="ic">⚖️</div><b>균형 잡기</b><span>폰을 기울여 구슬을 가운데에</span></button>
       <button class="game" data-game="updown"><div class="ic">🔼</div><b>업다운</b><span>1~100 숫자를 업·다운 힌트로!</span></button>
-      <button class="game" data-game="mugung"><div class="ic">🙈</div><b class="long">무궁화 꽃이 피었습니다</b><span>연타로 다가가기! 돌아보면 멈춰</span></button>
       <button class="game tour" id="tourBtn"><div class="ic">🏆</div><div><b>종합 대회</b><span>여러 종목을 이어서! 점수 합산으로 최종 우승</span></div></button>
     </div>
   </div>
@@ -384,6 +401,7 @@
   <h2 class="title" id="introName"></h2>
   <div class="ihow" id="introHow"></div>
   <div class="iinfo" id="introInfo"></div>
+  <div id="introExtra"></div>
   <div class="dim" id="introReady" style="font-size:2vh"></div>
   <div class="actions"><button class="btn" id="introStart">▶ 시작!</button><button class="btn ghost" id="introBack">다른 게임 고르기</button></div>
 </section>
@@ -443,15 +461,15 @@ const $ = s => document.querySelector(s);
 const { ANIMALS, COLORS, TEAMS } = window.PG;
 const GAME_INFO = { shake:['📳','흔들기 대결'], tap:['🏃','연타 달리기'], reaction:['⚡','순발력 테스트'], rub:['👉👈','문질문질'],
   color:['🎨','색깔 맞추기'], tensec:['⏱️','10초 맞추기'], gauge:['📊','게이지 유지하기'], numbers:['🔢','숫자 순서'], hurdle:['🏃‍♂️','허들 달리기'],
-  tug:['🪢','줄다리기'], balloon:['🎈','풍선 불기'], nunchi:['👀','눈치 게임'], balance:['⚖️','균형 잡기'], updown:['🔼','업다운'], mugung:['🙈','무궁화 꽃이 피었습니다'] };
-const TEAM_ONLY = ['tug'];
+  tug:['🪢','줄다리기'], balloon:['🎈','풍선 불기'], nunchi:['👀','눈치 게임'], balance:['⚖️','균형 잡기'], updown:['🔼','업다운'], relay:['🏃','이어달리기'], bak:['🎊','박 터트리기'] };
+const TEAM_ONLY = ['tug', 'relay', 'bak'];
 const gameOk = k => !TEAM_ONLY.includes(k) || (room && room.mode === 'team');
 const teamAva = (t, vh) => { const s = Math.round(innerHeight * vh / 100); return `<span class="ava" style="width:${s}px;height:${s}px;font-size:${Math.round(s * .6)}px;background:${t.c}">${t.e}</span>`; };
 const av = (p, vh) => PG.avatar(p, Math.round(innerHeight * vh / 100));   // 화면 높이에 맞춘 동물 아이콘
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타하세요! 👆', reaction:'초록색이 되면 바로 터치! ⚡',
   rub:'손가락을 대고 좌우로 문질러요! 👉👈', color:'글자에 속지 말고 네모 색깔을 고르세요! 🎨', tensec:'속으로 10초를 세고 멈추세요! ⏱️', gauge:'꾹 누르면 올라가고 떼면 내려가요! 구역 안에 유지! 📊',
-  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', tug:'다 같이 연타! 밧줄을 우리 팀 쪽으로 🪢', balloon:'누를수록 커져요! 터지면 탈락 🎈', updown:'숫자를 맞혀요! 힌트는 업·다운뿐 🔼', mugung:'구호가 들릴 때만 연타! 조용하면 멈춰요 🙈',
+  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', tug:'다 같이 연타! 밧줄을 우리 팀 쪽으로 🪢', balloon:'누를수록 커져요! 터지면 탈락 🎈', updown:'숫자를 맞혀요! 힌트는 업·다운뿐 🔼', relay:'내 차례가 오면 연타! 150번이면 바톤터치 🏃', bak:'동그라미에 맞춰 콩주머니를 던져요 🎊',
   nunchi:'번호를 혼자 외치면 세이프! 겹치면 탈락 👀', balance:'폰을 평평하게! 구슬을 가운데 원 안에 ⚖️', hurdle:'다음 칸이 평지면 달려, 허들이면 점프! 틀리면 넘어져요 🏃‍♂️' };
 
 let room = null, cfg = null, es = null, offset = 0;
@@ -511,8 +529,10 @@ function connect() {
     if (st.state === 'playing' && st.type === 'race') { const f = Object.values(scores).filter(x => x.finishedAt != null).length; if (f > finishedSeen) { finishedSeen = f; SND.fx.finish(); } } if (st.state === 'playing') renderArena(); });
   es.addEventListener('go', () => { reactGo = true; renderArena(); });
   es.addEventListener('tug', e => { tug = JSON.parse(e.data); if (st.state === 'playing') renderArena(); });
+  es.addEventListener('relay', e => { const m = JSON.parse(e.data); if (st.relay) st.relay.info = m; if (st.state === 'playing' && st.game === 'relay') relayHost(); });
+  es.addEventListener('bak', e => { const m = JSON.parse(e.data); if (st.bak) st.bak.info = m; if (st.state === 'playing' && st.game === 'bak') bakHost(m); });
   es.addEventListener('nunchi', e => { const prev = nunchi; nunchi = JSON.parse(e.data); nunchiSound(prev, nunchi); if (st.state === 'playing') renderArena(); });
-  es.addEventListener('state', e => { lastMsg = Date.now(); st = JSON.parse(e.data); offset = st.serverNow - Date.now(); addOffSample(offset); if (st.go) reactGo = true; onState(); });
+  es.addEventListener('state', e => { lastMsg = Date.now(); st = JSON.parse(e.data); offset = st.serverNow - Date.now(); if (st.go) reactGo = true; onState(); });
   renderQR();
 }
 // 20초 동안 아무 신호가 없으면 연결이 멈춘 것으로 보고 다시 연결
@@ -564,125 +584,6 @@ function renderQR() {
 
 function show(id) { document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id)); }
 
-// ---------------- 무궁화 꽃이 피었습니다: 진행자 화면이 구호를 외침 ----------------
-// 플레이어는 이 소리만 듣고 움직여요. 구호가 시작/끝나는 순간을 서버에 알려서, 서버가 각자 누른 시간과 비교해 판정해요.
-const offSamples = []; let bestOff = null;
-function addOffSample(v) { offSamples.push(v); if (offSamples.length > 40) offSamples.shift(); bestOff = Math.max(...offSamples); }
-const hostNow = () => Date.now() + (bestOff ?? offset);
-const rnd = (a, b) => a + Math.random() * (b - a);
-// 가락: 솔 솔 라 솔 미 / 솔 솔 미 레 도 (무궁화 꼬치 / 피었습니 다)
-// 컴퓨터 음성은 노래를 못 해서, 덩어리마다 높낮이를 바꿔 가락을 따라가요. 발음은 소리 나는 대로 ('꼬치', '얻', '씀')
-const MG_P = { 무: 1.3, 궁: 1.3, 화: 1.5, 꼬: 1.3, 치: 0.95, 피: 1.3, 얻: 1.3, 씀: 1.0, 니: 0.85, 다: 0.6,
-               무궁화: 1.38, 꼬치: 1.1, 피었습니: 1.15, 무궁화꼬치: 1.3, 꼬치피었습니: 1.1 };
-// 매번 무작위: 말하는 방식·빠르기·중간에 쉬는 곳·'다' 전에 뜸 들이기
-function mgMakePattern(prevK) {
-  let k; do { k = Math.floor(Math.random() * 7); } while (k === prevK);
-  const j = x => +(x * rnd(0.88, 1.12)).toFixed(2);
-  const c = (t, r, wait = 0) => ({ t, r: j(r), p: MG_P[t] ?? 1, wait });
-  const P = [
-    () => [c('무궁화', 1.6), c('꼬치', 1.6), c('피었습니', 1.6)],                                   // 보통
-    () => [c('무궁화', 1.0, 150), c('꼬치', 1.0, 150), c('피었습니', 1.0, 120)],                   // 느~리~게
-    () => [c('무궁화', 2.4), c('꼬치', 2.4), c('피었습니', 2.4)],                                   // 빠르게!
-    () => [c('무', 1.2, 120), c('궁', 1.2, 120), c('화', 1.2, 150), c('꼬치', 2.4), c('피었습니', 2.4)],   // 무~ 궁~ 화~ 꼬치피었습니!
-    () => [c('무궁화', 1.6), c('꼬치', 1.6, rnd(300, 1300)), c('피었습니', 2.0)],                   // 무궁화 꼬치… (뜸) …피었습니
-    () => [c('무궁화', 2.4), c('꼬치', 2.4), c('피', 1.1, 90), c('얻', 1.1, 90), c('씀', 1.1, 90), c('니', 1.1, 90)],   // 무궁화꼬치 피~었~습~니
-    () => [c('무궁화', 1.6, rnd(200, 900)), c('꼬치', 1.3), c('피었습니', 1.3)],                    // 무궁화… 꼬치 피었습니
-  ];
-  return { k, parts: P[k](), holdDa: Math.random() < 0.35 ? rnd(300, 1200) : 0, da: j(1.6) };
-}
-// 한국어 음성이 없는 컴퓨터: 같은 모양의 가락 (글자 9개 + '다')
-function mgToneGaps(pat) {
-  const g = [];
-  pat.parts.forEach(x => { const n = x.t.length, per = 190 / Math.pow(x.r, 0.45); for (let c2 = 0; c2 < n; c2++) g.push(per); g[g.length - 1] += x.wait; });
-  return g.slice(0, 9);
-}
-const mgHost = { token: 0, runFor: null, voice: undefined, broken: false, warm: false };
-function mgPickVoice() {                            // 지연이 적은 컴퓨터 내장 음성 우선, 없으면 구글 음성
-  try { const vs = speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang)); return vs.find(v => v.localService) || vs.find(v => /google/i.test(v.name)) || vs[0] || null; } catch (_) { return null; }
-}
-try { speechSynthesis.getVoices(); speechSynthesis.addEventListener('voiceschanged', () => { mgHost.voice = mgPickVoice(); }); } catch (_) {}
-const mgReport = (ev, t) => api('/api/host', { r: room.code, key: room.hostKey, action: 'mg', ev, t: Math.round(t ?? hostNow()) }).catch(() => {});
-// 덩어리 하나 말하기. 컴퓨터 음성은 말끝에 1초 가까이 쉬어서, 글자 수만큼 말하면 끊고 바로 다음 덩어리로
-const mgCutMs = (t, r) => 110 + t.length * 190 / Math.pow(r, 0.45);
-function mgSay(text, rate, pitch, onStart, cut = true) {
-  return new Promise(res => {
-    let started = false, done = false;
-    const fin = ok => { if (done) return; done = true; clearTimeout(t1); clearTimeout(t2); res(ok); };
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ko-KR'; if (mgHost.voice) u.voice = mgHost.voice; u.rate = rate; u.pitch = pitch; u.volume = 1;
-    u.onstart = () => {
-      started = true; onStart && onStart();
-      if (cut) setTimeout(() => { if (!done) { try { speechSynthesis.cancel(); } catch (_) {} setTimeout(() => fin(true), 25); } }, mgCutMs(text, rate));
-    };
-    u.onend = () => fin(started); u.onerror = () => fin(started);
-    const t1 = setTimeout(() => { if (!started) { try { speechSynthesis.cancel(); } catch (_) {} fin(false); } }, 1600);
-    const t2 = setTimeout(() => fin(started), 6000);
-    speechSynthesis.speak(u);
-  });
-}
-function mgWarm() {                                 // 음성 엔진 깨우기 (처음 한두 번은 안 나올 때가 있어요) — 한 번만
-  if (mgHost.warm || !mgHost.voice) return Promise.resolve();
-  return mgHost.warming || (mgHost.warming = mgWarm1().finally(() => { mgHost.warming = null; }));
-}
-async function mgWarm1() {
-  for (let i = 0; i < 2 && !mgHost.warm; i++) {
-    try { speechSynthesis.cancel(); } catch (_) {}
-    await sleep(60);
-    const ok = await new Promise(res => {
-      const u = new SpeechSynthesisUtterance('.'); u.lang = 'ko-KR'; u.voice = mgHost.voice; u.volume = 0; u.rate = 1;
-      let st0 = false; u.onstart = () => { st0 = true; }; u.onend = () => res(st0); u.onerror = () => res(false);
-      speechSynthesis.speak(u); setTimeout(() => res(st0), 1500);
-    });
-    if (ok) mgHost.warm = true;
-  }
-  try { speechSynthesis.cancel(); } catch (_) {}
-}
-const MG_TURN = 250;                                // '다'를 말하기 시작하고 0.25초 뒤 → 모든 폰의 술래가 동시에 돌아봄
-async function mgTones(pat, alive) {
-  const gaps = mgToneGaps(pat);
-  mgReport('start');
-  for (let k = 0; k < gaps.length && alive(); k++) { SND.fx.syl(k); await sleep(gaps[k]); }
-  if (pat.holdDa && alive()) await sleep(pat.holdDa);
-  const turnAt = hostNow() + MG_TURN;
-  mgReport('end', turnAt); SND.fx.syl(9);
-  return turnAt;
-}
-async function mgChant(pat, alive) {
-  if (!mgHost.voice || mgHost.broken) return mgTones(pat, alive);
-  let opened = false, fails = 0;
-  const open = () => { if (!opened) { opened = true; mgReport('start'); } };
-  for (const part of pat.parts) {
-    if (!alive()) return null;
-    const ok = await mgSay(part.t, part.r, part.p, open);
-    if (!ok) { fails++; if (!opened && fails >= 1) { mgHost.broken = true; return mgTones(pat, alive); } }   // 음성이 안 나오면 가락으로
-    if (part.wait && alive()) await sleep(part.wait);
-  }
-  if (pat.holdDa && alive()) await sleep(pat.holdDa);   // 가끔 "…피었습니… (뜸) …다!"
-  let turnAt = null;
-  await mgSay('다!', pat.da, MG_P['다'], () => { open(); turnAt = hostNow() + MG_TURN; mgReport('end', turnAt); }, false);
-  if (turnAt == null) { turnAt = hostNow() + MG_TURN; mgReport('end', turnAt); }
-  return turnAt;
-}
-async function mgRun() {
-  const my = ++mgHost.token, startAt = st.startAt;
-  const alive = () => mgHost.token === my && st.state === 'playing' && st.game === 'mugung' && st.startAt === startAt && hostNow() < st.endAt - 400;
-  if (!mgHost.voice) mgHost.voice = mgPickVoice();
-  await mgWarm();
-  await sleep(Math.max(0, startAt - hostNow()) + rnd(1000, 3500));   // 첫 구호도 언제 나올지 모름 (이때 누르면 탈락)
-  let prevK = -1;
-  while (alive()) {
-    const pat = mgMakePattern(prevK); prevK = pat.k;
-    const turnAt = await mgChant(pat, alive);
-    if (!alive()) break;
-    await sleep(Math.max(0, (turnAt ?? hostNow()) - hostNow()) + rnd(1200, 3500));   // 술래가 보고 있는 시간도 매번 다름
-  }
-}
-function mgWatch() {
-  if (st.state === 'countdown' && st.game === 'mugung') { if (!mgHost.voice) mgHost.voice = mgPickVoice(); mgWarm(); }   // 카운트다운 동안 음성 엔진 미리 깨우기
-  if (st.state === 'playing' && st.game === 'mugung') { if (mgHost.runFor !== st.startAt) { mgHost.runFor = st.startAt; mgRun(); } }
-  else if (mgHost.runFor !== null) { mgHost.runFor = null; mgHost.token++; try { speechSynthesis.cancel(); } catch (_) {} }
-}
-
 // ---------------- 소리 ----------------
 let soundPrev = null, lastSec = null, finishedSeen = 0;
 function soundForState() {
@@ -696,7 +597,7 @@ function soundForState() {
   if (st.state === 'playing') {
     SND.fx.go();
     // 10초 맞추기는 음악 박자로 시간을 셀 수 있어서 음악 없음, 순발력은 긴장감 있는 소리
-    if (st.type === 'timing' || st.game === 'mugung') SND.stopBgm(); else SND.playBgm(st.type === 'reaction' ? 'tense' : 'game');   // 무궁화는 구호가 잘 들리게 음악 없음
+    if (st.type === 'timing') SND.stopBgm(); else SND.playBgm(st.type === 'reaction' ? 'tense' : 'game');
   }
   if (st.state === 'result') { SND.stopBgm(); SND.fx.whistle(); setTimeout(() => SND.fx.fanfare(), 700); }   // 결과 화면은 음악 없이 팡파레만
   if (st.state === 'final') SND.stopBgm();            // 최종 발표 소리는 renderFinal 의 연출에서
@@ -710,11 +611,10 @@ window.addEventListener('pointerdown', () => $('#muteBtn').classList.remove('hin
 
 function onState() {
   soundForState();
-  mgWatch();
   if (st.state === 'lobby') { if (!$('#mode').classList.contains('on')) show('lobby'); renderLobbyPlayers(); markTeamOnly(); }   // 팀 이름이 바뀌어도 다시 그림
   const tag = st.tour ? `🏆 종합 대회 ${st.tour.idx + 1}/${st.tour.count} · ` : '';
   if (st.state === 'intro') { renderIntro(); show('intro'); }
-  if (st.state === 'countdown') { scores = {}; reactGo = false; lastCd = null; tug = null; nunchi = null; $('#cdGame').textContent = tag + st.gameName; $('#cdHint').textContent = HINT[st.game]; show('countdown'); }
+  if (st.state === 'countdown') { scores = {}; reactGo = false; lastCd = null; tug = null; nunchi = null; if (hRelay) hRelay.stop(); hRelay = null; hBak = null; $('#cdGame').textContent = tag + st.gameName; $('#cdHint').textContent = HINT[st.game]; show('countdown'); }
   if (st.state === 'playing') { $('#playTitle').textContent = tag + st.gameName; show('play'); renderArena(true); }
   if (st.state === 'result') { renderResult(); show('result'); }
   if (st.state !== 'final' && finalKey !== null) { finalTimers.forEach(clearTimeout); finalTimers = []; finalKey = null; FX.clear(); }
@@ -732,11 +632,24 @@ function renderIntro() {
   $('#introHow').innerHTML = g.how.map((h, i) => `<div><b>${i + 1}</b>${esc(h)}</div>`).join('');
   const team = room && room.mode === 'team';
   $('#introInfo').innerHTML = `<span>⏱ ${g.time}</span><span>🏆 ${g.win}</span>` +
-    (team ? `<span>👥 팀 점수 = 팀원 기록의 평균${g.team ? ' (' + g.team + ')' : ''}</span>` : '');
+    (team ? `<span>👥 ${g.teamNote || '팀 점수 = 팀원 기록의 평균' + (g.team ? ' (' + g.team + ')' : '')}</span>` : '');
+  $('#introExtra').innerHTML = introExtraHTML();
   const online = players.filter(p => p.online).length;
   $('#introReady').textContent = `참가자 ${online}명의 폰에도 같은 설명이 나오고 있어요 · 준비되면 시작을 눌러주세요`;
   $('#introBack').textContent = t ? '대회 중단' : '다른 게임 고르기';
 }
+function introExtraHTML() {
+  if (st.game === 'relay' && st.relay && st.relay.roster) {       // 팀별 달리는 순서 (팀장이 폰에서 바꿔요)
+    return `<div class="iro-wrap">${st.relay.roster.filter(T => T.order.length).map(T => `<div class="iro" style="--c:${T.c}"><b>${T.e} ${esc(T.n)}</b>` +
+      T.order.map((x, k) => `<div>${k + 1}. ${av(x, 2.6)}${esc(x.name)}${k === T.order.length - 1 ? ' 🏁' : ''}</div>`).join('') + `</div>`).join('')}</div>
+      <div class="dim" style="font-size:1.9vh">👑 팀장이 폰에서 순서를 바꿀 수 있어요 · 한 명당 150번, 마지막 주자(🏁) 200번</div>`;
+  }
+  if (st.game === 'bak' && st.bak) {                               // 몇 번 맞히면 박이 열릴지
+    return `<div class="bakpick"><span>🎯 박이 열리는 횟수</span>${[10, 20, 30, 40, 50].map(n => `<button class="btn ${n === st.bak.target ? '' : 'ghost'}" data-bak="${n}">${n}번</button>`).join('')}</div>`;
+  }
+  return '';
+}
+$('#introExtra').addEventListener('click', e => { const b = e.target.closest('[data-bak]'); if (b) host('bakTarget', { n: +b.dataset.bak }); });
 $('#introStart').onclick = () => host('begin');
 $('#introBack').onclick = () => { if (st.tour && !confirm('대회를 중단하고 대기실로 돌아갈까요? (점수가 사라져요)')) return; host('lobby'); };
 
@@ -931,6 +844,51 @@ function gustNow() {
   return st.gusts.find(g => el >= g.at && el < g.at + g.dur) || null;
 }
 
+// ---------------- 이어달리기 (폰과 같은 트랙) ----------------
+let hRelay = null, hRelayKey = '';
+function relayHost() {
+  const R = st.relay; if (!R || !R.roster) return;
+  const arena = $('#arena');
+  const key = R.roster.map(T => T.i + ':' + T.order.map(x => x.id).join(',') + ':' + (T.legs || []).join(',')).join('|');
+  if (!hRelay || hRelayKey !== key || !$('#hrTrack')) {
+    if (hRelay) hRelay.stop();
+    arena.innerHTML = `<div id="hRelay"><div id="hrTrack"></div><div id="hrList"></div></div>`;
+    hRelay = TG.relayMount($('#hrTrack'), R.roster, null); hRelayKey = key;
+  }
+  if (!R.info) return;
+  hRelay.update(R.info);
+  const rows = R.info.t.map(([i, idx, taps, sum, fin]) => {
+    const T = R.roster.find(x => x.i === i), legs = T.legs || [], tot = legs.reduce((a, b) => a + b, 0) || 1;
+    return { T, idx, taps, sum, fin, frac: fin != null ? 1 : sum / tot, need: legs[idx] || 0 };
+  }).sort((a, b) => (a.fin ?? 9e12) - (b.fin ?? 9e12) || b.frac - a.frac);
+  $('#hrList').innerHTML = rows.map((r, k) => {
+    const cur = r.T.order[Math.min(r.idx, r.T.order.length - 1)];
+    return `<div class="hrrow" style="--c:${r.T.c}"><div class="hrk">${k + 1}</div><div class="hrmain"><b>${r.T.e} ${esc(r.T.n)}</b>` +
+      (r.fin != null ? `<span class="hrfin">🏁 ${(r.fin / 1000).toFixed(1)}초</span>` :
+        `<span>${r.idx + 1}/${r.T.order.length}번 주자 ${cur ? av(cur, 2.4) + esc(cur.name) : ''}</span><i class="hrbar"><i style="width:${Math.min(100, r.taps / (r.need || 1) * 100)}%"></i></i>`) +
+      `</div></div>`;
+  }).join('');
+}
+// ---------------- 박 터트리기 (팀별 박) ----------------
+let hBak = null;
+function bakHost(m) {
+  const B = st.bak; if (!B || !st.teams) return;
+  const arena = $('#arena');
+  const teams = st.teams.filter(T => T.count > 0);
+  if (!hBak || !$('#hBak') || hBak.target !== B.target) {
+    const n = teams.length, cols = n <= 4 ? n : n <= 6 ? 3 : 5;
+    arena.innerHTML = `<div id="hBak" style="grid-template-columns:repeat(${cols}, minmax(0,1fr))">${teams.map(T => `<div class="hbk" id="hbk${T.i}"></div>`).join('')}</div>`;
+    hBak = { target: B.target, scenes: {} };
+    for (const T of teams) hBak.scenes[T.i] = TG.bakScene($('#hbk' + T.i), { c: T.c, e: T.e, n: T.n }, B.target);
+  }
+  const info = m || B.info; if (!info) return;
+  for (const [i, hits, miss, open] of info.t) {
+    const sc = hBak.scenes[i]; if (!sc) continue;
+    if (TG.bakSet(sc, hits, open != null) && m) { SND.fx.fanfare && SND.fx.fanfare(); try { FX.confetti(120); } catch (_) {} }
+  }
+  if (m) for (const th of m.th || []) { const sc = hBak.scenes[th.t]; if (sc) TG.bakThrow(sc, th); }
+}
+
 function renderArena(reset) {
   const arena = $('#arena');
   const list = inGamePlayers().map(p => ({ ...p, ...(scores[p.id] || { score:0 }) }));
@@ -942,6 +900,8 @@ function renderArena(reset) {
     return;
   }
   if (st.game === 'nunchi') { arena.innerHTML = nunchiView(list) + (team ? teamBars(list) : ''); return; }
+  if (st.game === 'relay') { relayHost(); return; }
+  if (st.game === 'bak') { bakHost(); return; }
   const gust = gustNow() ? '<div class="gustban">🌬️ 바람이 불어요! 버티세요!</div>' : '';
   if (team) {                                   // 팀전: 개인 대신 팀 막대
     if (st.game === 'balance') { arena.innerHTML = gust + teamBars(list); return; }
@@ -966,7 +926,7 @@ function renderArena(reset) {
   }
   if (st.type === 'race') {
     // 도착한 사람은 도착 순서대로 위에서부터, 나머지는 많이 간 순서대로
-    const shown = [...list].sort((a, b) => (a.out ? 1 : 0) - (b.out ? 1 : 0) || (a.finishedAt ?? 9e12) - (b.finishedAt ?? 9e12) || (b.score || 0) - (a.score || 0)).slice(0, limit);
+    const shown = [...list].sort((a, b) => (a.finishedAt ?? 9e12) - (b.finishedAt ?? 9e12) || (b.score || 0) - (a.score || 0)).slice(0, limit);
     const best = Math.max(0, ...shown.map(p => p.score || 0));
     // 허들 위치 표시 (모든 레인 같은 코스) / 숫자 순서는 가운데(16장)에 반환점 표시
     const marks = st.game === 'hurdle' ? (st.hurdles || []) : st.game === 'numbers' ? [16] : [];
@@ -978,10 +938,9 @@ function renderArena(reset) {
       const val = p.finishedAt != null ? '🏁 ' + (p.finishedAt / 1000).toFixed(1) + 's'
         : st.game === 'numbers' ? (sc < 16 ? `⬆️ ${sc}/16` : `⬇️ ${sc - 16}/16`)
         : st.game === 'hurdle' ? `${sc}칸`
-        : st.game === 'mugung' ? (p.out ? '<span style="color:#ff6b6b">탈락</span>' : `${sc}걸음`)
         : st.game === 'updown' ? (p.lo != null ? `🔍 ${p.tries || 0}번 도전` : '') : sc;
       const rk = shown.indexOf(p) + 1;
-      return `<div class="row lane ${p.finishedAt != null ? 'done' : ''} ${lead && !p.out ? 'lead' : ''} ${p.out ? 'out' : ''}"><div class="nm"><span class="trk">${rk}</span>${esc(p.name)}</div>
+      return `<div class="row lane ${p.finishedAt != null ? 'done' : ''} ${lead ? 'lead' : ''}"><div class="nm"><span class="trk">${rk}</span>${esc(p.name)}</div>
         <div class="track">${hurdleMarks}<div class="lfill" style="width:calc(${pct}% * 0.94 + 3%);background:${p.hex};color:${p.hex}"></div>
           <div class="runner ${p.trip ? 'fall' : ''}" style="left:calc(${pct}% * 0.94 + 3%)">${av(p, shown.length > 8 ? 5 : 6.5)}${p.trip ? '<span class="dizzy">💫</span>' : ''}</div></div>
         <div class="val">${val}</div></div>`;
