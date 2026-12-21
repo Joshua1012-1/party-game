@@ -327,7 +327,9 @@ function nunchiInfo(room) {
   const nn = room.nunchi, list = [...room.players.values()].filter(p => p.inGame);
   const wait = list.filter(p => !p.ncall && !p.nout);
   return { k: nn.k, log: nn.log.slice(-120), safe: list.filter(p => p.ncall).length, out: list.filter(p => p.nout).length,
-    left: wait.length, wait: wait.slice(0, 100).map(p => p.name) };   // 아직 못 외친 사람 이름 (실시간 현황판)
+    left: wait.length,
+    // 모든 참가자 카드: [id, 이름, 동물, 색, 상태(0 아직 / 1 세이프 / 2 탈락), 외친 번호] — 들어온 순서 그대로
+    ps: list.slice(0, 120).map(p => [p.id, p.name, p.animal, p.hex, p.ncall ? 1 : p.nout ? 2 : 0, p.ncall || p.nout || null]) };
 }
 function nunchiResolve(room) {
   const nn = room.nunchi, w = nn.win;
