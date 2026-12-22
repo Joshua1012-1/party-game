@@ -149,9 +149,10 @@ function relayTick(room) {
 const jrPeriod = el => Math.max(620, 1500 - el * 0.016);                 // 한 바퀴 (ms): 1.5초 → 0.62초
 const jrLead = P => Math.min(430, P * 0.6);                               // 점프는 줄이 오기 전 이 시간 안에 눌러야 해요
 const JR_LATE = 60;      // 줄이 발밑을 지난 직후 0.06초까지 누른 것도 넘은 걸로 (손이 살짝 늦어도 괜찮게)
-const JR_WAIT = 900;     // 폰에서 점프 소식이 늦게 와도(모바일 데이터) 이만큼은 기다렸다가 '안 뜀'으로 판정
+const JR_WAIT = 800;     // 판정을 아직 안 보낸 폰(인터넷이 느리거나 화면이 꺼짐)만 이만큼 기다렸다가 '안 뜀'으로 판정
 function jrNext(room, T, from) { return from + jrPeriod(from - room.startAt); }
-function jrMembers(room, i) { return [...room.players.values()].filter(p => p.team === i && p.inGame && !leftGame(p)); }
+// 줄넘기 판정에 들어가는 팀원: 지금 연결돼 있는 사람만 (나가거나 연결이 끊긴 사람 때문에 팀이 걸리지 않게, 다시 들어오면 바로 같이 뜀)
+function jrMembers(room, i) { const now = Date.now(); return [...room.players.values()].filter(p => p.team === i && p.inGame && (p.conn || now - (p.lastSeen || 0) < 700)); }
 function jrInfo(room, T, full) {
   const base = [T.i, T.st, T.ropeStart, T.count, T.best, T.fail ? T.fail : null];
   if (!full) return base;
@@ -180,13 +181,16 @@ function jrTick(room) {
       if (now >= T.resumeAt) { T.st = 'run'; T.ropeStart = now + 300; T.prevG = T.ropeStart; T.nextG = jrNext(room, T, T.ropeStart); J.dirty = true; }
     } else if (T.st === 'run' && now >= T.nextG + JR_LATE && T.nextG <= room.endAt) {   // 줄이 발밑을 지나간 뒤 판정 (폰과 똑같은 규칙)
       const G = T.nextG, P = T.prevG, lead = jrLead(G - P);
-      const stat = p => {                                  // 'ok' 넘음 · 'early' 너무 일찍 뛰어서 이미 내려와 있음 · 'none' 아직 점프 소식 없음
+      if (!mem.length) { T.prevG = G; T.nextG = jrNext(room, T, G); continue; }   // 팀원이 모두 잠깐 끊김 → 걸린 걸로 안 치고 줄만 계속 돌아요
+      const stat = p => {                                  // 'ok' 넘음 · 'early'/'nojump' 걸림 (확실) · 'none' 아직 소식 없음 (기다림)
+        if (p.jv && Math.abs(p.jv.g - G) < 40) return p.jv.s === 'ok' ? 'ok' : p.jv.s === 'early' ? 'early' : 'nojump';   // 폰이 보낸 판정 (화면에 보인 그대로)
         const ts = p.jt.filter(t => t > P + JR_LATE && t <= G + JR_LATE);
         if (ts.some(t => t < G - lead)) return 'early';
         return ts.some(t => t >= G - lead) ? 'ok' : 'none';
       };
       const ss = mem.map(p => [p, stat(p)]);
-      const waitMore = !ss.some(x => x[1] === 'early') && ss.some(x => x[1] === 'none') && now < G + JR_LATE + JR_WAIT;
+      const sure = ss.some(x => x[1] === 'early' || x[1] === 'nojump');   // 한 명이라도 확실히 걸렸으면 바로 멈춰요
+      const waitMore = !sure && ss.some(x => x[1] === 'none') && now < G + JR_LATE + JR_WAIT;
       if (waitMore) continue;                              // 소식이 늦게 오는 폰을 조금 더 기다려요
       const failed = ss.filter(x => x[1] !== 'ok').map(x => x[0]);
       if (!failed.length && mem.length) {
@@ -196,6 +200,7 @@ function jrTick(room) {
         failed.forEach(p => { p.miss = (p.miss || 0) + 1; });
         T.streak = 0; T.st = 'pause'; T.resumeAt = now + 2000;
         T.fail = { names: failed.slice(0, 6).map(p => p.name), ids: failed.map(p => p.id), at: now };
+        J.sentAt = 0;                              // 걸린 소식은 기다리지 않고 바로 보내요 (줄이 바로 멈추게)
       }
       J.dirty = true;
     }
@@ -339,7 +344,7 @@ function startGame(room, gameId) {
   room.endAt = dur ? room.startAt + dur : null;
   for (const p of room.players.values()) {
     Object.assign(p, { score: 0, finishedAt: null, claimAt: null, reaction: null, falseStart: false, stopMs: null, tripAt: 0, trips: 0,
-      cur: 0, pops: 0, bdone: 0, pumps: 0, ncall: null, nout: null, popped: false, dead: false, taps: 0, miss: 0, lastThrow: 0, jt: [], inGame: isActive(p),
+      cur: 0, pops: 0, bdone: 0, pumps: 0, ncall: null, nout: null, popped: false, dead: false, taps: 0, miss: 0, lastThrow: 0, jt: [], jv: null, inGame: isActive(p),
       ud: gameId === 'updown' ? { secret: room.udSecret, lo: 1, hi: 100, hist: [], lockUntil: 0 } : null });
     if (p.conn) sse(p.conn, 'you', youMsg(p));
   }
@@ -698,6 +703,11 @@ function handleInput(room, p, body) {
     const T = room.jr && room.jr.teams.find(x => x.i === p.team);
     if (!T) return;
     if (body.kind === 'jin') { if (T.st === 'enter' && !T.inside.has(p.id)) { T.inside.add(p.id); room.jr.dirty = true; } return; }
+    if (body.kind === 'jres') {                // 폰이 줄이 지나간 순간 스스로 판정한 결과 (화면에 보인 그대로 → 바로 멈출 수 있게)
+      const gg = Number(body.g), s = String(body.s);
+      if (T.st === 'run' && Number.isFinite(gg) && ['ok', 'none', 'early'].includes(s) && Math.abs(gg - T.nextG) < 40) p.jv = { g: gg, s };
+      return;
+    }
     if (body.kind !== 'jump' || T.st !== 'run') return;
     const t = Math.round(Number(body.t));
     const last = p.jt.length ? p.jt[p.jt.length - 1] : 0;
