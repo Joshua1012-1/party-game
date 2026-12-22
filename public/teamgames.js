@@ -221,15 +221,24 @@
       <rect x="0" y="${FEET + 8}" width="${W2}" height="${H2 - FEET}" fill="#3c6e3a"/><rect x="0" y="0" width="${W2}" height="${FEET + 8}" fill="#1b1838"/>
       <text x="${W2 / 2}" y="44" text-anchor="middle" font-size="40" font-weight="900" fill="#ffd23f" class="jr-cnt">0</text>
       <text x="${W2 / 2}" y="68" text-anchor="middle" font-size="15" fill="#ffffffaa" class="jr-sub"></text>
-      <path class="jr-back" fill="none" stroke="${T.c}" stroke-width="5" stroke-linecap="round"/>
+      <ellipse class="jr-shadow" cx="${W2 / 2}" cy="${FEET + 9}" rx="150" ry="7" fill="#000" opacity="0"/>
+      <rect class="jr-slap" x="20" y="${FEET + 6}" width="${W2 - 40}" height="5" rx="2.5" fill="#fff" opacity="0"/>
+      <ellipse cx="40" cy="${HY}" rx="7" ry="16" fill="none" stroke="#ffffff33" stroke-width="2" stroke-dasharray="3 4"/>
+      <ellipse cx="${W2 - 40}" cy="${HY}" rx="7" ry="16" fill="none" stroke="#ffffff33" stroke-width="2" stroke-dasharray="3 4"/>
+      <g class="jr-bk"></g>
       <g class="jr-mem"></g>
-      <path class="jr-front" fill="none" stroke="${T.c}" stroke-width="6" stroke-linecap="round"/>
-      <circle cx="40" cy="${HY}" r="7" fill="#fff"/><circle cx="${W2 - 40}" cy="${HY}" r="7" fill="#fff"/>
+      <g class="jr-fr"></g>
+      <circle class="jr-h1" r="8" fill="#fff" stroke="${T.c}" stroke-width="3"/><circle class="jr-h2" r="8" fill="#fff" stroke="${T.c}" stroke-width="3"/>
+      <text class="jr-wait" x="${W2 / 2}" y="${HY + 8}" text-anchor="middle" font-size="26" font-weight="900" fill="#fff" opacity="0">곧 줄이 돌아가요!</text>
       <text class="jr-fx" text-anchor="middle" font-size="24" font-weight="900" opacity="0"></text>
       <g class="jr-fail" opacity="0"><rect x="40" y="96" width="${W2 - 80}" height="44" rx="12" fill="#b3203d"/><text x="${W2 / 2}" y="126" text-anchor="middle" font-size="20" font-weight="900" fill="#fff" class="jr-failt"></text></g>
       <text x="${W2 / 2}" y="${H2 - 14}" text-anchor="middle" font-size="18" font-weight="900" fill="#fff">${T.e} ${esc(T.n)}</text></svg>`;
     const q = c => box.querySelector(c);
-    const back = q('.jr-back'), front = q('.jr-front'), gMem = q('.jr-mem'), cnt = q('.jr-cnt'), sub = q('.jr-sub'), fail = q('.jr-fail'), failt = q('.jr-failt');
+    // 줄 + 잔상 3개 (지나온 자리를 흐리게 남겨서 '돌아가는 방향'이 보이게)
+    const NS = 'http://www.w3.org/2000/svg', TRAIL = [0, 1, 2, 3];
+    const ropes = TRAIL.map(k => { const p = document.createElementNS(NS, 'path'); p.setAttribute('fill', 'none'); p.setAttribute('stroke', k ? '#ffffff' : T.c); p.setAttribute('stroke-linecap', 'round'); return p; });
+    const gBk = q('.jr-bk'), gFr = q('.jr-fr'), h1 = q('.jr-h1'), h2 = q('.jr-h2'), shadow = q('.jr-shadow'), slap = q('.jr-slap'), waitT = q('.jr-wait');
+    const gMem = q('.jr-mem'), cnt = q('.jr-cnt'), sub = q('.jr-sub'), fail = q('.jr-fail'), failt = q('.jr-failt');
     let row = null, mem = [], els = new Map(), alive = true, lastA = null, myJump = 0;
     function layout() {
       const ids = mem.map(m => m[0]).join(',');
@@ -258,13 +267,33 @@
       if (st === 'run' && row[2] && now >= row[2]) {
         const [a, b] = jrGround(row[2], opts.startAt(), now);
         ph = (now - a) / (b - a);
-        if (lastA !== null && a !== lastA && opts.onPass) opts.onPass(a, lastA);   // 줄이 바닥(발밑)을 지나감
+        if (lastA !== null && a !== lastA) {          // 줄이 바닥(발밑)을 지나감
+          slap.animate([{ opacity: .9 }, { opacity: 0 }], { duration: 260 });
+          if (opts.onPass) opts.onPass(a, lastA);
+        }
         lastA = a;
       } else lastA = null;
-      const cy = HY + (st === 'run' && row[2] && now >= row[2] ? 150 * Math.cos(2 * Math.PI * ph) : 150);   // 줄 가운데 높이 (바닥 ↔ 머리 위)
-      const d = `M40,${HY} Q${W2 / 2},${cy} ${W2 - 40},${HY}`;
-      const behind = Math.sin(2 * Math.PI * ph) > 0;   // 줄이 뒤로 넘어갈 때는 사람 뒤에
-      back.setAttribute('d', behind ? d : ''); front.setAttribute('d', behind ? '' : d);
+      const turning = st === 'run' && row[2] && now >= row[2];
+      waitT.setAttribute('opacity', st === 'run' && row[2] && now < row[2] ? 1 : 0);
+      // 줄 한 바퀴: 0 = 발밑(바닥) → 뒤로 넘어가 머리 위 → 앞으로 내려와 다시 발밑
+      const A = turning ? 2 * Math.PI * ph : 0;
+      const hand = a => [Math.sin(a) * 7, 16 * Math.cos(a)];          // 양끝 손잡이가 작은 원을 그리며 돌아요
+      const path = a => { const [hx, hy] = hand(a), apex = HY + 75 * Math.cos(a), c = 2 * apex - (HY + hy);
+        return `M${40 + hx},${HY + hy} Q${W2 / 2},${c} ${W2 - 40 - hx},${HY + hy}`; };
+      const [hx, hy] = hand(A);
+      h1.setAttribute('cx', 40 + hx); h1.setAttribute('cy', HY + hy); h2.setAttribute('cx', W2 - 40 - hx); h2.setAttribute('cy', HY + hy);
+      TRAIL.forEach(k => {
+        const p = ropes[k], a = A - k * 0.32;
+        if (k && !turning) { p.remove(); return; }
+        const behind = Math.sin(a) > 0;                                 // 뒤로 넘어갈 땐 사람 뒤에, 가늘고 흐리게
+        const w = (6.5 - 2.6 * Math.sin(a)) * (k ? 0.8 : 1);           // 앞으로 올 땐 굵게
+        p.setAttribute('d', path(a)); p.setAttribute('stroke-width', w.toFixed(1));
+        p.setAttribute('opacity', k ? (0.34 - k * 0.09) * (behind ? 0.6 : 1) : (behind ? 0.55 : 1));
+        const g = behind ? gBk : gFr; if (p.parentNode !== g) g.insertBefore(p, k ? g.firstChild : null);
+      });
+      // 바닥 그림자: 줄이 발밑에 가까울수록 진하게 (언제 뛸지 보이게)
+      const near = turning ? Math.max(0, Math.cos(A)) : 1;
+      shadow.setAttribute('opacity', (0.5 * near ** 6).toFixed(2)); shadow.setAttribute('rx', (90 + 70 * near ** 3).toFixed(0));
       // 사람들: 들어온 사람은 가운데, 아직 안 들어온 사람은 오른쪽 아래 밖
       const ins = mem.filter(m => m[4] || st !== 'enter'), out = mem.filter(m => !(m[4] || st !== 'enter'));
       const span = Math.min(230, ins.length * 44), x0 = W2 / 2 - span / 2 + 22;
