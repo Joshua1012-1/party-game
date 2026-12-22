@@ -169,31 +169,33 @@
     bag.textContent = o.a != null && o.a !== -1 ? emo(o.a) : '';
     fly.appendChild(bag);
     const fx = (o.from ?? (0.2 + Math.random() * 0.6)) * Wd, fy = o.fromY != null ? o.fromY : Hd * 1.02;
-    const bx = Wd / 2, by = Hd * 0.27;
-    let kf; const bounce = fx < bx ? 1 : -1;
-    if (o.h) {                                       // 맞으면: 박 아랫부분에 '퍽' 부딪히고 → 튕겨서 아래로 떨어져요 (박 속으로 안 들어감)
-      const hitY = Hd * 0.47;                   // 박 아래 끝 (박: 위 12% ~ 44%) 바로 밑
+    const bx = Wd / 2;
+    // 맞든 안 맞든 똑같은 빠르기로 날아가요 (FLY ms 동안 박 높이까지)
+    const FLY = 380, by0 = Hd * 0.28;               // 박 가운데 (박: 위 12% ~ 44%)
+    let kf, dur, at;
+    if (o.h) {                                       // 맞으면: 박 가운데에 '퍽' 명중 → 잠깐 멈췄다가 아래로 툭 떨어져요
+      const HOLD = 90, FALL = 560; dur = FLY + HOLD + FALL; at = FLY;
+      const drift = (fx < bx ? 1 : -1) * Wd * 0.05;
       kf = [
-        { left: fx + 'px', top: fy + 'px', transform: 'scale(1) rotate(0)', easing: 'cubic-bezier(.2,.7,.5,1)' },
-        { left: bx + (fx - bx) * 0.15 + 'px', top: hitY + 'px', transform: 'scale(.9) rotate(300deg)', offset: .4, easing: 'ease-out' },
-        { left: bx + bounce * Wd * 0.06 + 'px', top: hitY + Hd * 0.07 + 'px', transform: 'scale(.9) rotate(' + (300 + bounce * 50) + 'deg)', offset: .52, easing: 'cubic-bezier(.5,0,1,1)' },
-        { left: bx + bounce * Wd * 0.2 + 'px', top: Hd * 1.0 + 'px', transform: 'scale(.9) rotate(' + (300 + bounce * 260) + 'deg)', opacity: .2 }];
-    }
-    else {
-      const side = o.d < 0 ? -1 : 1, mx = bx + side * Wd * (0.32 + Math.random() * 0.12);
+        { left: fx + 'px', top: fy + 'px', transform: 'scale(1) rotate(0)', opacity: 1 },
+        { left: bx + 'px', top: by0 + 'px', transform: 'scale(1.15, .8) rotate(300deg)', opacity: 1, offset: FLY / dur },
+        { left: bx + drift * 0.2 + 'px', top: by0 + Hd * 0.02 + 'px', transform: 'scale(.95) rotate(310deg)', opacity: 1, offset: (FLY + HOLD) / dur, easing: 'cubic-bezier(.55,0,1,.7)' },
+        { left: bx + drift + 'px', top: Hd * 1.0 + 'px', transform: 'scale(.95) rotate(' + (310 + drift / Wd * 3000) + 'deg)', opacity: .3 }];
+    } else {                                         // 빗나가면: 박 옆을 같은 빠르기로 지나서 그대로 날아가요
+      const side = o.d < 0 ? -1 : 1, mx = bx + side * Wd * (0.3 + Math.random() * 0.08), AFTER = 300;
+      dur = FLY + AFTER; at = FLY;
+      const vx = (mx - fx) / FLY, vy = (by0 - fy) / FLY;
       kf = [
-        { left: fx + 'px', top: fy + 'px', transform: 'scale(1) rotate(0)' },
-        { left: (fx + mx) / 2 + 'px', top: Hd * 0.15 + 'px', transform: 'scale(.9) rotate(' + side * 220 + 'deg)', offset: .55 },
-        { left: mx + side * Wd * 0.12 + 'px', top: Hd * 0.05 + 'px', transform: 'scale(.7) rotate(' + side * 380 + 'deg)', offset: .8 },
-        { left: mx + side * Wd * 0.25 + 'px', top: Hd * 0.35 + 'px', transform: 'scale(.6) rotate(' + side * 500 + 'deg)', opacity: 0 }];
+        { left: fx + 'px', top: fy + 'px', transform: 'scale(1) rotate(0)', opacity: 1 },
+        { left: mx + 'px', top: by0 + 'px', transform: 'scale(.9) rotate(' + side * 300 + 'deg)', opacity: 1, offset: FLY / dur },
+        { left: mx + vx * AFTER + 'px', top: by0 + vy * AFTER + 'px', transform: 'scale(.8) rotate(' + side * 420 + 'deg)', opacity: 0 }];
     }
-    const dur = o.mine ? (o.h ? 1000 : 620) : (o.h ? 1300 : 900);   // 맞은 건 떨어지는 데까지 포함   // 내가 던진 건 더 빠르게 (답답하지 않게)
-    const an = bag.animate(kf, { duration: dur, easing: o.h ? 'linear' : 'cubic-bezier(.25,.6,.4,1)', fill: 'forwards' });
+    const an = bag.animate(kf, { duration: dur, easing: 'linear', fill: 'forwards' });
     if (o.h) setTimeout(() => {
       const ball = box.querySelector('.bk-ball'); ball.classList.remove('shake'); void ball.offsetWidth; ball.classList.add('shake');
       if (o.mine) { const p = document.createElement('div'); p.className = 'bk-pop'; p.textContent = '+1'; fly.appendChild(p); setTimeout(() => p.remove(), 850); }
-    }, dur * 0.4);
-    else if (o.mine) setTimeout(() => { const p = document.createElement('div'); p.className = 'bk-pop miss'; p.textContent = '빗나감!'; p.style.left = (o.d < 0 ? 25 : 75) + '%'; fly.appendChild(p); setTimeout(() => p.remove(), 850); }, dur * 0.5);
+    }, at);
+    else if (o.mine) setTimeout(() => { const p = document.createElement('div'); p.className = 'bk-pop miss'; p.textContent = '빗나감!'; p.style.left = (o.d < 0 ? 25 : 75) + '%'; fly.appendChild(p); setTimeout(() => p.remove(), 850); }, at);
     an.onfinish = () => bag.remove();
     setTimeout(() => bag.remove(), dur + 200);
   }

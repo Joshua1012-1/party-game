@@ -991,8 +991,8 @@ function showIntro() {
   $('#iIcon').textContent = g.icon; $('#iName').textContent = g.name;
   $('#iHow').innerHTML = g.how.map((h, i) => `<div><b>${i + 1}</b><span>${h}</span></div>`).join('');
   $('#iInfo').innerHTML = `<span>⏱ ${g.time}</span><span>🏆 ${g.win}</span>` +
-    (me && me.team != null ? `<span>👥 ${g.teamNote || '팀 점수 = 팀원 기록의 평균' + (g.team ? ' (' + g.team + ')' : '')}</span>` : '') +
-    (st.game === 'bak' && st.bak && me && me.team != null ? `<span>🎯 팀원 1명당 ${st.bak.per}번 · 우리 팀은 <b>${st.bak.targets[me.team]}번</b> 맞히면 박이 열려요 (몇 번 맞혔는지는 비밀!)</span>` : '');
+    (me && me.team != null && g.teamNote !== null ? `<span>👥 ${g.teamNote || '팀 점수 = 팀원 기록의 평균' + (g.team ? ' (' + g.team + ')' : '')}</span>` : '') +
+    (st.game === 'bak' && st.bak && me && me.team != null ? `<span>🎯 우리 팀이 다 같이 <b>${st.bak.targets[me.team]}번</b> 맞히면 박이 열려요</span>` : '');
   relayOrderUi();
   // 흔들기는 미리 센서 확인 (아이폰은 여기서 허용 버튼)
   const shake = st.game === 'shake' || st.game === 'balance';
@@ -1186,7 +1186,7 @@ function resetNewGames(s) {
   $('#bMsg').textContent = '화면을 누르면 풍선이 커져요!'; $('#bMsg').className = '';
   Object.assign(ud, { lo: 1, hi: 100, hist: [], typed: '', lockUntil: 0, done: false, busy: false });
   Object.assign(rl, { view: null, key: '', leg: -1, taps: 0, pending: 0, last: 0, wasNext: false, wasMine: false });
-  Object.assign(jr, { view: null, team: null, last: 0, mine: [] });
+  Object.assign(jr, { view: null, team: null, last: 0, mine: [], results: [] });
   Object.assign(ds, { dir: 1, x: 0.5, dead: false, ms: 0, sent: -1, sentDead: false, lastT: null, road: null });
   Object.assign(bk, { scene: null, team: null, lastThrow: 0, gone: 0, phase: Math.random(), opened: false, hits: 0 });
   $('#uPad').classList.remove('locked'); $('#uPad .ok').textContent = '확인';
@@ -1348,7 +1348,7 @@ $('#rlZone').addEventListener('pointerdown', e => {
 });
 
 // ---------------- 단체줄넘기 ----------------
-const jr = { view: null, team: null, last: 0, mine: [] };
+const jr = { view: null, team: null, last: 0, mine: [], results: [] };
 // 줄이 발밑을 지나는 순간: 서버와 똑같은 규칙으로 내 점프를 바로 판정해서 보여줘요 (헷갈리지 않게)
 function jrPass(g, prev) {
   SND.fx.tick && SND.fx.tick();
@@ -1358,10 +1358,10 @@ function jrPass(g, prev) {
     const r = jrRow(); if (!r || r[1] !== 'run' || !playing('jump') || !jr.view || jr.view.isHeld()) return;
     const s = TG.jrJudge(jr.mine, g, prev);
     post('/api/input', { r:code, pid:me.id, kind:'jres', g: Math.round(g), s }, 5000).catch(() => {});   // 내 판정을 바로 알려줘요 → 걸리면 모두의 줄이 바로 멈춤
-    if (s === 'ok') jr.view.flash('✅ 넘었다!', '#2ee59d');
-    else {
+    jr.results.push(s); if (jr.results.length > 50) jr.results.shift();   // (글씨는 안 띄워요: 줄이 멈추는 걸로 알 수 있어요)
+    if (s !== 'ok') {
       jr.view.caught(g);                                  // 내 화면은 서버를 기다리지 않고 줄이 발밑에서 바로 멈춰요
-      jr.view.flash(s === 'early' ? '💥 너무 빨리 뛰었어요' : '💥 안 뛰었어요', '#ff6b6b'); vibrate([90, 40, 90]); SND.fx.wrong && SND.fx.wrong();
+      vibrate([90, 40, 90]); SND.fx.wrong && SND.fx.wrong();
       jumpView();
     }
   }, TG.JR_LATE + 10);

@@ -671,7 +671,7 @@ function renderIntro() {
   $('#introHow').innerHTML = g.how.map((h, i) => `<div><b>${i + 1}</b>${esc(h)}</div>`).join('');
   const team = room && room.mode === 'team';
   $('#introInfo').innerHTML = `<span>⏱ ${g.time}</span><span>🏆 ${g.win}</span>` +
-    (team ? `<span>👥 ${g.teamNote || '팀 점수 = 팀원 기록의 평균' + (g.team ? ' (' + g.team + ')' : '')}</span>` : '');
+    (team && g.teamNote !== null ? `<span>👥 ${g.teamNote || '팀 점수 = 팀원 기록의 평균' + (g.team ? ' (' + g.team + ')' : '')}</span>` : '');
   $('#introExtra').innerHTML = introExtraHTML();
   const online = players.filter(p => p.online).length;
   $('#introReady').textContent = `참가자 ${online}명의 폰에도 같은 설명이 나오고 있어요 · 준비되면 시작을 눌러주세요`;
@@ -684,9 +684,7 @@ function introExtraHTML() {
       <div class="dim" style="font-size:1.9vh">👑 팀장이 폰에서 순서를 바꿀 수 있어요 · 한 명당 150번, 마지막 주자(🏁) 200번</div>`;
   }
   if (st.game === 'bak' && st.bak) {                               // 몇 번 맞히면 박이 열릴지
-    return `<div class="bakpick"><span>🎯 팀원 1명당 ${st.bak.per}번 맞히면 열려요 (인원이 달라도 공평)</span></div>
-      <div class="iro-wrap">${(st.teams || []).filter(T => T.count > 0).map(T => `<div class="iro" style="--c:${T.c}"><b>${T.e} ${esc(T.n)}</b>${st.bak.targets[T.i] / st.bak.per}명 → <b style="display:inline;color:var(--accent)">${st.bak.targets[T.i]}번</b></div>`).join('')}</div>
-      <div class="dim" style="font-size:1.9vh">게임 중에는 몇 번 맞혔는지 아무 화면에도 안 나와요 🤫</div>`;
+    return `<div class="iro-wrap">${(st.teams || []).filter(T => T.count > 0).map(T => `<div class="iro" style="--c:${T.c}"><b>${T.e} ${esc(T.n)}</b>팀 전체 <b style="display:inline;color:var(--accent)">${st.bak.targets[T.i]}번</b></div>`).join('')}</div>`;
   }
   return '';
 }
