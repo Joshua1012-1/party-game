@@ -873,7 +873,7 @@ function nunchiView(list) {
     <div class="ntop"><div class="nk"><span>지금 외칠 번호</span><b>${nn.k}</b></div>
       <div class="ncnt"><span class="g">✅ 세이프 ${nn.safe}명</span><span class="r">💥 탈락 ${nn.out}명</span><span>⏳ 아직 ${nn.left}명</span></div></div>
     <div class="ncards ${size}">${ps.map(([id, name, animal, hex, stt, k]) =>
-      `<div class="nc ${stt === 1 ? 'safe' : stt === 2 ? 'out' : ''} ${fresh.has(id) ? 'new' : ''}">${av({ animal, hex }, size === 'xl' ? 6 : size === 'l' ? 4.6 : size === 'm' ? 3.4 : 2.6)}
+      `<div class="nc ${stt === 1 ? 'safe' : stt === 2 ? 'out' : ''} ${fresh.has(id) ? 'new' : ''}">${av({ animal, hex, name }, size === 'xl' ? 6 : size === 'l' ? 4.6 : size === 'm' ? 3.4 : 2.6)}
         <span class="nm">${esc(name)}</span><b class="st">${stt === 1 ? `✅ ${k}` : stt === 2 ? `💥 ${k}` : '⏳'}</b></div>`).join('')}</div>
   </div>`;
 }

@@ -2,7 +2,7 @@
 (function (root) {
   const AN = () => (root.PG && root.PG.ANIMALS) || [];
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const emo = a => (AN()[a] || { e: '🏃' }).e;
+  const emo = (a, name) => a === -1 ? String(name || '').trim().charAt(0) : (AN()[a] || { e: '🏃' }).e;   // 팀전은 동물 대신 이름 첫 글자
 
   // 한 번만 넣는 스타일
   const CSS = `
@@ -128,7 +128,7 @@
         const t = toks.get(i); if (!t) continue;
         t.target = fin != null ? 1 : sum / t.tot;
         const runner = t.T.order[Math.min(idx, t.T.order.length - 1)];
-        t.el.querySelector('.rl-e').textContent = fin != null ? '🏁' : runner ? emo(runner.animal) : t.T.e;
+        t.el.querySelector('.rl-e').textContent = fin != null ? '🏁' : runner ? emo(runner.animal, runner.name) : t.T.e;
         rows.push({ i, T: t.T, fin, frac: t.target, idx });
       }
       rows.sort((a, b) => (a.fin ?? 9e12) - (b.fin ?? 9e12) || b.frac - a.frac);
@@ -166,9 +166,9 @@
     const bag = document.createElement('div');
     bag.className = 'bk-bag';
     bag.style.setProperty('--bc', o.c || '#e8443a');
-    bag.textContent = o.a != null ? emo(o.a) : '';
+    bag.textContent = o.a != null && o.a !== -1 ? emo(o.a) : '';
     fly.appendChild(bag);
-    const fx = (o.from ?? (0.2 + Math.random() * 0.6)) * Wd, fy = Hd * 1.02;
+    const fx = (o.from ?? (0.2 + Math.random() * 0.6)) * Wd, fy = o.fromY != null ? o.fromY : Hd * 1.02;
     const bx = Wd / 2, by = Hd * 0.27;
     let kf;
     if (o.h) kf = [
@@ -184,7 +184,7 @@
         { left: mx + side * Wd * 0.12 + 'px', top: Hd * 0.05 + 'px', transform: 'scale(.7) rotate(' + side * 380 + 'deg)', offset: .8 },
         { left: mx + side * Wd * 0.25 + 'px', top: Hd * 0.35 + 'px', transform: 'scale(.6) rotate(' + side * 500 + 'deg)', opacity: 0 }];
     }
-    const dur = o.h ? 700 : 900;
+    const dur = o.mine ? (o.h ? 480 : 620) : (o.h ? 700 : 900);   // 내가 던진 건 더 빠르게 (답답하지 않게)
     const an = bag.animate(kf, { duration: dur, easing: 'cubic-bezier(.25,.6,.4,1)', fill: 'forwards' });
     if (o.h) setTimeout(() => {
       const ball = box.querySelector('.bk-ball'); ball.classList.remove('shake'); void ball.offsetWidth; ball.classList.add('shake');
@@ -214,8 +214,8 @@
       <path class="jr-back" fill="none" stroke="${T.c}" stroke-width="5" stroke-linecap="round"/>
       <g class="jr-mem"></g>
       <path class="jr-front" fill="none" stroke="${T.c}" stroke-width="6" stroke-linecap="round"/>
-      <text x="20" y="${HY + 60}" font-size="54">🧍</text><text x="${W2 - 66}" y="${HY + 60}" font-size="54">🧍</text>
-      <circle cx="40" cy="${HY}" r="6" fill="#fff"/><circle cx="${W2 - 40}" cy="${HY}" r="6" fill="#fff"/>
+      <circle cx="40" cy="${HY}" r="7" fill="#fff"/><circle cx="${W2 - 40}" cy="${HY}" r="7" fill="#fff"/>
+      <text class="jr-fx" text-anchor="middle" font-size="24" font-weight="900" opacity="0"></text>
       <g class="jr-fail" opacity="0"><rect x="40" y="96" width="${W2 - 80}" height="44" rx="12" fill="#b3203d"/><text x="${W2 / 2}" y="126" text-anchor="middle" font-size="20" font-weight="900" fill="#fff" class="jr-failt"></text></g>
       <text x="${W2 / 2}" y="${H2 - 14}" text-anchor="middle" font-size="18" font-weight="900" fill="#fff">${T.e} ${esc(T.n)}</text></svg>`;
     const q = c => box.querySelector(c);
@@ -227,15 +227,17 @@
       gMem.innerHTML = ''; els.clear();
       mem.forEach(m => {
         const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-        g.innerHTML = `<circle r="17" fill="${m[3]}" stroke="${opts.me === m[0] ? '#ffd23f' : '#fff'}" stroke-width="${opts.me === m[0] ? 4 : 2}"/>` +
-          `<text text-anchor="middle" dy="7" font-size="20">${emo(m[2])}</text><text text-anchor="middle" dy="34" font-size="11" fill="#fff">${esc(m[1]).slice(0, 5)}</text>`;
+        const isMe = opts.me === m[0], nm = esc(String(m[1]).slice(0, 6));
+        g.innerHTML = `<circle r="18" fill="${m[3]}" stroke="${isMe ? '#ffd23f' : '#fff'}" stroke-width="${isMe ? 4 : 2}"/>` +
+          `<text text-anchor="middle" dy="7" font-size="${m[2] === -1 ? 17 : 20}" font-weight="900" fill="#fff">${esc(emo(m[2], m[1]))}</text>` +
+          `<text text-anchor="middle" dy="36" font-size="13" font-weight="800" fill="${isMe ? '#ffd23f' : '#fff'}">${isMe ? '나' : nm}</text>`;
         gMem.appendChild(g); els.set(m[0], g);
       });
     }
     function update(r) {                            // r = [팀, 상태, 줄 시작, 넘은 수, 최고, 실패, 팀원들]
       row = r; if (r[6]) { mem = r[6]; layout(); }
       cnt.textContent = r[3] + '번';
-      sub.textContent = r[1] === 'enter' ? `줄 안으로 들어와요 (${mem.filter(m => m[4]).length}/${mem.length}명)` : `최고 연속 ${r[4]}번`;
+      sub.textContent = `최고 연속 ${r[4]}번`;
     }
     function frame() {
       if (!alive || !box.isConnected) { alive = false; return; }
@@ -246,7 +248,7 @@
       if (st === 'run' && row[2] && now >= row[2]) {
         const [a, b] = jrGround(row[2], opts.startAt(), now);
         ph = (now - a) / (b - a);
-        if (lastA !== null && a !== lastA && opts.onPass) opts.onPass();
+        if (lastA !== null && a !== lastA && opts.onPass) opts.onPass(a, lastA);   // 줄이 바닥(발밑)을 지나감
         lastA = a;
       } else lastA = null;
       const cy = HY + (st === 'run' && row[2] && now >= row[2] ? 150 * Math.cos(2 * Math.PI * ph) : 150);   // 줄 가운데 높이 (바닥 ↔ 머리 위)
@@ -268,8 +270,15 @@
       fail.setAttribute('opacity', showF ? 1 : 0);
       if (showF) failt.textContent = `💥 ${f.names.join(', ')} 걸렸어요! 다시 돌려요`;
     }
+    const fx = q('.jr-fx');
+    function flash(txt, col) {                      // 내 머리 위에 바로 결과 표시 (서버 판정을 기다리지 않음)
+      const el = els.get(opts.me); if (!el) return;
+      const m = /translate\(([\d.]+),/.exec(el.getAttribute('transform') || ''); const x = m ? +m[1] : W2 / 2;
+      fx.setAttribute('x', x); fx.setAttribute('y', FEET - 62); fx.setAttribute('fill', col); fx.textContent = txt;
+      fx.animate([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 1, offset: .6 }, { opacity: 0, transform: 'translateY(-14px)' }], { duration: 700, fill: 'forwards' });
+    }
     requestAnimationFrame(frame);
-    return { update, jump(t) { myJump = t; }, stop() { alive = false; } };
+    return { update, flash, jump(t) { myJump = t; }, stop() { alive = false; } };
   }
 
   root.TG = { relayMount, bakScene, bakSet, bakThrow, pointAt, jrMount, jrGround, jrPeriod };

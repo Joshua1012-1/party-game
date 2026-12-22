@@ -42,8 +42,13 @@
 
   // 동물 + 색 동그라미 아이콘 HTML
   function avatar(p, size, extraClass) {
-    const a = ANIMALS[p.animal] || { e: '❔' }, col = p.hex || (COLORS[p.color] || { c: '#888' }).c;
+    const col = p.hex || (COLORS[p.color] || { c: '#888' }).c;
     const s = size || 32;
+    if (p.animal === -1) {                       // 팀전: 동물 없이 팀 색 + 이름 첫 글자
+      const ch = String(p.name || '').trim().charAt(0).replace(/[&<>"']/g, '') || '';
+      return `<span class="ava ${extraClass || ''}" style="width:${s}px;height:${s}px;font-size:${Math.round(s * 0.5)}px;font-weight:900;color:#fff;text-shadow:0 1px 2px #0008;background:${col}">${ch}</span>`;
+    }
+    const a = ANIMALS[p.animal] || { e: '❔' };
     return `<span class="ava ${extraClass || ''}" style="width:${s}px;height:${s}px;font-size:${Math.round(s * 0.62)}px;background:${col}">${a.e}</span>`;
   }
   const api = { ANIMALS, COLORS, TEAMS, avatar };
