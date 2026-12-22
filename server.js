@@ -1036,7 +1036,7 @@ const server = http.createServer(async (req, res) => {
             conn: null, lastSeen: Date.now(), score: 0, finishedAt: null, reaction: null, falseStart: false, stopMs: null, inGame: false };
           room.players.set(pl.id, pl);
         }
-        if (okTeam) setTeam(room, pl, team);
+        if (okTeam && pl.team == null) setTeam(room, pl, team);   // 한 번 들어간 팀은 참가자가 못 바꿔요 (사회자만 옮길 수 있음)
         pl.name = name; pl.lastSeen = Date.now();
         if (pl.conn) sse(pl.conn, 'you', youMsg(pl));
         toHost(room, 'players', playerList(room));
@@ -1118,6 +1118,14 @@ const server = http.createServer(async (req, res) => {
       if (b.action === 'begin') return json(res, room.state === 'intro' && startGame(room, room.game) ? 200 : 400, { ok: true });
       if (b.action === 'tour') return json(res, startTour(room, b.games, b.random, b.skipIntro) ? 200 : 400, { ok: true });
       if (b.action === 'shuffle' && room.mode === 'team') { shuffleTeams(room); return json(res, 200, { ok: true }); }
+      if (b.action === 'move' && room.mode === 'team') {          // 사회자가 참가자를 다른 팀으로 옮기기
+        const pl = room.players.get(b.pid), t = Number(b.team);
+        if (!pl || !Number.isInteger(t) || t < 0 || t >= room.teamCount || room.state !== 'lobby') return json(res, 400, { error: 'move' });
+        setTeam(room, pl, t);
+        if (pl.conn) sse(pl.conn, 'you', youMsg(pl));
+        toAll(room, 'state', stateMsg(room)); toHost(room, 'players', playerList(room));
+        return json(res, 200, { ok: true });
+      }
       if (b.action === 'next') return json(res, nextTourGame(room, b.skipIntro) ? 200 : 400, { ok: true });
       if (b.action === 'lobby') { backToLobby(room); return json(res, 200, { ok: true }); }
       if (b.action === 'kick') {
