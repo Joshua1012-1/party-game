@@ -1353,11 +1353,13 @@ const jr = { view: null, team: null, last: 0, mine: [] };
 function jrPass(g, prev) {
   SND.fx.tick && SND.fx.tick();
   const row = jrRow(); if (!row || row[1] !== 'run' || !playing('jump')) return;
-  const lead = Math.min(430, (g - prev) * 0.52);
-  const ts = jr.mine.filter(t => t > prev - 30 && t <= g - 30);
-  const ok = ts.some(t => t >= g - lead), early = ts.some(t => t < g - lead);
-  if (ok && !early) jr.view.flash('✅ 넘었다!', '#2ee59d');
-  else { jr.view.flash(early ? '💥 너무 빨랐어요' : '💥 안 뛰었어요', '#ff6b6b'); vibrate([90, 40, 90]); SND.fx.wrong && SND.fx.wrong(); }
+  // 줄이 발밑을 지나고 0.06초 뒤(살짝 늦게 누른 것도 인정)에 서버와 똑같은 규칙으로 판정
+  setTimeout(() => {
+    const r = jrRow(); if (!r || r[1] !== 'run' || !playing('jump') || !jr.view) return;
+    const s = TG.jrJudge(jr.mine, g, prev);
+    if (s === 'ok') jr.view.flash('✅ 넘었다!', '#2ee59d');
+    else { jr.view.flash(s === 'early' ? '💥 너무 빨리 뛰었어요' : '💥 안 뛰었어요', '#ff6b6b'); vibrate([90, 40, 90]); SND.fx.wrong && SND.fx.wrong(); }
+  }, TG.JR_LATE + 10);
 }
 function jrRow() { return st.jr && st.jr.t ? st.jr.t.find(x => x[0] === me.team) : null; }
 function jumpView() {
@@ -1373,8 +1375,11 @@ function jumpView() {
   const mine = row && row[6] ? row[6].find(m => m[0] === me.id) : null, inside = mine && mine[4];
   if (!row || !playing('jump')) { b.disabled = true; b.className = ''; b.textContent = '잠깐만요'; return; }
   if (row[1] === 'pause') {
-    const who = row[5] && row[5].names ? row[5].names.join(', ') : '';
-    b.disabled = true; b.className = ''; b.textContent = '💥 걸렸어요!'; tip.textContent = `${who ? who + ' 걸림 · ' : ''}2초 뒤에 다시 돌려요`;
+    const f = row[5] || {}, iFailed = f.ids ? f.ids.includes(me.id) : (f.names || []).includes(me.name);
+    const others = (f.names || []).filter(n => !(iFailed && n === me.name));
+    b.disabled = true; b.className = '';
+    b.textContent = iFailed ? '💥 내가 걸렸어요' : `💥 ${others.join(', ') || '팀원'} 걸림`;
+    tip.textContent = (iFailed ? (others.length ? `${others.join(', ')}도 걸림 · ` : '') : '나는 잘 넘었어요 👍 · ') + '2초 뒤에 다시 돌려요';
   } else { b.disabled = false; b.className = 'go'; b.textContent = '점프! 🦘'; tip.textContent = '줄이 발밑에 오기 직전에 눌러요'; }
 }
 $('#jrBtn').addEventListener('pointerdown', async e => {

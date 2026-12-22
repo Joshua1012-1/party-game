@@ -201,6 +201,13 @@
   // ================= 단체줄넘기 =================
   // 서버와 같은 규칙: 한 바퀴 시간은 게임 시간이 갈수록 짧아짐 (1.5초 → 0.62초)
   const jrPeriod = el => Math.max(620, 1500 - el * 0.016);
+  const jrLead = P => Math.min(430, P * 0.6), JR_LATE = 60;   // 서버와 같은 판정 규칙
+  // 내 점프 판정: 'ok' 넘음 · 'early' 너무 일찍 뛰어서 이미 내려옴 · 'none' 안 뜀
+  function jrJudge(ts, G, P) {
+    const w = ts.filter(t => t > P + JR_LATE && t <= G + JR_LATE), lead = jrLead(G - P);
+    if (w.some(t => t < G - lead)) return 'early';
+    return w.some(t => t >= G - lead) ? 'ok' : 'none';
+  }
   function jrGround(ropeStart, startAt, now) {     // 지금 바퀴의 시작(줄이 바닥) 과 다음 바닥 시각
     let a = ropeStart, b = a + jrPeriod(a - startAt), guard = 0;
     while (now >= b && guard++ < 400) { a = b; b = a + jrPeriod(a - startAt); }
@@ -264,7 +271,7 @@
       ins.forEach((m, k) => {
         const el = els.get(m[0]); if (!el) return;
         const jt = opts.me === m[0] ? Math.max(myJump, m[5] || 0) : (m[5] || 0), dt = now - jt;
-        const up = dt >= 0 && dt < 380 ? 46 * Math.sin(Math.PI * dt / 380) : 0;
+        const up = dt >= 0 && dt < 470 ? 46 * Math.sin(Math.PI * dt / 470) : 0;
         el.setAttribute('transform', `translate(${ins.length === 1 ? W2 / 2 : x0 + k * (span - 44) / Math.max(1, ins.length - 1)},${FEET - 17 - up})`);
         el.style.opacity = 1;
       });
@@ -284,5 +291,5 @@
     return { update, flash, jump(t) { myJump = t; }, stop() { alive = false; } };
   }
 
-  root.TG = { relayMount, bakScene, bakSet, bakThrow, pointAt, jrMount, jrGround, jrPeriod };
+  root.TG = { relayMount, bakScene, bakSet, bakThrow, pointAt, jrMount, jrGround, jrPeriod, jrLead, jrJudge, JR_LATE };
 })(typeof window !== 'undefined' ? window : globalThis);
