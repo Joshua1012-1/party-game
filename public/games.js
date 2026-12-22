@@ -41,11 +41,36 @@
     updown: { icon: '🔼', name: '업다운', time: '최대 45초', win: '정답을 가장 빨리 맞힌 사람이 1등',
       how: ['1~100 중 숫자 하나가 숨겨져 있어요 (모두 같은 숫자)', '숫자를 입력하면 내 폰에만 ⬆️ 업 / ⬇️ 다운 힌트가 떠요', '틀리면 2초 동안 입력할 수 없어요 · 최대한 빨리 맞혀요!'] },
     rps: { icon: '✌️', name: '가위바위보', time: '30초', win: '지시대로 가장 많이 성공한 사람이 1등',
-      how: ['위에 나온 손을 보고 "이기세요!"면 이기는 손, "지세요!"면 지는 손을 눌러요 ✌️✊✋', '틀리면 잠깐 못 눌러요 · 30초 동안 최대한 많이!'] },
+      how: ['위에 나온 손을 보고 "이기세요!"면 이기는 손, "지세요!"면 지는 손, "비기세요!"면 같은 손을 눌러요 ✌️✊✋', '틀리면 잠깐 못 누르고, 맞힐 때까지 같은 문제예요 · 30초 동안 최대한 많이!'] },
     bomb: { icon: '💣', name: '폭탄 해체', time: '60초', win: '선을 가장 많이 끊은 사람이 1등',
       how: ['위에 나온 지시대로 선을 눌러서 끊어요 (색깔 · 위/밑에서 몇 번째)', '맞게 끊으면 폭탄 시간이 늘고, 틀리면 확 줄어요', '갈수록 폭탄이 빨리 타요 · 시간이 0이 되면 펑! 💥'] },
     typing: { icon: '⌨️', name: '타자왕', time: '최대 2분', win: '3문장을 가장 빨리 다 친 사람이 1등',
       how: ['화면에 나온 문장을 똑같이 따라 쳐요 ⌨️', '띄어쓰기는 맞게! 문장부호(. , !)는 안 쳐도 돼요 · 3문장을 다 치면 끝'] },
+    catch: { icon: '🖐️', name: '잡아잡아', time: '10단계', win: '자를 가장 많이 잡은 사람이 1등 (같으면 더 빨리 잡은 사람)',
+      how: ['위에 매달린 자가 갑자기 떨어져요 · 손가락 사이를 지나갈 때 화면을 눌러 잡아요 🖐️', '모두 같은 단계를 같이 해요 · 단계마다 한 번만! 갈수록 자가 짧아져요'] },
+    three: { icon: '👫', name: '2인3각', time: '최대 3분', win: '마지막 짝이 결승선에 먼저 들어온 팀이 승리',
+      how: ['팀원끼리 2명씩 짝이 돼요 · 왼쪽 사람은 👣 오른발, 오른쪽 사람은 👣 왼발 버튼', '둘이 같이 눌러야 한 걸음! 짝을 안 기다리고 혼자 또 누르면 엇박자로 넘어져요', '짝끼리 이어달리기처럼 바통을 넘겨요 · 동그란 트랙에서 모든 팀이 같이 달려요'],
+      teamNote: '팀 기록 = 마지막 짝이 결승선에 들어온 시간' },
   };
+  // 설명 화면 그림: 시작하기 전에 버튼이 어디 있는지 미리 보여줘요
+  const GAME_PIC = {
+    hurdle: `<svg viewBox="-20 0 340 250" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 auto">
+      <defs><radialGradient id="gpJ" cx=".35" cy=".3"><stop offset="0" stop-color="#6fd6ff"/><stop offset="1" stop-color="#2563eb"/></radialGradient>
+        <radialGradient id="gpR" cx=".35" cy=".3"><stop offset="0" stop-color="#4ff0b0"/><stop offset="1" stop-color="#12a86a"/></radialGradient></defs>
+      <rect x="60" y="4" width="180" height="200" rx="22" fill="#15132a" stroke="#ffffff44" stroke-width="3"/>
+      <rect x="74" y="28" width="152" height="74" rx="8" fill="#1f3b5a"/>
+      <rect x="74" y="88" width="152" height="14" fill="#3c6e3a"/>
+      <rect x="168" y="70" width="6" height="20" fill="#f1f5f9"/><rect x="160" y="68" width="22" height="5" rx="2" fill="#ff4d4d"/>
+      <text x="112" y="86" font-size="22" text-anchor="middle">🏃</text>
+      <circle cx="100" cy="158" r="27" fill="url(#gpJ)" stroke="#ffffff66" stroke-width="3"/>
+      <text x="100" y="157" font-size="18" text-anchor="middle">⤴️</text><text x="100" y="175" font-size="11" font-weight="900" fill="#fff" text-anchor="middle">점프</text>
+      <circle cx="200" cy="158" r="27" fill="url(#gpR)" stroke="#ffffff66" stroke-width="3"/>
+      <text x="200" y="157" font-size="18" text-anchor="middle">🏃</text><text x="200" y="175" font-size="11" font-weight="900" fill="#fff" text-anchor="middle">달려</text>
+      <text x="68" y="228" font-size="15" font-weight="900" fill="#6fd6ff" text-anchor="middle">◀ 왼쪽: 점프</text>
+      <text x="68" y="246" font-size="12" fill="#cbd5e1" text-anchor="middle">허들이 오면</text>
+      <text x="232" y="228" font-size="15" font-weight="900" fill="#4ff0b0" text-anchor="middle">오른쪽: 달려 ▶</text>
+      <text x="232" y="246" font-size="12" fill="#cbd5e1" text-anchor="middle">평지에서</text></svg>`,
+  };
+  root.GAME_PIC = GAME_PIC;
   root.GAME_TEXT = GAME_TEXT;
 })(window);

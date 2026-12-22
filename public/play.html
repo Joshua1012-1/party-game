@@ -203,6 +203,11 @@
   #bkRing { position:absolute; left:50%; top:50%; width:56px; height:56px; margin:-28px 0 0 -28px; box-sizing:border-box; border:4px solid #ffd23f; border-radius:50%; box-shadow:0 0 12px #ffd23f88; }
   #bkBag { position:absolute; top:50%; left:50%; width:28px; height:28px; margin:-14px 0 0 -14px; z-index:1; border-radius:30%; background:#e8443a; box-shadow:inset -4px -5px 0 #0004, 0 3px 6px #0008; }
   #bkBag.gone { visibility:hidden; }
+  /* 던진 순간 콩주머니가 있던 자리 (초록 = 명중, 빨강 = 빗나감) → 왜 빗나갔는지 보여요 */
+  #bkGhost { position:absolute; top:50%; left:50%; width:28px; height:28px; margin:-14px 0 0 -14px; border-radius:30%; border:3px dashed #fff; opacity:0; pointer-events:none; }
+  #bkGhost.show { animation:bkGhost .7s forwards; }
+  #bkGhost.hit { border-color:#2ee59d; background:#2ee59d33; } #bkGhost.miss { border-color:#ff6b6b; background:#ff6b6b33; }
+  @keyframes bkGhost { 0%, 60% { opacity:1; } to { opacity:0; } }
   #bkTip { font-size:16px; font-weight:800; color:var(--dim); min-height:1.3em; margin-top:16px; }
   #bkTip.hit { color:#2ee59d; } #bkTip.miss { color:#ff6b6b; }
   /* 단체줄넘기 */
@@ -349,7 +354,7 @@
   #rpHand { font-size:min(22vw, 96px); line-height:1; font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
   #rpHand.pop { animation:rpPop .22s; } @keyframes rpPop { from { transform:scale(.6); opacity:.3; } }
   #rpCmd { font-size:30px; font-weight:900; letter-spacing:-1px; }
-  #rpCmd.win { color:#2ee59d; } #rpCmd.lose { color:#ff6b8a; }
+  #rpCmd.win { color:#2ee59d; } #rpCmd.lose { color:#ff6b8a; } #rpCmd.draw { color:#ffd23f; }
   #rpBtns { width:100%; max-width:420px; flex:1; display:grid; grid-template-columns:repeat(3,1fr); gap:10px; min-height:0; }
   #rpBtns button { border:2px solid #ffffff1a; border-radius:18px; background:#262340; color:#fff; font:inherit; font-size:18px; font-weight:900;
                    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; touch-action:manipulation; }
@@ -386,16 +391,62 @@
 
   /* ---------------- 타자왕 ---------------- */
   #typing { justify-content:flex-start; padding-top:max(64px, calc(env(safe-area-inset-top) + 54px)); gap:12px; }
+  #iPic svg { width:min(62vw, 240px); height:auto; }
+  #iPic:empty { display:none; }
   #tyProg { display:flex; gap:8px; }
   #tyProg i { width:34px; height:8px; border-radius:99px; background:#ffffff22; } #tyProg i.done { background:#2ee59d; } #tyProg i.now { background:var(--accent); }
   #tyCard { width:100%; max-width:440px; background:var(--card); border:2px solid var(--line); border-radius:18px; padding:16px 14px; }
   #tyText { font-size:22px; font-weight:800; line-height:1.5; word-break:keep-all; color:#ffffffaa; -webkit-user-select:none; user-select:none; }
   #tyText .ok { color:#2ee59d; } #tyText .bad { color:#ff6b6b; text-decoration:underline wavy; } #tyText .cur { border-bottom:3px solid var(--accent); color:#fff; }
   #tyRef { color:var(--dim); font-size:14px; margin-top:6px; }
-  #tyIn { max-width:440px; text-align:left; font-size:20px; }
+  /* 여러 줄로 감싸지는 입력칸: 긴 문장도 옆으로 밀리지 않아요 (한 줄 입력칸은 칠 때마다 좌우로 흔들렸어요) */
+  #tyIn { font:inherit; font-size:19px; line-height:1.45; width:100%; max-width:440px; padding:12px 14px; border-radius:14px; border:2px solid var(--line);
+          background:var(--card); color:var(--text); text-align:left; outline:none; resize:none; overflow:hidden; min-height:3.6em;
+          -webkit-user-select:text; user-select:text; word-break:keep-all; overflow-wrap:anywhere; }
+  #tyIn:focus { border-color:var(--accent); }
   #tyIn.bad { border-color:#ff6b6b; }
   #tyMsg { font-size:18px; font-weight:900; min-height:1.3em; }
   #tyMsg.ok { color:#2ee59d; }
+
+  /* ---------------- 잡아잡아 ---------------- */
+  #catch { justify-content:flex-start; padding-top:max(60px, calc(env(safe-area-inset-top) + 50px)); gap:8px; touch-action:none; }
+  #ckTop { display:flex; gap:14px; align-items:baseline; font-weight:900; }
+  #ckStage { font-size:24px; color:var(--accent); } #ckScore { font-size:17px; color:var(--dim); }
+  #ckBox { position:relative; width:100%; max-width:420px; flex:1; min-height:0; border-radius:20px; background:linear-gradient(#1e1a3d, #141228); overflow:hidden; }
+  #ckRuler { position:absolute; left:50%; width:46px; margin-left:-23px; border-radius:6px; background:#ffd23f;
+             background-image:repeating-linear-gradient(#0000 0 9px, #6b4a00 9px 11px), linear-gradient(90deg, #f4b400, #ffe27a 45%, #f4b400);
+             background-size:40% 100%, 100% 100%; background-repeat:repeat-y, no-repeat; box-shadow:0 4px 12px #0008; }
+  .ckF { position:absolute; width:34%; height:26px; border-radius:14px; background:linear-gradient(#ffd7b5, #e8a87c); box-shadow:inset 0 -5px 0 #0002, 0 3px 8px #0006;
+         transition:transform .07s; z-index:2; }
+  #ckFL { left:-4%; } #ckFR { right:-4%; }
+  #ckBox.shut #ckFL { transform:translateX(40%); } #ckBox.shut #ckFR { transform:translateX(-40%); }
+  #ckHand { position:absolute; left:6%; font-size:40px; transform:translateY(-50%); z-index:3; font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
+  #ckLine { position:absolute; left:0; right:0; height:0; border-top:2px dashed #ffffff22; }
+  #ckMsg { position:absolute; left:0; right:0; top:8%; text-align:center; font-size:30px; font-weight:900; z-index:4; text-shadow:0 2px 8px #000; }
+  #ckMsg.ok { color:#2ee59d; } #ckMsg.bad { color:#ff6b6b; }
+  #ckTip { color:var(--dim); font-size:15px; min-height:1.2em; }
+
+  /* ---------------- 2인3각 ---------------- */
+  #three { justify-content:flex-start; padding-top:max(52px, calc(env(safe-area-inset-top) + 44px)); gap:8px; }
+  #thTrack { width:100%; max-width:520px; }
+  #thStatus { width:100%; max-width:520px; background:var(--card); border-radius:16px; padding:8px 12px; font-size:15px; line-height:1.45; }
+  #thStatus b { font-size:17px; } #thStatus .me { color:var(--accent); font-weight:900; }
+  #thPair { display:flex; align-items:center; justify-content:center; gap:10px; font-weight:900; font-size:16px; }
+  #thPair .pp { display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 10px; border-radius:14px; border:3px solid transparent; transition:border-color .1s, background .1s; }
+  #thPair .pp.on { border-color:#2ee59d; background:#2ee59d22; }
+  #thPair .pp small { font-size:12px; color:var(--dim); }
+  #thPair .tie { font-size:22px; }
+  #thBig { font-size:30px; font-weight:900; } #thSub { font-size:15px; color:var(--dim); min-height:1.3em; }
+  #thSub.bad { color:#ff6b6b; font-weight:900; }
+  #thBtns { flex:1; width:100%; max-width:520px; display:flex; gap:10px; min-height:120px; }
+  #thBtns button { flex:1; border:none; border-radius:26px; font:inherit; font-weight:900; font-size:26px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+                   background:#2a2646; color:#ffffff66; touch-action:manipulation; }
+  #thBtns button i { font-style:normal; font-size:54px; font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
+  #thBtns button small { font-size:14px; font-weight:700; }
+  #thBtns.go button { background:var(--accent); color:#1a1300; box-shadow:0 8px 0 #0007; }
+  #thBtns.go button.wait { background:#2ee59d; }
+  #thBtns.go button:active, #thBtns button.press { transform:translateY(4px); box-shadow:0 3px 0 #0007; }
+  #thBtns.stun button { background:#6b1f2e !important; color:#fff; }
 </style>
 </head>
 <body>
@@ -443,6 +494,7 @@
   <div id="iIcon" style="font-size:64px;line-height:1"></div>
   <h1 class="title" id="iName"></h1>
   <div class="ihow" id="iHow"></div>
+  <div id="iPic"></div>
   <div class="iinfo" id="iInfo"></div>
   <div id="iRelay" hidden></div>
   <div class="sensor" id="iSensor" hidden></div>
@@ -510,7 +562,7 @@
   <div class="timer"></div>
   <div id="bkScene"></div>
   <div id="bkPlay">
-    <div id="bkBar"><i id="bkRing"></i><b id="bkBag"></b></div>
+    <div id="bkBar"><i id="bkRing"></i><b id="bkGhost"></b><b id="bkBag"></b></div>
     <div id="bkTip">동그라미 안에 쏙 들어갔을 때 터치! 🎯</div>
   </div>
 </section>
@@ -620,8 +672,25 @@
   <div class="timer"></div>
   <div id="tyProg"></div>
   <div id="tyCard"><div id="tyText"></div><div id="tyRef"></div></div>
-  <input id="tyIn" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="여기를 눌러 똑같이 입력하세요">
+  <textarea id="tyIn" rows="2" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="여기를 눌러 똑같이 입력하세요"></textarea>
   <div id="tyMsg"></div>
+</section>
+
+<section id="catch" class="view">
+  <div class="timer"></div>
+  <div id="ckTop"><span id="ckStage">1단계</span><span id="ckScore">잡은 횟수 0</span></div>
+  <div id="ckBox"><div id="ckLine"></div><div id="ckRuler"></div><i class="ckF" id="ckFL"></i><i class="ckF" id="ckFR"></i><div id="ckMsg"></div></div>
+  <div id="ckTip">화면 아무 데나 눌러서 잡아요!</div>
+</section>
+
+<section id="three" class="view">
+  <div class="timer"></div>
+  <div id="thTrack"></div>
+  <div id="thStatus"></div>
+  <div id="thPair"></div>
+  <div id="thBig">기다려요</div>
+  <div id="thSub"></div>
+  <div id="thBtns"></div>
 </section>
 
 <section id="tensec" class="view">
@@ -699,15 +768,15 @@ let react = { phase:'wait', t0:0, sent:false };
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타! 👆', reaction:'초록색이 되면 터치! ⚡',
   rub:'손가락을 대고 좌우로 문질러! 👉👈', color:'글자 말고 네모 색깔을 골라! 🎨', tensec:'속으로 10초를 세고 멈춰! ⏱️', gauge:'꾹 누르면 올라가고, 떼면 내려가요! 📊',
   numbers:'1 → 16, 그다음 16 → 1! 🔢', hurdle:'평지는 달려! 허들은 점프! 🏃‍♂️',
-  tug:'다 같이 연타! 밧줄을 당겨요 🪢', balloon:'누르면 커져요! 터지면 탈락 🎈', updown:'1~100 숫자를 맞혀요! 🔼', relay:'내 차례가 오면 연타! 🏃', jump:'다 같이 들어가서 점프! 🪢', dash:'왼쪽·오른쪽으로 길을 따라가요! 🏃‍♂️', bak:'동그라미에 맞춰 던져요! 🎊', rps:'지시대로 이기거나 져요! ✌️', bomb:'지시한 선을 끊어요! 💣', typing:'문장을 똑같이 빨리 쳐요! ⌨️', nunchi:'번호를 혼자 외치면 세이프! 👀', balance:'폰을 평평하게! ⚖️' };
+  tug:'다 같이 연타! 밧줄을 당겨요 🪢', balloon:'누르면 커져요! 터지면 탈락 🎈', updown:'1~100 숫자를 맞혀요! 🔼', relay:'내 차례가 오면 연타! 🏃', jump:'다 같이 들어가서 점프! 🪢', dash:'왼쪽·오른쪽으로 길을 따라가요! 🏃‍♂️', bak:'동그라미에 맞춰 던져요! 🎊', rps:'지시대로 이기고·지고·비겨요! ✌️', catch:'떨어지는 자를 잡아요! 🖐️', three:'짝꿍과 같이 눌러야 한 걸음! 👫', bomb:'지시한 선을 끊어요! 💣', typing:'문장을 똑같이 빨리 쳐요! ⌨️', nunchi:'번호를 혼자 외치면 세이프! 👀', balance:'폰을 평평하게! ⚖️' };
 const VIEW = { shake:'shake', tap:'tap', reaction:'reaction', rub:'rub', color:'colorgame', tensec:'tensec', gauge:'gauge', numbers:'numbers', hurdle:'hurdle',
-  tug:'tug', balloon:'balloon', nunchi:'nunchi', balance:'balance', updown:'updown', relay:'relay', bak:'bak', jump:'jump', dash:'dash', rps:'rps', bomb:'bomb', typing:'typing' };
+  tug:'tug', balloon:'balloon', nunchi:'nunchi', balance:'balance', updown:'updown', relay:'relay', bak:'bak', jump:'jump', dash:'dash', rps:'rps', bomb:'bomb', typing:'typing', catch:'catch', three:'three' };
 const pidKey = () => 'pg_pid_' + code;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function show(id) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
-  $('#meTag').classList.toggle('on', !!me && ['countdown', 'shake', 'tap', 'reaction', 'rub', 'colorgame', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'relay', 'bak', 'jump', 'dash', 'rps', 'bomb', 'typing'].includes(id));
+  $('#meTag').classList.toggle('on', !!me && ['countdown', 'shake', 'tap', 'reaction', 'rub', 'colorgame', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'relay', 'bak', 'jump', 'dash', 'rps', 'bomb', 'typing', 'catch', 'three'].includes(id));
   $('#muteBtn').hidden = !['wait', 'result', 'final', 'intro'].includes(id);   // 게임 중에는 실수로 눌리지 않게 숨김
   if (id === 'join') refreshTaken();
 }
@@ -918,6 +987,7 @@ function connect() {
   es.addEventListener('tug', e => tugUpdate(JSON.parse(e.data)));
   es.addEventListener('nunchi', e => nunchiUpdate(JSON.parse(e.data)));
   es.addEventListener('relay', e => { const m = JSON.parse(e.data); if (st.relay) st.relay.info = m; if (st.state === 'playing' && st.game === 'relay') relayView(); });
+  es.addEventListener('three', e => { const m = JSON.parse(e.data); if (st.three) st.three.info = m; if (st.state === 'playing' && st.game === 'three') threeView(); });
   es.addEventListener('jr', e => { st.jr = JSON.parse(e.data); if (st.state === 'playing' && st.game === 'jump') jumpView(); });
   es.addEventListener('bak', e => { const m = JSON.parse(e.data); if (st.bak) st.bak.info = m; if (st.state === 'playing' && st.game === 'bak') bakUpdate(m); });
   es.addEventListener('kicked', e => {
@@ -1047,6 +1117,8 @@ function onState(s) {
     if (st.game === 'rps') { show('rps'); rpUi(false); if (serverNow() < st.startAt) setTimeout(() => playing('rps') && rpUi(true), st.startAt - serverNow() + 30); }
     if (st.game === 'bomb') { show('bomb'); bmStart(); }
     if (st.game === 'typing') { show('typing'); typingStart(); }
+    if (st.game === 'catch') { show('catch'); catchStart(); }
+    if (st.game === 'three') { show('three'); threeView(); }
     if (st.game === 'nunchi') { if (st.nunchi) nunchiUpdate(st.nunchi, true); else nunchiUi(); show('nunchi'); }
     if (st.game === 'balance') { balanceUi(true); show('balance'); }
     return;
@@ -1082,9 +1154,18 @@ function showIntro() {
   $('#iTag').textContent = t ? `🏆 종합 대회 ${t.idx + 1} / ${t.count} 번째 게임` : '이번 게임은';
   $('#iIcon').textContent = g.icon; $('#iName').textContent = g.name;
   $('#iHow').innerHTML = g.how.map((h, i) => `<div><b>${i + 1}</b><span>${h}</span></div>`).join('');
+  $('#iPic').innerHTML = (window.GAME_PIC && GAME_PIC[st.game]) || '';             // 버튼 위치 그림 (허들 등)
   $('#iInfo').innerHTML = `<span>⏱ ${g.time}</span><span>🏆 ${g.win}</span>` +
     (me && me.team != null && g.teamNote !== null ? `<span>👥 ${g.teamNote || '팀 점수 = 팀원 기록의 평균' + (g.team ? ' (' + g.team + ')' : '')}</span>` : '') +
     (st.game === 'bak' && st.bak && me && me.team != null ? `<span>🎯 우리 팀이 다 같이 <b>${st.bak.targets[me.team]}번</b> 맞히면 박이 열려요</span>` : '') +
+    (st.game === 'three' && st.three && st.three.roster && me ? (() => {          // 2인3각: 내 짝과 버튼
+      for (const T of st.three.roster) { const k = T.order.findIndex(x => x.a.id === me.id || x.b.id === me.id); if (k < 0) continue;
+        const line = (P, k) => { if (P.a.id === P.b.id) return `👫 나는 <b>${k + 1}조</b> · 혼자라서 왼발·오른발 둘 다 눌러요`;
+          const left = P.a.id === me.id, mate = left ? P.b : P.a;
+          return `👫 나는 <b>${k + 1}조 ${left ? '왼쪽 → 👣 오른발' : '오른쪽 → 👣 왼발'}</b> · 짝꿍 <b>${esc(mate.name)}</b>`; };
+        const more = T.order.map((x, j) => j > k && (x.a.id === me.id || x.b.id === me.id) ? line(x, j) : null).filter(Boolean);   // 홀수 팀: 한 번 더 달려요
+        return `<span>${line(T.order[k], k)}</span>` + more.map(x => `<span>${x} (한 번 더!)</span>`).join(''); }
+      return ''; })() : '') +
     (st.game === 'typing' && st.typing && window.TYPING ? `<span>📚 문장 종류: <b>${TYPING.TYPE_NAMES[st.typing.cat].e} ${TYPING.TYPE_NAMES[st.typing.cat].n}</b></span>` : '');
   relayOrderUi();
   // 흔들기는 미리 센서 확인 (아이폰은 여기서 허용 버튼)
@@ -1281,9 +1362,11 @@ function resetNewGames(s) {
   Object.assign(rl, { view: null, key: '', leg: -1, taps: 0, pending: 0, last: 0, wasNext: false, wasMine: false });
   Object.assign(jr, { view: null, team: null, last: 0, mine: [], results: [] });
   Object.assign(ds, { dir: 1, x: 0.5, dead: false, ms: 0, sent: -1, sentDead: false, lastT: null, road: null });
-  Object.assign(bk, { scene: null, team: null, lastThrow: 0, gone: 0, phase: Math.random(), opened: false, hits: 0 });
+  Object.assign(bk, { scene: null, team: null, lastThrow: 0, gone: 0, phase: Math.random(), opened: false, hits: 0, frames: [] });
   Object.assign(rp, { list: null, seed: null, idx: 0, lockUntil: 0, last: 0 }); $('#rpBtns').classList.remove('locked');
-  Object.assign(bm, { seed: null, dead: false, done: false, busy: false }); $('#bmBoom').classList.remove('on');
+  Object.assign(bm, { seed: null, dead: false, done: false, busy: false });
+  Object.assign(ck, { key: null, taps: {}, lastK: -1 });
+  if (th.view) th.view.stop(); Object.assign(th, { view: null, key: '', last: 0, sum: -1, wasMine: false, btnKey: '' }); $('#bmBoom').classList.remove('on');
   Object.assign(ty, { key: null, lines: [], done: 0, chars: 0, at: null, sent: '', clearAfter: false, finished: false }); $('#tyIn').value = ''; $('#tyIn').disabled = false; $('#tyMsg').textContent = '';
   $('#uPad').classList.remove('locked'); $('#uPad .ok').textContent = '확인';
   Object.assign(nn, { k: 1, sent: null, log: [], safe: 0, out: 0, left: 0 });
@@ -1503,7 +1586,7 @@ function rpBuild(seed) {                                   // 모두 같은 순�
   const r = seededRandom((seed ^ 0x5bd1e995) >>> 0), out = [];
   for (let i = 0; i < 400; i++) {
     let h, w;
-    do { h = 'rsp'[Math.floor(r() * 3)]; w = r() < 0.5 ? 'win' : 'lose'; } while (out.length && out[out.length - 1].h === h && out[out.length - 1].w === w);
+    do { h = 'rsp'[Math.floor(r() * 3)]; const x = r(); w = x < 0.38 ? 'win' : x < 0.76 ? 'lose' : 'draw'; } while (out.length && out[out.length - 1].h === h && out[out.length - 1].w === w);
     out.push({ h, w });
   }
   return out;
@@ -1513,7 +1596,7 @@ function rpUi(pop) {
   const q = rp.list[rp.idx % rp.list.length], ready = serverNow() >= st.startAt;
   $('#rpScore').textContent = localCount;
   $('#rpHand').textContent = ready ? RP[q.h].e : '❔';
-  $('#rpCmd').textContent = ready ? (q.w === 'win' ? '이기세요!' : '지세요!') : '준비…';
+  $('#rpCmd').textContent = ready ? ({ win: '이기세요!', lose: '지세요!', draw: '비기세요!' })[q.w] : '준비…';
   $('#rpCmd').className = ready ? q.w : '';
   if (pop) { const h = $('#rpHand'); h.classList.remove('pop'); void h.offsetWidth; h.classList.add('pop'); }
 }
@@ -1525,7 +1608,7 @@ $('#rpBtns').addEventListener('pointerdown', e => {
   if (now < rp.lockUntil || now - rp.last < 120) return;
   rp.last = now;
   const q = rp.list[rp.idx % rp.list.length], c = b.dataset.c;
-  const ok = q.w === 'win' ? RP[c].beats === q.h : RP[q.h].beats === c;     // 이기세요: 내가 이겨야 · 지세요: 내가 져야
+  const ok = q.w === 'win' ? RP[c].beats === q.h : q.w === 'lose' ? RP[q.h].beats === c : c === q.h;   // 이기세요 · 지세요 · 비기세요(같은 손)
   const card = $('#rpCard');
   card.classList.remove('ok', 'bad'); void card.offsetWidth;
   if (ok) {
@@ -1535,7 +1618,7 @@ $('#rpBtns').addEventListener('pointerdown', e => {
     card.classList.add('bad'); rp.lockUntil = now + 700; $('#rpBtns').classList.add('locked');
     vibrate([60, 40, 60]); SND.fx.wrong && SND.fx.wrong();
     post('/api/input', { r:code, pid:me.id, kind:'miss' }, 5000).catch(() => {});
-    setTimeout(() => { card.classList.remove('bad'); $('#rpBtns').classList.remove('locked'); rp.idx++; rpUi(true); }, 700);
+    setTimeout(() => { card.classList.remove('bad'); $('#rpBtns').classList.remove('locked'); }, 700);   // 같은 문제 그대로 · 맞힐 때까지 넘어가지 않아요
   }
 });
 
@@ -1660,6 +1743,7 @@ function tyInput() {
     ty.clearAfter = false; inp.value = ''; tyRender(null); return;
   }
   const L = ty.lines[ty.done]; if (!L) return;
+  if (/\n/.test(inp.value)) inp.value = inp.value.replace(/\n/g, '');   // 줄바꿈은 무시
   const m = tyMatch(L.t, inp.value);
   ty.chars = m.all ? m.i : Math.max(0, m.i);
   inp.classList.toggle('bad', !m.all && m.len - m.j > 1);
@@ -1684,6 +1768,130 @@ $('#tyIn').addEventListener('input', tyInput);
 $('#tyIn').addEventListener('compositionend', () => setTimeout(tyInput, 0));
 $('#tyIn').addEventListener('paste', e => e.preventDefault());       // 붙여넣기 금지
 $('#tyIn').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+
+// ---------------- 잡아잡아: 떨어지는 자를 잡아라 (모두 같은 단계를 동시에) ----------------
+const ck = { key: null, taps: {}, raf: 0, lastK: -1 };
+const ckWinP = (C, L) => { const D = C.YF - C.Y0; return [Math.sqrt(2 * D / C.G), Math.sqrt(2 * (D + L) / C.G) + C.SLACK]; };   // 서버와 같은 계산
+function ckRound(C, rel) {                                 // 지금 몇 단계인지 (rel = 시작 후 ms)
+  let k = 0; for (let i = 0; i < C.rounds.length; i++) if (rel >= C.rounds[i].at - 200) k = i;
+  return k;
+}
+function catchStart() {
+  const C = st.catch; if (!C) return;
+  const key = st.seed + ':' + C.rounds.length + ':' + C.rounds[0].drop;
+  if (ck.key !== key) Object.assign(ck, { key, taps: {}, lastK: -1 });
+  if (!ck.raf) ck.raf = requestAnimationFrame(ckFrame);
+}
+function ckFrame() {
+  if (!$('#catch').classList.contains('on')) { ck.raf = 0; return; }
+  ck.raf = requestAnimationFrame(ckFrame);
+  const C = st.catch; if (!C) return;
+  const box = $('#ckBox'), H = box.clientHeight, rel = serverNow() - st.startAt;
+  const k = Math.max(0, ckRound(C, rel)), R = C.rounds[k], tap = ck.taps[k];
+  if (k !== ck.lastK) { ck.lastK = k; box.classList.remove('shut'); $('#ckMsg').textContent = ''; $('#ckMsg').className = ''; }
+  $('#ckStage').textContent = `${k + 1}단계 / ${C.rounds.length}`;
+  $('#ckScore').textContent = `잡은 횟수 ${Object.values(ck.taps).filter(x => x.ok).length}`;
+  $('#ckLine').style.top = (C.YF * H) + 'px';
+  $('#ckFL').style.top = $('#ckFR').style.top = (C.YF * H - 13) + 'px';
+  // 자 위치: 떨어지기 전엔 매달려 있고, 떨어지면 점점 빨라져요 (중력 가속도)
+  let s = rel < 0 ? -1 : (rel - R.drop) / 1000;
+  if (tap && tap.ok) s = tap.sec;                           // 잡았으면 그 자리에서 멈춤
+  const bottom = C.Y0 + (s > 0 ? 0.5 * C.G * s * s : 0);
+  const rl = $('#ckRuler'); rl.style.height = (R.L * H) + 'px'; rl.style.top = ((bottom - R.L) * H) + 'px';
+  rl.style.visibility = bottom - R.L > 1.05 ? 'hidden' : 'visible';
+  const tip = $('#ckTip');
+  if (rel < 0) tip.textContent = '준비…';
+  else if (!tap) tip.textContent = s < 0 ? '자가 떨어지면 손가락으로 잡아요! 👀' : '지금!? 잡아요!';
+  else tip.textContent = k + 1 < C.rounds.length ? '다음 단계를 기다려요…' : '끝! 결과를 기다려요';
+  if (!tap && s > ckWinP(C, R.L)[1] + 0.05 && !$('#ckMsg').textContent) { $('#ckMsg').textContent = '놓쳤어요 😅'; $('#ckMsg').className = 'bad'; }
+}
+$('#catch').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const C = st.catch; if (!playing('catch') || !C) return;
+  const rel = serverNow() - st.startAt; if (rel < 0) return;
+  const k = ckRound(C, rel), R = C.rounds[k];
+  if (ck.taps[k]) return;                                   // 한 단계에 한 번만
+  // 손가락이 닿은 순간 (이벤트 시각) 기준
+  const lag = Number.isFinite(e.timeStamp) && e.timeStamp > 0 ? Math.max(0, Math.min(120, performance.now() - e.timeStamp)) : 0;
+  const t = serverNow() - lag, sec = (t - st.startAt - R.drop) / 1000, [t1, t2] = ckWinP(C, R.L);
+  const ok = sec >= t1 && sec <= t2;
+  ck.taps[k] = { ok, sec };
+  $('#ckBox').classList.add('shut');
+  const msg = $('#ckMsg');
+  if (ok) { msg.textContent = '잡았다! 👏'; msg.className = 'ok'; vibrate(40); SND.fx.correct && SND.fx.correct(); }
+  else { msg.textContent = sec < t1 ? '너무 빨라요!' : '놓쳤어요 😅'; msg.className = 'bad'; vibrate([60, 40, 60]); SND.fx.wrong && SND.fx.wrong(); }
+  post('/api/input', { r:code, pid:me.id, kind:'catch', k, t: Math.round(t) }, 5000).catch(() => {});
+});
+
+// ---------------- 2인3각: 짝꿍과 같이 눌러야 한 걸음 ----------------
+const th = { view: null, key: '', last: 0, sum: -1, myPress: 0, wasMine: false, btnKey: '' };
+// 내 조: 홀수 팀에선 한 사람이 두 번 달려요 → 지금 달리는 조가 내 조면 그것, 아니면 다음에 올 내 조
+function thMyK(T, idx) {
+  const ks = T.order.map((x, k) => (x.a.id === me.id || x.b.id === me.id) ? k : -1).filter(k => k >= 0);
+  if (!ks.length) return -1;
+  if (ks.includes(idx)) return idx;
+  const nx = ks.find(k => k > idx); return nx != null ? nx : ks[ks.length - 1];
+}
+function thMyTeam() { const R = st.three; return R && R.roster ? R.roster.find(T => T.order.some(x => x.a.id === me.id || x.b.id === me.id)) || R.roster.find(T => T.i === me.team) : null; }
+function threeView() {
+  const R = st.three; if (!R || !R.roster) return;
+  const key = R.roster.map(T => T.i + ':' + T.order.map(x => x.id).join(',') + ':' + (T.legs || []).join(',')).join('|');
+  const T = thMyTeam();
+  const row0 = T && R.info ? R.info.t.find(x => x[0] === T.i) : null, k0 = T ? thMyK(T, row0 ? row0[1] : 0) : -1;
+  const myPairId = T && k0 >= 0 ? T.order[k0].id : null;
+  if (!th.view || th.key !== key || !$('#thTrack').firstChild) { if (th.view) th.view.stop(); th.view = TG.relayMount($('#thTrack'), R.roster, myPairId); th.key = key; }
+  if (R.info) th.view.update(R.info);
+  if (!T) { $('#thStatus').textContent = '팀 정보를 기다리는 중…'; return; }
+  const row = R.info && R.info.t.find(x => x[0] === T.i);
+  const idx = row ? row[1] : 0, fin = row ? row[4] : null, legs = T.legs || [];
+  const myK = thMyK(T, idx), mine = fin == null && idx === myK;
+  const P = T.order[Math.max(0, myK)], solo = P && P.a.id === P.b.id, iLeft = P && P.a.id === me.id;
+  const cur = T.order[Math.min(idx, T.order.length - 1)];
+  // 짝 표시: 왼쪽 사람(오른발) 🤝 오른쪽 사람(왼발)
+  const now = serverNow(), win = R.win || 350;
+  const pendL = row && row[5] && now - row[5] < win, pendR = row && row[6] && now - row[6] < win;
+  if (P) $('#thPair').innerHTML = solo ? `<div class="pp on">${PG.avatar(P.a, 34)}<span>나 혼자</span><small>왼발 + 오른발 같이!</small></div>` :
+    `<div class="pp ${mine && pendL ? 'on' : ''}">${PG.avatar(P.a, 34)}<span>${P.a.id === me.id ? '나' : esc(P.a.name)}</span><small>왼쪽 · 오른발</small></div><span class="tie">🎗️</span>` +
+    `<div class="pp ${mine && pendR ? 'on' : ''}">${PG.avatar(P.b, 34)}<span>${P.b.id === me.id ? '나' : esc(P.b.name)}</span><small>오른쪽 · 왼발</small></div>`;
+  // 버튼: 왼쪽 사람은 오른발, 오른쪽 사람은 왼발 (혼자면 둘 다)
+  const btnKey = (solo ? 'solo' : iLeft ? 'L' : 'R');
+  if (th.btnKey !== btnKey) {
+    th.btnKey = btnKey;
+    $('#thBtns').innerHTML = solo ? `<button data-s="R"><i>👣</i>왼발<small>오른쪽 발</small></button><button data-s="L"><i>👣</i>오른발<small>왼쪽 발</small></button>`
+      : iLeft ? `<button data-s="L"><i>👣</i>오른발<small>짝꿍과 같이 눌러요!</small></button>` : `<button data-s="R"><i>👣</i>왼발<small>짝꿍과 같이 눌러요!</small></button>`;
+  }
+  const stun = row && row[7] && now < row[7];
+  const bt = $('#thBtns'); bt.className = mine ? (stun ? 'go stun' : 'go') : '';
+  bt.querySelectorAll('button').forEach(b => b.classList.toggle('wait', mine && !stun && !solo && (b.dataset.s === 'L' ? pendR : pendL)));   // 짝꿍이 눌렀어요 → 지금!
+  if (mine && !th.wasMine) { vibrate([200, 80, 200]); SND.fx.go && SND.fx.go(); }
+  th.wasMine = mine;
+  const sum = row ? row[3] : 0;
+  if (mine && th.sum >= 0 && sum > th.sum) { vibrate(25); SND.fx.step && SND.fx.step((row[2] || 0) / (legs[idx] || 1)); }
+  th.sum = sum;
+  const sub = $('#thSub'); sub.className = '';
+  if (fin != null) { $('#thBig').textContent = '🏁 우리 팀 도착!'; sub.textContent = `${(fin / 1000).toFixed(1)}초`; }
+  else if (mine) {
+    $('#thBig').textContent = `${row ? row[2] : 0} / ${legs[idx] || ''}걸음`;
+    if (stun) { sub.textContent = '💥 엇박자! 넘어졌어요 · 짝꿍이랑 같이!'; sub.className = 'bad'; }
+    else sub.textContent = solo ? '왼발·오른발을 동시에 눌러요!' : (iLeft ? pendR : pendL) ? '짝꿍이 발을 내밀었어요! 지금!' : '하나, 둘! 짝꿍과 같이 눌러요';
+  } else if (myK > idx) { $('#thBig').textContent = myK === idx + 1 ? '다음이 우리 차례!' : `우리 차례까지 ${myK - idx}조`; sub.textContent = `지금 달리는 조: ${esc(cur.name)}`; }
+  else if (myK >= 0) { $('#thBig').textContent = '수고했어요! 👏'; sub.textContent = '팀원을 응원해요'; }
+  $('#thStatus').innerHTML = `${T.e} <b>${esc(T.n)}</b> · 지금 <b>${Math.min(idx, T.order.length - 1) + 1}조 ${esc(cur.name)}</b>` +
+    (myK >= 0 ? ` · <span class="me">우리는 ${myK + 1}조</span>` : '');
+}
+$('#thBtns').addEventListener('pointerdown', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  e.preventDefault();
+  if (!playing('three') || timeLeft() <= 0) return;
+  const R = st.three, T = thMyTeam(); if (!R || !T || !R.info) return;
+  const row = R.info.t.find(x => x[0] === T.i), myK = row ? thMyK(T, row[1]) : -1;
+  if (!row || row[1] !== myK || row[4] != null || (row[7] && serverNow() < row[7])) return;
+  const now = performance.now(); if (now - th.last < 60) return; th.last = now;
+  b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 90);
+  vibrate(12);
+  post('/api/input', { r:code, pid:me.id, kind:'leg', side: b.dataset.s, t: Math.round(serverNow()) }, 5000).catch(() => {});
+});
+setInterval(() => { if (playing('three') && $('#three').classList.contains('on')) threeView(); }, 120);   // 짝꿍이 누른 표시가 0.35초 뒤에 꺼지게
 
 // ---------------- 달려달려: 다가오는 길을 따라 왼쪽/오른쪽 (멈출 수 없어요) ----------------
 const ds = { dir: 1, x: 0.5, dead: false, ms: 0, sent: -1, sentDead: false, lastT: null, road: null, raf: 0, sand: null };
@@ -1767,15 +1975,22 @@ $('#dash').addEventListener('pointerdown', e => {
 
 // ---------------- 박 터트리기 ----------------
 const BK_PERIOD = 1500, BK_COOL = 280;                    // 왕복 1.5초, 0.28초마다 던질 수 있어요
-// 명중 = 콩주머니가 동그라미 안에 '통째로' 들어갔을 때만 (조금이라도 걸치면 실패). 화면에 보이는 크기 그대로 계산
+// 명중 = 콩주머니가 동그라미 안에 통째로 들어갔을 때 (노란 테두리 선의 가운데까지 = 눈에 보이는 동그라미). 화면에 보이는 크기 그대로 계산
 function bkHit(x) {
   const bar = $('#bkBar').getBoundingClientRect(), bag = $('#bkBag'), ring = $('#bkRing');
   const off = Math.abs(x) * bar.width / 2;                          // 콩주머니 가운데 ↔ 동그라미 가운데 거리 (px)
   const bagR = bag.offsetWidth / 2;
-  const ringR = ring.offsetWidth / 2 - (parseFloat(getComputedStyle(ring).borderLeftWidth) || 0);   // 동그라미 안쪽 반지름
+  const ringR = ring.offsetWidth / 2 - (parseFloat(getComputedStyle(ring).borderLeftWidth) || 0) / 2;
   return off + bagR <= ringR;
 }
-const bk = { scene: null, team: null, lastThrow: 0, gone: 0, phase: Math.random(), opened: false, hits: 0, raf: 0 };
+// 손가락이 닿은 순간 화면에 '보이던' 콩주머니 위치 (화면은 조금 늦게 그려지고, 터치도 조금 늦게 와요 → 그만큼 되돌려서 판정)
+function bkSeenX(evT) {
+  const f = bk.frames; if (!f.length) return bkPos(performance.now());
+  const t = Number.isFinite(evT) && evT > 0 && evT <= performance.now() + 5 ? evT : performance.now();
+  for (let i = f.length - 1; i >= 0; i--) if (f[i][0] <= t - 8) return f[i][1];   // 닿기 직전에 화면에 나와 있던 그림
+  return f[0][1];
+}
+const bk = { scene: null, team: null, lastThrow: 0, gone: 0, phase: Math.random(), opened: false, hits: 0, raf: 0, frames: [] };
 function bkPos(now) {                                       // -1(왼쪽) ~ 1(오른쪽) 일정한 빠르기로 왕복
   const t = ((now / BK_PERIOD) + bk.phase) % 1;
   return t < 0.5 ? -1 + t * 4 : 3 - t * 4;
@@ -1806,7 +2021,8 @@ function bakLoop() {
     const now = performance.now(), bag = $('#bkBag');
     const gone = now < bk.gone || bk.opened;
     bag.classList.toggle('gone', gone);
-    if (!gone) bag.style.left = ((bkPos(now) + 1) / 2 * 100).toFixed(2) + '%';
+    if (!gone) { const x = bkPos(now); bag.style.left = ((x + 1) / 2 * 100).toFixed(2) + '%'; bk.frames.push([now, x]); if (bk.frames.length > 12) bk.frames.shift(); }
+    else bk.frames.length = 0;
   };
   bk.raf = requestAnimationFrame(f);
 }
@@ -1816,7 +2032,9 @@ $('#bkPlay').addEventListener('pointerdown', async e => {
   const now = performance.now();
   if (now < bk.gone || now - bk.lastThrow < BK_COOL) return;
   bk.lastThrow = now;
-  const x = bkPos(now), hit = bkHit(x), d = x < 0 ? -1 : 1;
+  const x = bkSeenX(e.timeStamp), hit = bkHit(x), d = x < 0 ? -1 : 1;
+  const gh = $('#bkGhost'); gh.style.left = ((x + 1) / 2 * 100).toFixed(2) + '%';
+  gh.className = ''; void gh.offsetWidth; gh.className = 'show ' + (hit ? 'hit' : 'miss');
   bk.gone = now + BK_COOL; bk.phase = Math.random();              // 다음 콩주머니는 아무 데서나 시작
   // 막대 위 콩주머니가 있던 자리에서 바로 날아가요 (서버를 기다리지 않음)
   const sr = bk.scene.getBoundingClientRect(), br = $('#bkBag').getBoundingClientRect();

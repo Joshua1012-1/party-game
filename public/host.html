@@ -136,6 +136,18 @@
   #hJr { flex:1; display:grid; gap:1.4vw; align-content:center; min-height:0; } .hjr { border-radius:2vh; overflow:hidden; } .hjr svg { max-height:var(--jh, 38vh); margin:0 auto; }
   #hBak { flex:1; display:grid; gap:1.6vw; min-height:0; align-content:stretch; }
   .hbk { min-height:28vh; }
+  .gpic svg { height:30vh; width:auto; }
+  #hCk { display:flex; gap:3vw; flex:1; min-height:0; align-items:stretch; }
+  #hckBox { position:relative; width:26vw; border-radius:2vh; background:linear-gradient(#1e1a3d, #141228); overflow:hidden; }
+  #hckRuler { position:absolute; left:50%; width:3.4vw; margin-left:-1.7vw; border-radius:.6vh; background-color:#ffd23f;
+              background-image:repeating-linear-gradient(#0000 0 1.2vh, #6b4a00 1.2vh 1.45vh), linear-gradient(90deg, #f4b400, #ffe27a 45%, #f4b400);
+              background-size:40% 100%, 100% 100%; background-repeat:repeat-y, no-repeat; }
+  #hckLine { position:absolute; left:0; right:0; border-top:.3vh dashed #ffffff33; }
+  .hckF { position:absolute; width:36%; height:5%; border-radius:2vh; background:linear-gradient(#ffd7b5, #e8a87c); }
+  .hckF.l { left:-4%; } .hckF.r { right:-4%; }
+  #hckSide { flex:1; display:flex; flex-direction:column; gap:2vh; min-width:0; }
+  #hckStage { font-size:6vh; font-weight:900; color:var(--accent); } #hckCount { font-size:3vh; font-weight:900; } #hckCount b { color:#2ee59d; font-size:4vh; }
+  #hckChips { display:flex; flex-wrap:wrap; gap:1vh; align-content:flex-start; overflow:hidden; }
   .tyPick { display:flex; flex-wrap:wrap; gap:1vw; justify-content:center; }
   .tyCat { font:inherit; font-size:2.6vh; font-weight:900; padding:1.2vh 1.8vw; border-radius:999px; border:.4vh solid var(--line); background:var(--card); color:var(--text); cursor:pointer; opacity:.6; }
   .tyCat.on { border-color:var(--accent); color:var(--accent); opacity:1; }
@@ -433,8 +445,10 @@
       <button class="game" data-game="rps"><div class="ic">✌️</div><b>가위바위보</b><span>이기세요! 지세요! 지시대로 빨리 내기</span></button>
       <button class="game" data-game="bomb"><div class="ic">💣</div><b>폭탄 해체</b><span>지시한 선을 끊어라! 터지면 끝</span></button>
       <button class="game" data-game="typing"><div class="ic">⌨️</div><b>타자왕</b><span>성경 구절·속담·격언 3문장 빨리 치기</span></button>
+      <button class="game" data-game="catch"><div class="ic">🖐️</div><b>잡아잡아</b><span>떨어지는 자를 잡아라! 갈수록 짧아져요</span></button>
       <button class="game" data-game="jump"><div class="ic">🪢</div><b class="long">단체줄넘기</b><span>줄이 발밑에 오면 점프! 점점 빨라져요</span><i class="teamonly">팀전 전용</i></button>
       <button class="game" data-game="relay"><div class="ic">🏃</div><b class="long">이어달리기</b><span>150번 연타하면 바톤터치! 타원 트랙 경주</span><i class="teamonly">팀전 전용</i></button>
+      <button class="game" data-game="three"><div class="ic">👫</div><b>2인3각</b><span>짝꿍과 같이 눌러야 한 걸음! 트랙 계주</span><i class="teamonly">팀전 전용</i></button>
       <button class="game" data-game="bak"><div class="ic">🎊</div><b>박 터트리기</b><span>타이밍 맞춰 콩주머니! 박을 먼저 열어라</span><i class="teamonly">팀전 전용</i></button>
       <button class="game" data-game="tug"><div class="ic">🪢</div><b>줄다리기</b><span>팀원 모두 연타! 밧줄을 끝선까지</span><i class="teamonly">팀전 전용</i></button>
       <button class="game" data-game="balloon"><div class="ic">🎈</div><b>풍선 불기</b><span>터치로 불기! 터지면 탈락</span></button>
@@ -513,15 +527,15 @@ const { ANIMALS, COLORS, TEAMS } = window.PG;
 const GAME_INFO = { shake:['📳','흔들기 대결'], tap:['🏃','연타 달리기'], reaction:['⚡','순발력 테스트'], rub:['👉👈','문질문질'],
   color:['🎨','색깔 맞추기'], tensec:['⏱️','10초 맞추기'], gauge:['📊','게이지 유지하기'], numbers:['🔢','숫자 순서'], hurdle:['🏃‍♂️','허들 달리기'],
   tug:['🪢','줄다리기'], balloon:['🎈','풍선 불기'], nunchi:['👀','눈치 게임'], balance:['⚖️','균형 잡기'], updown:['🔼','업다운'], relay:['🏃','이어달리기'], bak:['🎊','박 터트리기'], jump:['🪢','단체줄넘기'], dash:['🏃‍♂️','달려달려'],
-  rps:['✌️','가위바위보'], bomb:['💣','폭탄 해체'], typing:['⌨️','타자왕'] };
-const TEAM_ONLY = ['tug', 'relay', 'bak', 'jump'];
+  rps:['✌️','가위바위보'], bomb:['💣','폭탄 해체'], typing:['⌨️','타자왕'], catch:['🖐️','잡아잡아'], three:['👫','2인3각'] };
+const TEAM_ONLY = ['tug', 'relay', 'three', 'bak', 'jump'];
 const gameOk = k => !TEAM_ONLY.includes(k) || (room && room.mode === 'team');
 const teamAva = (t, vh) => { const s = Math.round(innerHeight * vh / 100); return `<span class="ava" style="width:${s}px;height:${s}px;font-size:${Math.round(s * .6)}px;background:${t.c}">${t.e}</span>`; };
 const av = (p, vh) => PG.avatar(p, Math.round(innerHeight * vh / 100));   // 화면 높이에 맞춘 동물 아이콘
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타하세요! 👆', reaction:'초록색이 되면 바로 터치! ⚡',
   rub:'손가락을 대고 좌우로 문질러요! 👉👈', color:'글자에 속지 말고 네모 색깔을 고르세요! 🎨', tensec:'속으로 10초를 세고 멈추세요! ⏱️', gauge:'꾹 누르면 올라가고 떼면 내려가요! 구역 안에 유지! 📊',
-  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', tug:'다 같이 연타! 밧줄을 우리 팀 쪽으로 🪢', balloon:'누를수록 커져요! 터지면 탈락 🎈', updown:'숫자를 맞혀요! 힌트는 업·다운뿐 🔼', relay:'내 차례가 오면 연타! 150번이면 바톤터치 🏃', jump:'팀원 모두 줄 안으로! 그리고 점프 🪢', dash:'왼쪽·오른쪽! 길을 벗어나지 마요 🏃‍♂️', bak:'동그라미에 맞춰 콩주머니를 던져요 🎊', rps:'이기세요? 지세요? 지시대로 내요! ✌️', bomb:'지시한 선을 끊어서 폭탄 시간을 벌어요! 💣', typing:'문장을 똑같이 빨리 따라 쳐요! ⌨️',
+  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', tug:'다 같이 연타! 밧줄을 우리 팀 쪽으로 🪢', balloon:'누를수록 커져요! 터지면 탈락 🎈', updown:'숫자를 맞혀요! 힌트는 업·다운뿐 🔼', relay:'내 차례가 오면 연타! 150번이면 바톤터치 🏃', jump:'팀원 모두 줄 안으로! 그리고 점프 🪢', dash:'왼쪽·오른쪽! 길을 벗어나지 마요 🏃‍♂️', bak:'동그라미에 맞춰 콩주머니를 던져요 🎊', rps:'이기세요? 지세요? 지시대로 내요! ✌️', bomb:'지시한 선을 끊어서 폭탄 시간을 벌어요! 💣', typing:'문장을 똑같이 빨리 따라 쳐요! ⌨️', catch:'자가 떨어지면 잡아요! 갈수록 짧아져요 🖐️', three:'왼쪽은 오른발, 오른쪽은 왼발! 같이 눌러야 한 걸음 👫',
   nunchi:'번호를 혼자 외치면 세이프! 겹치면 탈락 👀', balance:'폰을 평평하게! 구슬을 가운데 원 안에 ⚖️', hurdle:'다음 칸이 평지면 달려, 허들이면 점프! 틀리면 넘어져요 🏃‍♂️' };
 
 let room = null, cfg = null, es = null, offset = 0;
@@ -584,6 +598,7 @@ function connect() {
   es.addEventListener('go', () => { reactGo = true; renderArena(); });
   es.addEventListener('tug', e => { tug = JSON.parse(e.data); if (st.state === 'playing') renderArena(); });
   es.addEventListener('relay', e => { const m = JSON.parse(e.data); if (st.relay) st.relay.info = m; if (st.state === 'playing' && st.game === 'relay') relayHost(); });
+  es.addEventListener('three', e => { const m = JSON.parse(e.data); if (st.three) st.three.info = m; if (st.state === 'playing' && st.game === 'three') threeHost(); });
   es.addEventListener('jr', e => { st.jr = JSON.parse(e.data); if (st.state === 'playing' && st.game === 'jump') jumpHost(); });
   es.addEventListener('bak', e => { const m = JSON.parse(e.data); if (st.bak) st.bak.info = m; if (st.state === 'playing' && st.game === 'bak') bakHost(m); });
   es.addEventListener('nunchi', e => { const prev = nunchi; nunchi = JSON.parse(e.data); nunchiSound(prev, nunchi); if (st.state === 'playing') renderArena(); });
@@ -669,7 +684,7 @@ function onState() {
   if (st.state === 'lobby') { if (!$('#mode').classList.contains('on')) show('lobby'); renderLobbyPlayers(); markTeamOnly(); }   // 팀 이름이 바뀌어도 다시 그림
   const tag = st.tour ? `🏆 종합 대회 ${st.tour.idx + 1}/${st.tour.count} · ` : '';
   if (st.state === 'intro') { renderIntro(); show('intro'); }
-  if (st.state === 'countdown') { scores = {}; reactGo = false; lastCd = null; tug = null; nunchi = null; if (hRelay) hRelay.stop(); hRelay = null; hBak = null; if (hJr) Object.values(hJr.views).forEach(v => v.stop()); hJr = null; $('#cdGame').textContent = tag + st.gameName; $('#cdHint').textContent = HINT[st.game]; show('countdown'); }
+  if (st.state === 'countdown') { scores = {}; reactGo = false; lastCd = null; tug = null; nunchi = null; if (hRelay) hRelay.stop(); hRelay = null; if (hThree) hThree.stop(); hThree = null; hBak = null; if (hJr) Object.values(hJr.views).forEach(v => v.stop()); hJr = null; $('#cdGame').textContent = tag + st.gameName; $('#cdHint').textContent = HINT[st.game]; show('countdown'); }
   if (st.state === 'playing') { $('#playTitle').textContent = tag + st.gameName; show('play'); renderArena(true); }
   if (st.state === 'result') { renderResult(); show('result'); }
   if (st.state !== 'final' && finalKey !== null) { finalTimers.forEach(clearTimeout); finalTimers = []; finalKey = null; FX.clear(); }
@@ -695,6 +710,7 @@ function renderIntro() {
   $('#introBack').textContent = t ? '대회 중단' : '다른 게임 고르기';
 }
 function introExtraHTML() {
+  if (window.GAME_PIC && GAME_PIC[st.game]) return `<div class="gpic">${GAME_PIC[st.game]}</div>`;   // 버튼 위치 그림 (허들 등)
   if (st.game === 'typing' && window.TYPING) {                   // 타자왕: 문장 종류 고르기
     const cur = (st.typing && st.typing.cat) || 'proverb', N = TYPING.TYPE_NAMES;
     return `<div class="tyPick">${TYPING.TYPE_ORDER.map(k => `<button class="tyCat ${k === cur ? 'on' : ''}" data-cat="${k}">${N[k].e} ${N[k].n}</button>`).join('')}</div>
@@ -704,6 +720,11 @@ function introExtraHTML() {
     return `<div class="iro-wrap">${st.relay.roster.filter(T => T.order.length).map(T => `<div class="iro" style="--c:${T.c}"><b>${T.e} ${esc(T.n)}</b>` +
       T.order.map((x, k) => `<div>${k + 1}. ${av(x, 2.6)}${esc(x.name)}${k === T.order.length - 1 ? ' 🏁' : ''}</div>`).join('') + `</div>`).join('')}</div>
       <div class="dim" style="font-size:1.9vh">👑 팀장이 폰에서 순서를 바꿀 수 있어요 · 한 명당 150번, 마지막 주자(🏁) 200번</div>`;
+  }
+  if (st.game === 'three' && st.three && st.three.roster) {        // 팀별 짝 (들어온 순서대로 2명씩)
+    return `<div class="iro-wrap">${st.three.roster.filter(T => T.order.length).map(T => `<div class="iro" style="--c:${T.c}"><b>${T.e} ${esc(T.n)}</b>` +
+      T.order.map((x, k) => `<div>${k + 1}조. ${av(x.a, 2.6)}${esc(x.a.name)}${x.a.id !== x.b.id ? ` 🎗️ ${av(x.b, 2.6)}${esc(x.b.name)}` : ' (혼자)'}</div>`).join('') + `</div>`).join('')}</div>
+      <div class="dim" style="font-size:1.9vh">왼쪽 사람 = 오른발 · 오른쪽 사람 = 왼발 · 둘이 같이 눌러야 한 걸음!</div>`;
   }
   if (st.game === 'bak' && st.bak) {                               // 몇 번 맞히면 박이 열릴지
     return `<div class="iro-wrap">${(st.teams || []).filter(T => T.count > 0).map(T => `<div class="iro" style="--c:${T.c}"><b>${T.e} ${esc(T.n)}</b>팀 전체 <b style="display:inline;color:var(--accent)">${st.bak.targets[T.i]}번</b></div>`).join('')}</div>`;
@@ -781,6 +802,7 @@ function teamBars(list) {
       else if (st.type === 'nunchi') { const ok = mem.filter(p => p.ncall).length; v = ok / n; pct = v * 100; txt = `세이프 ${ok} / ${n}명`; }
       else if (st.type === 'hold') { v = mem.reduce((a, p) => a + p.score, 0) / n / 1000; txt = `평균 ${v.toFixed(1)}초`; }
       else if (st.type === 'bomb') { const al = mem.filter(p => !p.dead).length; v = mem.reduce((a, p) => a + (p.score || 0), 0) / n; txt = `평균 ${v.toFixed(1)}개 · 💣 ${al}/${n}명 해체 중`; }
+      else if (st.type === 'catch') { v = mem.reduce((a, p) => a + (p.score || 0), 0) / n; txt = `평균 ${v.toFixed(1)}번 잡음`; }
       else if (st.type === 'typing') { v = mem.reduce((a, p) => a + tyPct(p), 0) / n; pct = v; const dn = mem.filter(p => p.finishedAt != null).length; txt = `평균 ${Math.round(v)}%${dn ? ` · ⌨️ ${dn}/${n}명 완성` : ''}`; }
       else if (st.type === 'race') {
         const done = mem.filter(p => p.finishedAt != null).length;
@@ -794,7 +816,7 @@ function teamBars(list) {
     return { t, v, pct, txt, n };
   }).sort((a, b) => b.v - a.v);
   const max = Math.max(1e-9, ...rows.map(x => x.v));
-  const rel = st.type === 'count' || st.type === 'hold' || st.type === 'balloon' || st.type === 'bomb';
+  const rel = st.type === 'count' || st.type === 'hold' || st.type === 'balloon' || st.type === 'bomb' || st.type === 'catch';
   return `<div class="rows tbars ${rows.length > 6 ? 'many' : ''}">${rows.map(({ t, v, pct, txt, n }, i) => `
     <div class="row"><div class="nm"><span class="trk">${n ? i + 1 : '-'}</span>${t.e} ${esc(t.n)} <span class="dim">${n}명</span></div>
       <div class="track"><div class="fill" style="width:${rel ? v / max * 100 : pct}%;background:${t.c}"></div></div>
@@ -935,6 +957,31 @@ function relayHost() {
       `</div></div>`;
   }).join('');
 }
+// ---------------- 2인3각 (짝끼리 이어달리기, 같은 트랙) ----------------
+let hThree = null, hThreeKey = '';
+function threeHost() {
+  const R = st.three; if (!R || !R.roster) return;
+  const key = R.roster.map(T => T.i + ':' + T.order.map(x => x.id).join(',') + ':' + (T.legs || []).join(',')).join('|');
+  if (!hThree || hThreeKey !== key || !$('#hrTrack')) {
+    if (hThree) hThree.stop();
+    $('#arena').innerHTML = `<div id="hRelay"><div id="hrTrack"></div><div id="hrList"></div></div>`;
+    hThree = TG.relayMount($('#hrTrack'), R.roster, null); hThreeKey = key;
+  }
+  if (!R.info) return;
+  hThree.update(R.info);
+  const now = Date.now() + offset;
+  const rows = R.info.t.map(([i, idx, taps, sum, fin, , , stun]) => {
+    const T = R.roster.find(x => x.i === i), legs = T.legs || [], tot = legs.reduce((a, b) => a + b, 0) || 1;
+    return { T, idx, taps, fin, stun: stun && now < stun, frac: fin != null ? 1 : sum / tot, need: legs[idx] || 0 };
+  }).sort((a, b) => (a.fin ?? 9e12) - (b.fin ?? 9e12) || b.frac - a.frac);
+  $('#hrList').innerHTML = rows.map((r, k) => {
+    const cur = r.T.order[Math.min(r.idx, r.T.order.length - 1)];
+    return `<div class="hrrow" style="--c:${r.T.c}"><div class="hrk">${k + 1}</div><div class="hrmain"><b>${r.T.e} ${esc(r.T.n)}</b>` +
+      (r.fin != null ? `<span class="hrfin">🏁 ${(r.fin / 1000).toFixed(1)}초</span>` :
+        `<span>${r.idx + 1}/${r.T.order.length}조 ${cur ? av(cur.a, 2.4) + (cur.a.id !== cur.b.id ? av(cur.b, 2.4) : '') + esc(cur.name) : ''}${r.stun ? ' 💥엇박자!' : ''}</span><i class="hrbar"><i style="width:${Math.min(100, r.taps / (r.need || 1) * 100)}%"></i></i>`) +
+      `</div></div>`;
+  }).join('');
+}
 // ---------------- 단체줄넘기 (팀별 줄) ----------------
 let hJr = null;
 function jumpHost() {
@@ -981,6 +1028,29 @@ function typingRows(list) {
       <div class="val">${p.finishedAt != null ? `⌨️ ${(p.finishedAt / 1000).toFixed(1)}초` : `${p.tdone || 0}/${L.length}`}</div></div>`).join('')}</div>`;
 }
 
+// ---------------- 잡아잡아 ----------------
+function hckK(rel) { const C = st.catch; let k = 0; for (let i = 0; i < C.rounds.length; i++) if (rel >= C.rounds[i].at - 200) k = i; return k; }
+function catchHost(list) {
+  const C = st.catch; if (!C) return;
+  if (!$('#hCk')) $('#arena').innerHTML = `<div id="hCk"><div id="hckBox"><div id="hckLine"></div><div id="hckRuler"></div><i class="hckF l"></i><i class="hckF r"></i></div>
+    <div id="hckSide"><div id="hckStage"></div><div id="hckCount"></div><div id="hckChips"></div><div id="hckTeam"></div></div></div>`;
+  const k = Math.max(0, hckK(Date.now() + offset - st.startAt));
+  const rows = list.map(p => { const v = p.ck ? p.ck[k] : null; return { p, v }; });
+  const ok = rows.filter(x => x.v === 1).length, no = rows.filter(x => x.v === 0).length;
+  $('#hckStage').textContent = `${k + 1}단계 / ${C.rounds.length}`;
+  $('#hckCount').innerHTML = `🖐️ 잡음 <b>${ok}</b> · ❌ 놓침 ${no} · ⏳ ${rows.length - ok - no}`;
+  if (!st.teams) $('#hckChips').innerHTML = rows.sort((a, b) => (b.p.score || 0) - (a.p.score || 0)).map(({ p, v }) =>
+    `<div class="bchip" style="--c:${v === 1 ? '#2ee59d' : v === 0 ? '#ff6b6b' : '#555'}">${av(p, 2.8)} <b>${esc(p.name)}</b> ${v === 1 ? '✅' : v === 0 ? '❌' : '⏳'} ${p.score || 0}</div>`).join('');
+}
+function catchTick(now) {                                   // 진행자 화면에도 같은 자가 떨어져요
+  const C = st.catch, box = $('#hckBox'); if (!C || !box) return;
+  const rel = now - st.startAt, k = Math.max(0, hckK(rel)), R = C.rounds[k], H = box.clientHeight;
+  if (k !== catchTick.k) { catchTick.k = k; renderArena(); }
+  const s = rel < 0 ? -1 : (rel - R.drop) / 1000, bottom = C.Y0 + (s > 0 ? 0.5 * C.G * s * s : 0);
+  const rl = $('#hckRuler'); rl.style.height = (R.L * H) + 'px'; rl.style.top = ((bottom - R.L) * H) + 'px';
+  $('#hckLine').style.top = (C.YF * H) + 'px'; document.querySelectorAll('.hckF').forEach(f => f.style.top = (C.YF * H - H * 0.025) + 'px');
+}
+
 // ---------------- 박 터트리기 (팀별 박) ----------------
 let hBak = null;
 function bakHost(m) {
@@ -1013,11 +1083,13 @@ function renderArena(reset) {
   }
   if (st.game === 'nunchi') { arena.innerHTML = nunchiView(list) + (team ? teamBars(list) : ''); return; }
   if (st.game === 'relay') { relayHost(); return; }
+  if (st.game === 'three') { threeHost(); return; }
   if (st.game === 'bak') { bakHost(); return; }
   if (st.game === 'jump') { jumpHost(); return; }
   if (st.game === 'dash') { arena.innerHTML = dashRows(list); return; }
   if (st.game === 'bomb' && !team) { arena.innerHTML = bombRows(list); return; }
   if (st.game === 'typing' && !team) { arena.innerHTML = typingRows(list); return; }
+  if (st.game === 'catch') { catchHost(list); if (team) $('#hckTeam').innerHTML = teamBars(list); return; }
   const gust = gustNow() ? '<div class="gustban">🌬️ 바람이 불어요! 버티세요!</div>' : '';
   if (team) {                                   // 팀전: 개인 대신 팀 막대
     if (st.game === 'balance') { arena.innerHTML = gust + teamBars(list); return; }
@@ -1176,6 +1248,7 @@ function tick() {
     if (sec !== lastSec) { if (lastSec !== null && sec >= 1 && sec <= 5) SND.fx.clock(); lastSec = sec; }
   }
   if (st.state === 'playing') $('#timer').textContent = !st.endAt || st.type === 'timing' ? '' : now >= st.endAt ? '집계 중…' : ((st.endAt - now) / 1000).toFixed(1);
+  if (st.state === 'playing' && st.game === 'catch') catchTick(now);
   const ht = document.getElementById('hostTs');
   if (ht && st.state === 'playing' && st.type === 'timing') {
     const el = now - st.startAt, vis = el < st.showUntil;
