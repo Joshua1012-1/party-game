@@ -1355,10 +1355,15 @@ function jrPass(g, prev) {
   const row = jrRow(); if (!row || row[1] !== 'run' || !playing('jump')) return;
   // 줄이 발밑을 지나고 0.06초 뒤(살짝 늦게 누른 것도 인정)에 서버와 똑같은 규칙으로 판정
   setTimeout(() => {
-    const r = jrRow(); if (!r || r[1] !== 'run' || !playing('jump') || !jr.view) return;
+    const r = jrRow(); if (!r || r[1] !== 'run' || !playing('jump') || !jr.view || jr.view.isHeld()) return;
     const s = TG.jrJudge(jr.mine, g, prev);
+    post('/api/input', { r:code, pid:me.id, kind:'jres', g: Math.round(g), s }, 5000).catch(() => {});   // 내 판정을 바로 알려줘요 → 걸리면 모두의 줄이 바로 멈춤
     if (s === 'ok') jr.view.flash('✅ 넘었다!', '#2ee59d');
-    else { jr.view.flash(s === 'early' ? '💥 너무 빨리 뛰었어요' : '💥 안 뛰었어요', '#ff6b6b'); vibrate([90, 40, 90]); SND.fx.wrong && SND.fx.wrong(); }
+    else {
+      jr.view.caught(g);                                  // 내 화면은 서버를 기다리지 않고 줄이 발밑에서 바로 멈춰요
+      jr.view.flash(s === 'early' ? '💥 너무 빨리 뛰었어요' : '💥 안 뛰었어요', '#ff6b6b'); vibrate([90, 40, 90]); SND.fx.wrong && SND.fx.wrong();
+      jumpView();
+    }
   }, TG.JR_LATE + 10);
 }
 function jrRow() { return st.jr && st.jr.t ? st.jr.t.find(x => x[0] === me.team) : null; }
@@ -1380,12 +1385,14 @@ function jumpView() {
     b.disabled = true; b.className = '';
     b.textContent = iFailed ? '💥 내가 걸렸어요' : `💥 ${others.join(', ') || '팀원'} 걸림`;
     tip.textContent = (iFailed ? (others.length ? `${others.join(', ')}도 걸림 · ` : '') : '나는 잘 넘었어요 👍 · ') + '2초 뒤에 다시 돌려요';
+  } else if (jr.view && jr.view.isHeld()) {
+    b.disabled = true; b.className = ''; b.textContent = '💥 내가 걸렸어요'; tip.textContent = '2초 뒤에 다시 돌려요';
   } else { b.disabled = false; b.className = 'go'; b.textContent = '점프! 🦘'; tip.textContent = '줄이 발밑에 오기 직전에 눌러요'; }
 }
 $('#jrBtn').addEventListener('pointerdown', async e => {
   e.preventDefault();
   const row = jrRow(); if (!row || !playing('jump') || timeLeft() <= 0) return;
-  if (row[1] !== 'run') return;
+  if (row[1] !== 'run' || (jr.view && jr.view.isHeld())) return;
   const now = performance.now(); if (now - jr.last < 160) return; jr.last = now;
   const t = Math.round(serverNow());
   jr.mine.push(t); if (jr.mine.length > 30) jr.mine.shift();

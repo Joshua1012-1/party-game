@@ -240,6 +240,7 @@
     const gBk = q('.jr-bk'), gFr = q('.jr-fr'), h1 = q('.jr-h1'), h2 = q('.jr-h2'), shadow = q('.jr-shadow'), slap = q('.jr-slap'), waitT = q('.jr-wait');
     const gMem = q('.jr-mem'), cnt = q('.jr-cnt'), sub = q('.jr-sub'), fail = q('.jr-fail'), failt = q('.jr-failt');
     let row = null, mem = [], els = new Map(), alive = true, lastA = null, myJump = 0;
+    let catchG = null, catchUntil = 0;              // 내가 걸린 줄 (서버 소식을 기다리지 않고 내 화면에서 바로 멈춤)
     function layout() {
       const ids = mem.map(m => m[0]).join(',');
       if (layout.k === ids) return; layout.k = ids;
@@ -264,7 +265,9 @@
       if (!row) return;
       const now = opts.clock(), st = row[1];
       let ph = 0;
-      if (st === 'run' && row[2] && now >= row[2]) {
+      const held = st === 'run' && catchG != null && row[2] && row[2] <= catchG && now < catchUntil;   // 걸려서 발밑에 멈춘 줄
+      if (catchG != null && row[2] > catchG) catchG = null;                                            // 다시 돌기 시작하면 풀림
+      if (st === 'run' && row[2] && now >= row[2] && !held) {
         const [a, b] = jrGround(row[2], opts.startAt(), now);
         ph = (now - a) / (b - a);
         if (lastA !== null && a !== lastA) {          // 줄이 바닥(발밑)을 지나감
@@ -273,7 +276,7 @@
         }
         lastA = a;
       } else lastA = null;
-      const turning = st === 'run' && row[2] && now >= row[2];
+      const turning = st === 'run' && row[2] && now >= row[2] && !held;
       waitT.setAttribute('opacity', st === 'run' && row[2] && now < row[2] ? 1 : 0);
       // 줄 한 바퀴: 0 = 발밑(바닥) → 뒤로 넘어가 머리 위 → 앞으로 내려와 다시 발밑
       const A = turning ? 2 * Math.PI * ph : 0;
@@ -305,9 +308,10 @@
         el.style.opacity = 1;
       });
       out.forEach((m, k) => { const el = els.get(m[0]); if (el) { el.setAttribute('transform', `translate(${W2 - 30 - (k % 6) * 30},${FEET + 40 + Math.floor(k / 6) * 26}) scale(.7)`); el.style.opacity = .6; } });
-      const f = row[5], showF = st === 'pause' && f;
+      const f = row[5], showF = (st === 'pause' && f) || held;
       fail.setAttribute('opacity', showF ? 1 : 0);
-      if (showF) failt.textContent = `💥 ${f.names.join(', ')} 걸렸어요! 다시 돌려요`;
+      if (st === 'pause' && f) failt.textContent = `💥 ${f.names.join(', ')} 걸렸어요! 다시 돌려요`;
+      else if (held) failt.textContent = '💥 내가 걸렸어요! 다시 돌려요';
     }
     const fx = q('.jr-fx');
     function flash(txt, col) {                      // 내 머리 위에 바로 결과 표시 (서버 판정을 기다리지 않음)
@@ -317,7 +321,9 @@
       fx.animate([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 1, offset: .6 }, { opacity: 0, transform: 'translateY(-14px)' }], { duration: 700, fill: 'forwards' });
     }
     requestAnimationFrame(frame);
-    return { update, flash, jump(t) { myJump = t; }, stop() { alive = false; } };
+    return { update, flash, jump(t) { myJump = t; }, stop() { alive = false; },
+      caught(G) { catchG = G; catchUntil = opts.clock() + 2600; },            // 내가 걸림 → 줄을 발밑에 바로 멈춤
+      isHeld() { return !!(row && row[1] === 'run' && catchG != null && row[2] <= catchG && opts.clock() < catchUntil); } };
   }
 
   root.TG = { relayMount, bakScene, bakSet, bakThrow, pointAt, jrMount, jrGround, jrPeriod, jrLead, jrJudge, JR_LATE };
