@@ -35,8 +35,8 @@ const GAMES = {
   numbers:  { name: '숫자 순서',       type: 'race', duration: 35000, maxPerSec: 10, goal: 32, unit: '장' },   // 1→16 다음 16→1 (총 32장)
   hurdle:   { name: '허들 달리기',     type: 'race', duration: 40000, maxPerSec: 12, goal: 50, unit: '칸' },     // 천국의 계단처럼 50칸: 평지=달려, 허들=점프
   relay:    { name: '이어달리기',      type: 'relay', duration: 0, maxPerSec: 14, leg: 150, lastLeg: 200, teamOnly: true },   // 팀전 전용: 한 명당 150번(마지막 주자 200번) 누르면 바톤터치
-  bak:      { name: '박 터트리기',     type: 'bak', duration: 90000, teamOnly: true, per: 10, cool: 450 },                  // 팀전 전용: 팀원 1명당 10번 맞히면 박이 열림 (인원이 달라도 공평)
-  jump:     { name: '단체줄넘기',      type: 'jump', duration: 60000, teamOnly: true, enterMax: 8000 },   // 팀전 전용: 모두 줄 안으로 → 점프! 점점 빨라짐, 많이 넘은 팀 승리
+  bak:      { name: '박 터트리기',     type: 'bak', duration: 90000, teamOnly: true, per: 10, cool: 260 },                  // 팀전 전용: 팀원 1명당 10번 맞히면 박이 열림 (인원이 달라도 공평)
+  jump:     { name: '단체줄넘기',      type: 'jump', duration: 60000, teamOnly: true, enterMax: 0 },      // 팀전 전용: 모두 줄 안에서 시작 → 점프! 점점 빨라짐, 많이 넘은 팀 승리
   dash:     { name: '달려달려',        type: 'survive', duration: 60000 },                                  // 다가오는 길을 벗어나지 않고 오래 버티기
   tug:      { name: '줄다리기',        type: 'count', duration: 20000, maxPerSec: 20, unit: '번', teamOnly: true },  // 팀전 전용: 팀원 연타 평균으로 당김 (3팀 이상은 사방 줄다리기)
   balloon:  { name: '풍선 불기',       type: 'balloon', duration: 15000, maxPerSec: 14, unit: '번' },
@@ -176,7 +176,7 @@ function jrTick(room) {
       }
     } else if (T.st === 'pause') {
       if (now >= T.resumeAt) { T.st = 'run'; T.ropeStart = now + 300; T.prevG = T.ropeStart; T.nextG = jrNext(room, T, T.ropeStart); J.dirty = true; }
-    } else if (T.st === 'run' && now >= T.nextG + 420) {   // 줄이 지나간 뒤 (폰 소식이 늦게 올 수도 있어서 0.42초 기다렸다가) 판정
+    } else if (T.st === 'run' && now >= T.nextG + 260 && T.nextG <= room.endAt) {   // 시간이 끝난 뒤에 지나가는 줄은 판정 안 해요   // 줄이 지나간 뒤 (폰 소식이 늦게 올 수도 있어서 0.26초 기다렸다가) 판정
       const G = T.nextG, lead = jrLead(G - T.prevG);
       const failed = mem.filter(p => {
         const ts = p.jt.filter(t => t > T.prevG - 30 && t <= G - 30);
@@ -324,7 +324,7 @@ function startGame(room, gameId) {
     dur = Math.min(300000, Math.max(60000, Math.ceil(most / 6) * 1000 + 20000));   // 제일 긴 팀 기준 (1초에 6번쯤) + 여유
   }
   if (gameId === 'jump') {
-    room.jr = { teams: TEAMS.slice(0, room.teamCount).map((_, i) => ({ i, st: 'enter', inside: new Set(), ids: [], ropeStart: null, prevG: 0, nextG: 0,
+    room.jr = { teams: TEAMS.slice(0, room.teamCount).map((_, i) => ({ i, st: 'run', inside: new Set(), ids: [], ropeStart: null, prevG: 0, nextG: 0,
       count: 0, streak: 0, best: 0, fail: null })), dirty: true };
   }
   if (gameId === 'bak') {
@@ -356,8 +356,13 @@ function startGame(room, gameId) {
       if (gameId === 'relay') { for (const T of room.relay.teams) T.legStart = Date.now(); relayTick(room); }
       if (gameId === 'bak') bakTick(room);
       if (gameId === 'jump') {
-        for (const T of room.jr.teams) T.ids = [...room.players.values()].filter(p => p.team === T.i && p.inGame).map(p => p.id);
+        for (const T of room.jr.teams) {          // 모두 줄 안에 들어간 채로 시작 → 바로 줄을 돌려요
+          T.ids = [...room.players.values()].filter(p => p.team === T.i && p.inGame).map(p => p.id);
+          T.ids.forEach(id => T.inside.add(id));
+          T.ropeStart = Date.now() + 1200; T.prevG = T.ropeStart; T.nextG = jrNext(room, T, T.ropeStart);
+        }
         room.jr.teams = room.jr.teams.filter(T => T.ids.length);
+        room.jr.dirty = true; room.jr.sentAt = 0;   // 줄 시작 시각을 바로 모든 화면에 보내요
         jrTick(room);
       }
     }
@@ -1027,7 +1032,7 @@ const server = http.createServer(async (req, res) => {
         const okTeam = Number.isInteger(team) && team >= 0 && team < room.teamCount;
         if (!pl && !okTeam) return json(res, 409, { error: '팀을 골라주세요.', taken: takenInfo(room, null) });
         if (!pl) {
-          pl = { id: crypto.randomBytes(8).toString('hex'), name, animal: freeAnimal(room), color: null,
+          pl = { id: crypto.randomBytes(8).toString('hex'), name, animal: -1, color: null,     // 팀전은 동물 없이 팀 색으로만 구분
             conn: null, lastSeen: Date.now(), score: 0, finishedAt: null, reaction: null, falseStart: false, stopMs: null, inGame: false };
           room.players.set(pl.id, pl);
         }
