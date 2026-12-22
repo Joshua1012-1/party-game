@@ -147,7 +147,9 @@ function relayTick(room) {
 // ---------------- 단체줄넘기 ----------------
 // 줄은 자동으로 돌고 점점 빨라져요. 줄이 바닥을 지나는 순간(g) 바로 전에 모두가 점프해야 1번 성공.
 const jrPeriod = el => Math.max(620, 1500 - el * 0.016);                 // 한 바퀴 (ms): 1.5초 → 0.62초
-const jrLead = P => Math.min(430, P * 0.52);                              // 점프는 줄이 오기 전 이 시간 안에 눌러야 해요
+const jrLead = P => Math.min(430, P * 0.6);                               // 점프는 줄이 오기 전 이 시간 안에 눌러야 해요
+const JR_LATE = 60;      // 줄이 발밑을 지난 직후 0.06초까지 누른 것도 넘은 걸로 (손이 살짝 늦어도 괜찮게)
+const JR_WAIT = 900;     // 폰에서 점프 소식이 늦게 와도(모바일 데이터) 이만큼은 기다렸다가 '안 뜀'으로 판정
 function jrNext(room, T, from) { return from + jrPeriod(from - room.startAt); }
 function jrMembers(room, i) { return [...room.players.values()].filter(p => p.team === i && p.inGame && !leftGame(p)); }
 function jrInfo(room, T, full) {
@@ -176,21 +178,24 @@ function jrTick(room) {
       }
     } else if (T.st === 'pause') {
       if (now >= T.resumeAt) { T.st = 'run'; T.ropeStart = now + 300; T.prevG = T.ropeStart; T.nextG = jrNext(room, T, T.ropeStart); J.dirty = true; }
-    } else if (T.st === 'run' && now >= T.nextG + 260 && T.nextG <= room.endAt) {   // 시간이 끝난 뒤에 지나가는 줄은 판정 안 해요   // 줄이 지나간 뒤 (폰 소식이 늦게 올 수도 있어서 0.26초 기다렸다가) 판정
-      const G = T.nextG, lead = jrLead(G - T.prevG);
-      const failed = mem.filter(p => {
-        const ts = p.jt.filter(t => t > T.prevG - 30 && t <= G - 30);
-        const ok = ts.some(t => t >= G - lead);
-        const early = ts.some(t => t < G - lead);          // 너무 일찍 뛰어서 줄이 올 때 이미 내려와 있음
-        return !ok || early;
-      });
+    } else if (T.st === 'run' && now >= T.nextG + JR_LATE && T.nextG <= room.endAt) {   // 줄이 발밑을 지나간 뒤 판정 (폰과 똑같은 규칙)
+      const G = T.nextG, P = T.prevG, lead = jrLead(G - P);
+      const stat = p => {                                  // 'ok' 넘음 · 'early' 너무 일찍 뛰어서 이미 내려와 있음 · 'none' 아직 점프 소식 없음
+        const ts = p.jt.filter(t => t > P + JR_LATE && t <= G + JR_LATE);
+        if (ts.some(t => t < G - lead)) return 'early';
+        return ts.some(t => t >= G - lead) ? 'ok' : 'none';
+      };
+      const ss = mem.map(p => [p, stat(p)]);
+      const waitMore = !ss.some(x => x[1] === 'early') && ss.some(x => x[1] === 'none') && now < G + JR_LATE + JR_WAIT;
+      if (waitMore) continue;                              // 소식이 늦게 오는 폰을 조금 더 기다려요
+      const failed = ss.filter(x => x[1] !== 'ok').map(x => x[0]);
       if (!failed.length && mem.length) {
         T.count++; T.streak++; T.best = Math.max(T.best, T.streak);
         T.prevG = G; T.nextG = jrNext(room, T, G);
       } else {                                     // 걸렸다! 2초 쉬고 다시 돌려요 (빨라진 속도 그대로)
         failed.forEach(p => { p.miss = (p.miss || 0) + 1; });
         T.streak = 0; T.st = 'pause'; T.resumeAt = now + 2000;
-        T.fail = { names: failed.slice(0, 6).map(p => p.name), at: now };
+        T.fail = { names: failed.slice(0, 6).map(p => p.name), ids: failed.map(p => p.id), at: now };
       }
       J.dirty = true;
     }
@@ -696,7 +701,7 @@ function handleInput(room, p, body) {
     if (body.kind !== 'jump' || T.st !== 'run') return;
     const t = Math.round(Number(body.t));
     const last = p.jt.length ? p.jt[p.jt.length - 1] : 0;
-    if (!Number.isFinite(t) || t < now - 1500 || t > now + 300 || t - last < 150) return;   // 너무 오래된 것·연타는 무시
+    if (!Number.isFinite(t) || t < now - 3000 || t > now + 1000 || t - last < 150) return;   // 너무 이상한 시각·연타는 무시 (느린 인터넷은 받아줌)
     p.jt.push(t); if (p.jt.length > 40) p.jt.splice(0, p.jt.length - 40);
     room.jr.dirty = true;
     return;
