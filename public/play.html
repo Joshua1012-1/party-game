@@ -198,11 +198,11 @@
   #bkOthers span.open { background:#ffd23f33; }
   #bkScene { width:100%; max-width:480px; flex:1; min-height:240px; }
   #bkPlay { width:100%; max-width:480px; height:150px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; touch-action:none; }
-  #bkBar { position:relative; width:88%; height:18px; border-radius:99px; background:#ffffff26; }
-  #bkRing { position:absolute; left:50%; top:50%; width:50px; height:50px; margin:-25px 0 0 -25px; border:4px solid #ffd23f; border-radius:50%; box-shadow:0 0 12px #ffd23f88; }
-  #bkBag { position:absolute; top:50%; left:50%; width:34px; height:34px; margin:-17px 0 0 -17px; border-radius:30%; background:#e8443a; box-shadow:inset -4px -5px 0 #0004, 0 3px 6px #0008; }
+  #bkBar { position:relative; width:88%; max-width:420px; height:18px; border-radius:99px; background:#ffffff26; }
+  #bkRing { position:absolute; left:50%; top:50%; width:56px; height:56px; margin:-28px 0 0 -28px; box-sizing:border-box; border:4px solid #ffd23f; border-radius:50%; box-shadow:0 0 12px #ffd23f88; }
+  #bkBag { position:absolute; top:50%; left:50%; width:28px; height:28px; margin:-14px 0 0 -14px; z-index:1; border-radius:30%; background:#e8443a; box-shadow:inset -4px -5px 0 #0004, 0 3px 6px #0008; }
   #bkBag.gone { visibility:hidden; }
-  #bkTip { font-size:16px; font-weight:800; color:var(--dim); min-height:1.3em; }
+  #bkTip { font-size:16px; font-weight:800; color:var(--dim); min-height:1.3em; margin-top:16px; }
   #bkTip.hit { color:#2ee59d; } #bkTip.miss { color:#ff6b6b; }
   /* 단체줄넘기 */
   #jump { justify-content:flex-start; padding:max(50px, env(safe-area-inset-top)) 8px max(12px, env(safe-area-inset-bottom)); gap:8px; }
@@ -451,7 +451,7 @@
   <div id="bkScene"></div>
   <div id="bkPlay">
     <div id="bkBar"><i id="bkRing"></i><b id="bkBag"></b></div>
-    <div id="bkTip">동그라미에 왔을 때 터치! 🎯</div>
+    <div id="bkTip">동그라미 안에 쏙 들어갔을 때 터치! 🎯</div>
   </div>
 </section>
 
@@ -1481,7 +1481,15 @@ $('#dash').addEventListener('pointerdown', e => {
 });
 
 // ---------------- 박 터트리기 ----------------
-const BK_PERIOD = 1500, BK_WIN = 0.17, BK_COOL = 280;      // 왕복 1.5초, 가운데 원 = 가로 반폭의 17%, 0.28초마다 던질 수 있어요
+const BK_PERIOD = 1500, BK_COOL = 280;                    // 왕복 1.5초, 0.28초마다 던질 수 있어요
+// 명중 = 콩주머니가 동그라미 안에 '통째로' 들어갔을 때만 (조금이라도 걸치면 실패). 화면에 보이는 크기 그대로 계산
+function bkHit(x) {
+  const bar = $('#bkBar').getBoundingClientRect(), bag = $('#bkBag'), ring = $('#bkRing');
+  const off = Math.abs(x) * bar.width / 2;                          // 콩주머니 가운데 ↔ 동그라미 가운데 거리 (px)
+  const bagR = bag.offsetWidth / 2;
+  const ringR = ring.offsetWidth / 2 - (parseFloat(getComputedStyle(ring).borderLeftWidth) || 0);   // 동그라미 안쪽 반지름
+  return off + bagR <= ringR;
+}
 const bk = { scene: null, team: null, lastThrow: 0, gone: 0, phase: Math.random(), opened: false, hits: 0, raf: 0 };
 function bkPos(now) {                                       // -1(왼쪽) ~ 1(오른쪽) 일정한 빠르기로 왕복
   const t = ((now / BK_PERIOD) + bk.phase) % 1;
@@ -1523,7 +1531,7 @@ $('#bkPlay').addEventListener('pointerdown', async e => {
   const now = performance.now();
   if (now < bk.gone || now - bk.lastThrow < BK_COOL) return;
   bk.lastThrow = now;
-  const x = bkPos(now), hit = Math.abs(x) <= BK_WIN, d = x < 0 ? -1 : 1;
+  const x = bkPos(now), hit = bkHit(x), d = x < 0 ? -1 : 1;
   bk.gone = now + BK_COOL; bk.phase = Math.random();              // 다음 콩주머니는 아무 데서나 시작
   // 막대 위 콩주머니가 있던 자리에서 바로 날아가요 (서버를 기다리지 않음)
   const sr = bk.scene.getBoundingClientRect(), br = $('#bkBag').getBoundingClientRect();
