@@ -170,12 +170,15 @@
     fly.appendChild(bag);
     const fx = (o.from ?? (0.2 + Math.random() * 0.6)) * Wd, fy = o.fromY != null ? o.fromY : Hd * 1.02;
     const bx = Wd / 2, by = Hd * 0.27;
-    let kf;
-    if (o.h) kf = [
-      { left: fx + 'px', top: fy + 'px', transform: 'scale(1) rotate(0)' },
-      { left: (fx + bx) / 2 + 'px', top: Hd * 0.12 + 'px', transform: 'scale(.9) rotate(200deg)', offset: .6 },
-      { left: bx + 'px', top: by + 'px', transform: 'scale(.75) rotate(360deg)', offset: .85 },
-      { left: bx + (Math.random() - .5) * Wd * .1 + 'px', top: Hd * .5 + 'px', transform: 'scale(.6) rotate(420deg)', opacity: 0 }];
+    let kf; const bounce = fx < bx ? 1 : -1;
+    if (o.h) {                                       // 맞으면: 박 아랫부분에 '퍽' 부딪히고 → 튕겨서 아래로 떨어져요 (박 속으로 안 들어감)
+      const hitY = Hd * 0.47;                   // 박 아래 끝 (박: 위 12% ~ 44%) 바로 밑
+      kf = [
+        { left: fx + 'px', top: fy + 'px', transform: 'scale(1) rotate(0)', easing: 'cubic-bezier(.2,.7,.5,1)' },
+        { left: bx + (fx - bx) * 0.15 + 'px', top: hitY + 'px', transform: 'scale(.9) rotate(300deg)', offset: .4, easing: 'ease-out' },
+        { left: bx + bounce * Wd * 0.06 + 'px', top: hitY + Hd * 0.07 + 'px', transform: 'scale(.9) rotate(' + (300 + bounce * 50) + 'deg)', offset: .52, easing: 'cubic-bezier(.5,0,1,1)' },
+        { left: bx + bounce * Wd * 0.2 + 'px', top: Hd * 1.0 + 'px', transform: 'scale(.9) rotate(' + (300 + bounce * 260) + 'deg)', opacity: .2 }];
+    }
     else {
       const side = o.d < 0 ? -1 : 1, mx = bx + side * Wd * (0.32 + Math.random() * 0.12);
       kf = [
@@ -184,12 +187,12 @@
         { left: mx + side * Wd * 0.12 + 'px', top: Hd * 0.05 + 'px', transform: 'scale(.7) rotate(' + side * 380 + 'deg)', offset: .8 },
         { left: mx + side * Wd * 0.25 + 'px', top: Hd * 0.35 + 'px', transform: 'scale(.6) rotate(' + side * 500 + 'deg)', opacity: 0 }];
     }
-    const dur = o.mine ? (o.h ? 480 : 620) : (o.h ? 700 : 900);   // 내가 던진 건 더 빠르게 (답답하지 않게)
-    const an = bag.animate(kf, { duration: dur, easing: 'cubic-bezier(.25,.6,.4,1)', fill: 'forwards' });
+    const dur = o.mine ? (o.h ? 1000 : 620) : (o.h ? 1300 : 900);   // 맞은 건 떨어지는 데까지 포함   // 내가 던진 건 더 빠르게 (답답하지 않게)
+    const an = bag.animate(kf, { duration: dur, easing: o.h ? 'linear' : 'cubic-bezier(.25,.6,.4,1)', fill: 'forwards' });
     if (o.h) setTimeout(() => {
       const ball = box.querySelector('.bk-ball'); ball.classList.remove('shake'); void ball.offsetWidth; ball.classList.add('shake');
       if (o.mine) { const p = document.createElement('div'); p.className = 'bk-pop'; p.textContent = '+1'; fly.appendChild(p); setTimeout(() => p.remove(), 850); }
-    }, dur * 0.85);
+    }, dur * 0.4);
     else if (o.mine) setTimeout(() => { const p = document.createElement('div'); p.className = 'bk-pop miss'; p.textContent = '빗나감!'; p.style.left = (o.d < 0 ? 25 : 75) + '%'; fly.appendChild(p); setTimeout(() => p.remove(), 850); }, dur * 0.5);
     an.onfinish = () => bag.remove();
     setTimeout(() => bag.remove(), dur + 200);

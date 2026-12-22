@@ -56,6 +56,11 @@
   .chip { padding:6px 16px 6px 6px; }
   .chip .nm2 { font-weight:900; }
   .chip.off { opacity:.35; }
+  .teamcols .chip .nm2 { cursor:pointer; }
+  .teamcols .chip .nm2:hover { text-decoration:underline; }
+  #moveMenu { position:fixed; z-index:50; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px; display:flex; flex-wrap:wrap; gap:8px; max-width:420px; box-shadow:0 10px 30px #000a; }
+  #moveMenu .mmT { width:100%; font-weight:900; font-size:15px; }
+  #moveMenu button { font:inherit; font-size:15px; font-weight:800; border:0; border-radius:999px; padding:8px 14px; cursor:pointer; }
   .bwrap { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3.5vh; width:100%; flex:1; min-height:60vh; }
   .bcount { font-size:5vh; font-weight:900; } .bcount b { color:var(--accent); font-size:9vh; }
   .bwrap.few .bchip { font-size:3.6vh; padding:1vh 2.4vh; } .bwrap.mid .bchip { font-size:2.8vh; }
@@ -413,7 +418,7 @@
       <button class="game" data-game="numbers"><div class="ic">🔢</div><b>숫자 순서</b><span>1→16 다음 16→1, 숫자 카드를 순서대로 빨리!</span></button>
       <button class="game" data-game="hurdle"><div class="ic">🏃‍♂️</div><b>허들 달리기</b><span>평지는 달려, 허들은 점프! 50칸 먼저 도착</span></button>
       <button class="game" data-game="dash"><div class="ic">🏃‍♂️</div><b>달려달려</b><span>다가오는 길을 따라 좌우로! 오래 버티기</span></button>
-      <button class="game" data-game="jump"><div class="ic">🪢</div><b class="long">단체줄넘기</b><span>모두 들어가서 점프! 점점 빨라져요</span><i class="teamonly">팀전 전용</i></button>
+      <button class="game" data-game="jump"><div class="ic">🪢</div><b class="long">단체줄넘기</b><span>줄이 발밑에 오면 점프! 점점 빨라져요</span><i class="teamonly">팀전 전용</i></button>
       <button class="game" data-game="relay"><div class="ic">🏃</div><b class="long">이어달리기</b><span>150번 연타하면 바톤터치! 타원 트랙 경주</span><i class="teamonly">팀전 전용</i></button>
       <button class="game" data-game="bak"><div class="ic">🎊</div><b>박 터트리기</b><span>타이밍 맞춰 콩주머니! 박을 먼저 열어라</span><i class="teamonly">팀전 전용</i></button>
       <button class="game" data-game="tug"><div class="ic">🪢</div><b>줄다리기</b><span>팀원 모두 연타! 밧줄을 끝선까지</span><i class="teamonly">팀전 전용</i></button>
@@ -708,7 +713,7 @@ function renderLobbyPlayers() {
       const i = t.i, mem = players.filter(p => p.team === i);
       mem.sort((a, b) => (b.id === t.leader) - (a.id === t.leader));     // 팀장이 맨 앞
       return `<div class="tcol" style="border-color:${t.c}"><h3><span class="tnm">${t.e} ${esc(t.n)}</span><span style="color:${t.c}">${mem.length}명</span></h3>
-        <div class="chips">${mem.map(p => `<div class="chip ${p.online ? '' : 'off'} ${p.id === t.leader ? 'lead' : ''}">${av(p, n > 5 ? 2.2 : 2.8)}<span class="nm2">${p.id === t.leader ? '👑 ' : ''}${esc(p.name)}</span><button class="x" data-kick="${p.id}" title="내보내기">✕</button></div>`).join('')}</div></div>`;
+        <div class="chips">${mem.map(p => `<div class="chip ${p.online ? '' : 'off'} ${p.id === t.leader ? 'lead' : ''}">${av(p, n > 5 ? 2.2 : 2.8)}<span class="nm2" data-move="${p.id}" title="눌러서 다른 팀으로 옮기기">${p.id === t.leader ? '👑 ' : ''}${esc(p.name)}</span><button class="x" data-kick="${p.id}" title="내보내기">✕</button></div>`).join('')}</div></div>`;
     }).join('');
     players.forEach(p => seenChips.add(p.id));
     document.querySelectorAll('.game').forEach(b => b.disabled = online.length === 0);
@@ -1166,7 +1171,26 @@ $('#quitBtn').onclick = () => confirm('대회를 중단하고 대기실로 돌�
 $('#newTourBtn').onclick = openTourModal;
 $('#fLobbyBtn').onclick = () => host('lobby');
 $('#players').onclick = e => {
+  const mv = e.target.closest('[data-move]');
+  if (mv) return openMoveMenu(mv.dataset.move, mv);
   if (!e.target.dataset.kick) return; const id = e.target.dataset.kick; if (id && confirm('이 참가자를 내보낼까요?')) host('kick', { pid:id }); };
+// 팀전 대기실: 참가자 이름을 누르면 옮길 팀 고르기 (팀은 사회자만 바꿀 수 있어요)
+function openMoveMenu(pid, anchor) {
+  closeMoveMenu();
+  const p = players.find(x => x.id === pid); if (!p || !room || room.mode !== 'team') return;
+  const n = room.teamCount, ts = (st.teams && st.teams.length === n) ? st.teams : TEAMS.slice(0, n).map((t, i) => ({ ...t, i }));
+  const m = document.createElement('div'); m.id = 'moveMenu';
+  m.innerHTML = `<div class="mmT">${esc(p.name)} → 어느 팀으로?</div>` + ts.filter(t => t.i !== p.team).map(t =>
+    `<button data-to="${t.i}" style="background:${t.c};color:${t.k || '#fff'}">${t.e} ${esc(t.n)}</button>`).join('');
+  document.body.appendChild(m);
+  const r = anchor.getBoundingClientRect();
+  m.style.left = Math.min(innerWidth - m.offsetWidth - 10, Math.max(10, r.left)) + 'px';
+  m.style.top = (r.bottom + m.offsetHeight + 10 > innerHeight ? r.top - m.offsetHeight - 6 : r.bottom + 6) + 'px';
+  m.onclick = ev => { const b = ev.target.closest('button'); if (!b) return; host('move', { pid, team: +b.dataset.to }); closeMoveMenu(); };
+  setTimeout(() => document.addEventListener('pointerdown', moveOutside, true), 0);
+}
+function moveOutside(e) { const m = $('#moveMenu'); if (m && !m.contains(e.target)) closeMoveMenu(); }
+function closeMoveMenu() { const m = $('#moveMenu'); if (m) m.remove(); document.removeEventListener('pointerdown', moveOutside, true); }
 $('#againBtn').onclick = () => host('start', { game:st.game });
 $('#lobbyBtn').onclick = () => host('lobby');
 $('#stopBtn').onclick = () => confirm('게임을 중단하고 대기실로 돌아갈까요?') && host('lobby');

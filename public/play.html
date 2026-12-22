@@ -220,8 +220,6 @@
   #dsHud { position:absolute; top:max(14px, env(safe-area-inset-top)); left:50%; transform:translateX(-50%); white-space:nowrap; font-size:20px; font-weight:900; color:var(--accent); background:#0008; border-radius:12px; padding:4px 10px; }
   #dsHud b { font-variant-numeric:tabular-nums; }
   #dsMsg { position:absolute; left:0; right:0; top:38%; text-align:center; font-size:34px; font-weight:900; color:#fff; text-shadow:0 3px 8px #000a; pointer-events:none; }
-  #dsArrows { position:absolute; left:0; right:0; bottom:max(14px, env(safe-area-inset-bottom)); display:flex; justify-content:space-between; padding:0 16px; pointer-events:none; }
-  #dsArrows span { font-size:17px; font-weight:900; color:#fff; background:#ffffff1f; border-radius:12px; padding:8px 14px; }
   /* 업다운 */
   #updown { justify-content:flex-start; padding-top:max(58px, env(safe-area-inset-top)); gap:8px; }
   #uRange { font-size:20px; font-weight:700; color:var(--dim); }
@@ -470,7 +468,6 @@
   <div class="timer"></div>
   <div id="dsHud">⏱ <b id="dsT">0.0</b>초</div>
   <div id="dsMsg"></div>
-  <div id="dsArrows"><span>◀ 왼쪽</span><span>오른쪽 ▶</span></div>
 </section>
 
 <section id="updown" class="view">
@@ -778,8 +775,7 @@ function renderTeamSwitch() {
     const myT = ts.find(t => t.i === me.team);
     if (myT) document.querySelectorAll('.myDesc').forEach(el => el.textContent = `${myT.e} ${myT.n}`);
   }
-  box.innerHTML = '<span class="dim" style="width:100%;font-size:13px">팀 바꾸기</span>' + ts.map(t =>
-    `<button data-t="${t.i}" class="${me.team === t.i ? 'sel' : ''}" style="background:${t.c};color:${t.k || '#fff'}">${t.e} ${esc(t.n)} ${t.count}명</button>`).join('');
+  box.innerHTML = '<span class="dim" style="width:100%;font-size:13px">팀은 진행자만 바꿀 수 있어요</span>';
 }
 // 팀장: 팀 이름 정하기 (팀장이 아니면 누가 팀장인지 보여줌)
 function renderTeamLead() {
@@ -812,8 +808,7 @@ async function saveTeamName() {
   $('#tlSave').disabled = false;
 }
 $('#teamSwitch').onclick = async e => {
-  const b = e.target.closest('button'); if (!b || !me || +b.dataset.t === me.team) return;
-  try { me = await post('/api/join', { r:code, name:me.name, pid:me.id, team:+b.dataset.t }); applyMe(); } catch (_) {}
+  return;   // 팀은 진행자만 바꿀 수 있어요
 };
 
 // ---------------- 실시간 연결 (끊기면 자동 재연결) ----------------
@@ -1395,7 +1390,7 @@ $('#jrBtn').addEventListener('pointerdown', async e => {
 
 // ---------------- 달려달려: 다가오는 길을 따라 왼쪽/오른쪽 (멈출 수 없어요) ----------------
 const ds = { dir: 1, x: 0.5, dead: false, ms: 0, sent: -1, sentDead: false, lastT: null, road: null, raf: 0, sand: null };
-const DS = { side: t => 0.42 + 0.012 * t, yMe: 0.8, r: 0.034 };   // 옆으로 가는 빠르기(화면 폭/초, 점점 빨라짐), 내 위치(화면 높이 비율), 내 크기
+const DS = { side: t => 0.26 + 0.015 * t, yMe: 0.8, r: 0.034 };   // 옆으로 가는 빠르기(화면 폭/초, 점점 빨라짐), 내 위치(화면 높이 비율), 내 크기
 function dsRoad() {                                     // 모두 같은 길 (판마다 바뀜)
   if (ds.road && ds.road.seed === st.seed) return ds.road;
   const r = seededRandom((st.seed ^ 0x2545f491) >>> 0), p1 = r() * 6.28, p2 = r() * 6.28;
