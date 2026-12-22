@@ -11,6 +11,7 @@
 <script src="/games.js"></script>
 <script src="/fx.js"></script>
 <script src="/teamgames.js"></script>
+<script src="/typing.js"></script>
 <!-- 글꼴은 없어도 화면이 바로 뜨도록 비동기로 불러옴 -->
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -67,6 +68,7 @@
   .bchips { display:flex; flex-wrap:wrap; justify-content:center; gap:1vh; max-width:90vw; }
   .bchip { background:var(--card); border:3px solid var(--c); border-radius:999px; padding:.6vh 1.6vh; font-size:2.4vh; }
   .bchip.out { border-color:#555; opacity:.45; text-decoration:line-through; }
+  .bchip.boom { opacity:.55; }
   .chip .x { background:none; color:var(--dim); font-size:1.8vh; margin-left:2px; visibility:hidden; }   /* 자리는 항상 차지 → 마우스 올려도 크기 안 바뀜(떨림 방지) */
   .chip:hover .x { visibility:visible; }
   .empty { color:var(--dim); font-size:2.2vh; }
@@ -134,6 +136,11 @@
   #hJr { flex:1; display:grid; gap:1.4vw; align-content:center; min-height:0; } .hjr { border-radius:2vh; overflow:hidden; } .hjr svg { max-height:var(--jh, 38vh); margin:0 auto; }
   #hBak { flex:1; display:grid; gap:1.6vw; min-height:0; align-content:stretch; }
   .hbk { min-height:28vh; }
+  .tyPick { display:flex; flex-wrap:wrap; gap:1vw; justify-content:center; }
+  .tyCat { font:inherit; font-size:2.6vh; font-weight:900; padding:1.2vh 1.8vw; border-radius:999px; border:.4vh solid var(--line); background:var(--card); color:var(--text); cursor:pointer; opacity:.6; }
+  .tyCat.on { border-color:var(--accent); color:var(--accent); opacity:1; }
+  .tyLines { display:flex; flex-direction:column; gap:.8vh; max-width:80vw; font-size:2.2vh; color:var(--dim); text-align:left; }
+  .tyLines b { color:var(--text); }
   .iro-wrap { display:flex; flex-wrap:wrap; gap:1vw; justify-content:center; max-width:92vw; }
   .iro { background:var(--card); border-top:.6vh solid var(--c); border-radius:1.4vh; padding:1vh 1.2vw; font-size:1.9vh; text-align:left; min-width:12vw; }
   .iro b { display:block; font-size:2.2vh; margin-bottom:.5vh; } .iro div { padding:.2vh 0; }
@@ -369,10 +376,15 @@
   #tourModal.on { display:flex; }
   .tmBox { background:var(--bg); border:2px solid var(--accent); border-radius:24px; padding:4vh 3vw; display:flex; flex-direction:column; gap:2.5vh; align-items:center; width:62vw; }
   .tmBox h2 { font-size:4vh; }
-  .tmGames { display:grid; grid-template-columns:repeat(5,1fr); gap:.8vw; width:100%; }
-  .tg { background:var(--card); border:3px solid var(--line); border-radius:16px; padding:1.6vh .6vw; color:var(--text); font-size:2vh; font-weight:900;
+  .tmGames { display:grid; grid-template-columns:repeat(7,1fr); gap:.7vw; width:100%; }
+  .tmGames.split { display:flex; flex-direction:column; gap:1.6vh; }
+  .tmGroup { display:flex; flex-direction:column; gap:.8vh; }
+  .tmHead { font-size:2.3vh; font-weight:900; color:var(--accent); text-align:left; }
+  .tmHead small { font-size:1.7vh; color:var(--dim); font-weight:700; margin-left:.6vw; }
+  .tmGrid { display:grid; grid-template-columns:repeat(7,1fr); gap:.7vw; }
+  .tg { background:var(--card); border:3px solid var(--line); border-radius:16px; padding:1.2vh .5vw; color:var(--text); font-size:1.9vh; font-weight:900;
         display:flex; flex-direction:column; align-items:center; gap:.5vh; opacity:.45; }
-  .tg .ic { font-size:4vh; }
+  .tg .ic { font-size:3.4vh; }
   .tg.on { opacity:1; border-color:var(--accent); }
   .tmBtns { display:flex; gap:1vw; }
   .confetti { position:fixed; top:-5vh; font-size:4vh; animation:fall linear forwards; pointer-events:none; }
@@ -418,6 +430,9 @@
       <button class="game" data-game="numbers"><div class="ic">🔢</div><b>숫자 순서</b><span>1→16 다음 16→1, 숫자 카드를 순서대로 빨리!</span></button>
       <button class="game" data-game="hurdle"><div class="ic">🏃‍♂️</div><b>허들 달리기</b><span>평지는 달려, 허들은 점프! 50칸 먼저 도착</span></button>
       <button class="game" data-game="dash"><div class="ic">🏃‍♂️</div><b>달려달려</b><span>다가오는 길을 따라 좌우로! 오래 버티기</span></button>
+      <button class="game" data-game="rps"><div class="ic">✌️</div><b>가위바위보</b><span>이기세요! 지세요! 지시대로 빨리 내기</span></button>
+      <button class="game" data-game="bomb"><div class="ic">💣</div><b>폭탄 해체</b><span>지시한 선을 끊어라! 터지면 끝</span></button>
+      <button class="game" data-game="typing"><div class="ic">⌨️</div><b>타자왕</b><span>성경 구절·속담·격언 3문장 빨리 치기</span></button>
       <button class="game" data-game="jump"><div class="ic">🪢</div><b class="long">단체줄넘기</b><span>줄이 발밑에 오면 점프! 점점 빨라져요</span><i class="teamonly">팀전 전용</i></button>
       <button class="game" data-game="relay"><div class="ic">🏃</div><b class="long">이어달리기</b><span>150번 연타하면 바톤터치! 타원 트랙 경주</span><i class="teamonly">팀전 전용</i></button>
       <button class="game" data-game="bak"><div class="ic">🎊</div><b>박 터트리기</b><span>타이밍 맞춰 콩주머니! 박을 먼저 열어라</span><i class="teamonly">팀전 전용</i></button>
@@ -497,7 +512,8 @@ const $ = s => document.querySelector(s);
 const { ANIMALS, COLORS, TEAMS } = window.PG;
 const GAME_INFO = { shake:['📳','흔들기 대결'], tap:['🏃','연타 달리기'], reaction:['⚡','순발력 테스트'], rub:['👉👈','문질문질'],
   color:['🎨','색깔 맞추기'], tensec:['⏱️','10초 맞추기'], gauge:['📊','게이지 유지하기'], numbers:['🔢','숫자 순서'], hurdle:['🏃‍♂️','허들 달리기'],
-  tug:['🪢','줄다리기'], balloon:['🎈','풍선 불기'], nunchi:['👀','눈치 게임'], balance:['⚖️','균형 잡기'], updown:['🔼','업다운'], relay:['🏃','이어달리기'], bak:['🎊','박 터트리기'], jump:['🪢','단체줄넘기'], dash:['🏃‍♂️','달려달려'] };
+  tug:['🪢','줄다리기'], balloon:['🎈','풍선 불기'], nunchi:['👀','눈치 게임'], balance:['⚖️','균형 잡기'], updown:['🔼','업다운'], relay:['🏃','이어달리기'], bak:['🎊','박 터트리기'], jump:['🪢','단체줄넘기'], dash:['🏃‍♂️','달려달려'],
+  rps:['✌️','가위바위보'], bomb:['💣','폭탄 해체'], typing:['⌨️','타자왕'] };
 const TEAM_ONLY = ['tug', 'relay', 'bak', 'jump'];
 const gameOk = k => !TEAM_ONLY.includes(k) || (room && room.mode === 'team');
 const teamAva = (t, vh) => { const s = Math.round(innerHeight * vh / 100); return `<span class="ava" style="width:${s}px;height:${s}px;font-size:${Math.round(s * .6)}px;background:${t.c}">${t.e}</span>`; };
@@ -505,7 +521,7 @@ const av = (p, vh) => PG.avatar(p, Math.round(innerHeight * vh / 100));   // 화
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타하세요! 👆', reaction:'초록색이 되면 바로 터치! ⚡',
   rub:'손가락을 대고 좌우로 문질러요! 👉👈', color:'글자에 속지 말고 네모 색깔을 고르세요! 🎨', tensec:'속으로 10초를 세고 멈추세요! ⏱️', gauge:'꾹 누르면 올라가고 떼면 내려가요! 구역 안에 유지! 📊',
-  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', tug:'다 같이 연타! 밧줄을 우리 팀 쪽으로 🪢', balloon:'누를수록 커져요! 터지면 탈락 🎈', updown:'숫자를 맞혀요! 힌트는 업·다운뿐 🔼', relay:'내 차례가 오면 연타! 150번이면 바톤터치 🏃', jump:'팀원 모두 줄 안으로! 그리고 점프 🪢', dash:'왼쪽·오른쪽! 길을 벗어나지 마요 🏃‍♂️', bak:'동그라미에 맞춰 콩주머니를 던져요 🎊',
+  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', tug:'다 같이 연타! 밧줄을 우리 팀 쪽으로 🪢', balloon:'누를수록 커져요! 터지면 탈락 🎈', updown:'숫자를 맞혀요! 힌트는 업·다운뿐 🔼', relay:'내 차례가 오면 연타! 150번이면 바톤터치 🏃', jump:'팀원 모두 줄 안으로! 그리고 점프 🪢', dash:'왼쪽·오른쪽! 길을 벗어나지 마요 🏃‍♂️', bak:'동그라미에 맞춰 콩주머니를 던져요 🎊', rps:'이기세요? 지세요? 지시대로 내요! ✌️', bomb:'지시한 선을 끊어서 폭탄 시간을 벌어요! 💣', typing:'문장을 똑같이 빨리 따라 쳐요! ⌨️',
   nunchi:'번호를 혼자 외치면 세이프! 겹치면 탈락 👀', balance:'폰을 평평하게! 구슬을 가운데 원 안에 ⚖️', hurdle:'다음 칸이 평지면 달려, 허들이면 점프! 틀리면 넘어져요 🏃‍♂️' };
 
 let room = null, cfg = null, es = null, offset = 0;
@@ -673,11 +689,17 @@ function renderIntro() {
   $('#introInfo').innerHTML = `<span>⏱ ${g.time}</span><span>🏆 ${g.win}</span>` +
     (team && g.teamNote !== null ? `<span>👥 ${g.teamNote || '팀 점수 = 팀원 기록의 평균' + (g.team ? ' (' + g.team + ')' : '')}</span>` : '');
   $('#introExtra').innerHTML = introExtraHTML();
+  $('#introExtra').onclick = e => { const b = e.target.closest('.tyCat'); if (b) host('typecat', { cat: b.dataset.cat }); };
   const online = players.filter(p => p.online).length;
   $('#introReady').textContent = `참가자 ${online}명의 폰에도 같은 설명이 나오고 있어요 · 준비되면 시작을 눌러주세요`;
   $('#introBack').textContent = t ? '대회 중단' : '다른 게임 고르기';
 }
 function introExtraHTML() {
+  if (st.game === 'typing' && window.TYPING) {                   // 타자왕: 문장 종류 고르기
+    const cur = (st.typing && st.typing.cat) || 'proverb', N = TYPING.TYPE_NAMES;
+    return `<div class="tyPick">${TYPING.TYPE_ORDER.map(k => `<button class="tyCat ${k === cur ? 'on' : ''}" data-cat="${k}">${N[k].e} ${N[k].n}</button>`).join('')}</div>
+      <div class="dim" style="font-size:1.9vh">문장 종류를 골라주세요 · 고른 종류에서 3문장이 나와요</div>`;
+  }
   if (st.game === 'relay' && st.relay && st.relay.roster) {       // 팀별 달리는 순서 (팀장이 폰에서 바꿔요)
     return `<div class="iro-wrap">${st.relay.roster.filter(T => T.order.length).map(T => `<div class="iro" style="--c:${T.c}"><b>${T.e} ${esc(T.n)}</b>` +
       T.order.map((x, k) => `<div>${k + 1}. ${av(x, 2.6)}${esc(x.name)}${k === T.order.length - 1 ? ' 🏁' : ''}</div>`).join('') + `</div>`).join('')}</div>
@@ -758,6 +780,8 @@ function teamBars(list) {
       else if (st.type === 'count') { v = mem.reduce((a, p) => a + p.score, 0) / n; txt = `평균 ${v.toFixed(1)}${st.unit}`; }
       else if (st.type === 'nunchi') { const ok = mem.filter(p => p.ncall).length; v = ok / n; pct = v * 100; txt = `세이프 ${ok} / ${n}명`; }
       else if (st.type === 'hold') { v = mem.reduce((a, p) => a + p.score, 0) / n / 1000; txt = `평균 ${v.toFixed(1)}초`; }
+      else if (st.type === 'bomb') { const al = mem.filter(p => !p.dead).length; v = mem.reduce((a, p) => a + (p.score || 0), 0) / n; txt = `평균 ${v.toFixed(1)}개 · 💣 ${al}/${n}명 해체 중`; }
+      else if (st.type === 'typing') { v = mem.reduce((a, p) => a + tyPct(p), 0) / n; pct = v; const dn = mem.filter(p => p.finishedAt != null).length; txt = `평균 ${Math.round(v)}%${dn ? ` · ⌨️ ${dn}/${n}명 완성` : ''}`; }
       else if (st.type === 'race') {
         const done = mem.filter(p => p.finishedAt != null).length;
         v = mem.reduce((a, p) => a + Math.min(st.goal, p.score || 0), 0) / n; pct = v / st.goal * 100;
@@ -770,7 +794,7 @@ function teamBars(list) {
     return { t, v, pct, txt, n };
   }).sort((a, b) => b.v - a.v);
   const max = Math.max(1e-9, ...rows.map(x => x.v));
-  const rel = st.type === 'count' || st.type === 'hold' || st.type === 'balloon';
+  const rel = st.type === 'count' || st.type === 'hold' || st.type === 'balloon' || st.type === 'bomb';
   return `<div class="rows tbars ${rows.length > 6 ? 'many' : ''}">${rows.map(({ t, v, pct, txt, n }, i) => `
     <div class="row"><div class="nm"><span class="trk">${n ? i + 1 : '-'}</span>${t.e} ${esc(t.n)} <span class="dim">${n}명</span></div>
       <div class="track"><div class="fill" style="width:${rel ? v / max * 100 : pct}%;background:${t.c}"></div></div>
@@ -932,6 +956,31 @@ function dashRows(list) {
     <div class="bchips">${alive.map(chip).join('')}${out.map(chip).join('')}</div></div>`;
 }
 
+// ---------------- 폭탄 해체 ----------------
+function bombRows(list) {
+  const s = [...list].sort((a, b) => (!!a.dead - !!b.dead) || (b.score || 0) - (a.score || 0));
+  const alive = list.filter(p => !p.dead).length;
+  const chip = p => `<div class="bchip ${p.dead ? 'boom' : ''}" style="--c:${p.dead ? '#ff6b6b' : '#ffb03b'}">${av(p, 3)} <b>${esc(p.name)}</b> ${p.dead ? '💥' : '✂️'} ${p.score || 0}개</div>`;
+  return `<div class="bwrap ${list.length <= 12 ? 'few' : list.length <= 30 ? 'mid' : ''}"><div class="bcount">💣 아직 해체 중 <b>${alive}</b> / ${list.length}명</div>
+    <div class="bchips">${s.map(chip).join('')}</div></div>`;
+}
+// ---------------- 타자왕 ----------------
+function tyPct(p) {
+  const L = (st.typing && st.typing.lines) || []; if (!L.length) return 0;
+  if (p.finishedAt != null) return 100;
+  const total = L.reduce((a, x) => a + x.t.length, 0), d = Math.min(L.length, p.tdone || 0);
+  const got = L.slice(0, d).reduce((a, x) => a + x.t.length, 0) + Math.min((p.score || 0) % 1000, d < L.length ? L[d].t.length : 0);
+  return Math.min(100, got / total * 100);
+}
+function typingRows(list) {
+  const L = (st.typing && st.typing.lines) || [];
+  const shown = [...list].sort((a, b) => (a.finishedAt ?? 9e12) - (b.finishedAt ?? 9e12) || tyPct(b) - tyPct(a)).slice(0, 12);
+  return `<div class="tyLines">${L.map((x, k) => `<div>${k + 1}. <b>${esc(x.t)}</b>${x.ref ? ` <small>(${esc(x.ref)})</small>` : ''}</div>`).join('')}</div>
+    <div class="rows">${shown.map((p, i) => `<div class="row"><div class="nm">${i + 1}. ${esc(p.name)} ${av(p, 5)}</div>
+      <div class="track"><div class="fill" style="width:${tyPct(p).toFixed(1)}%;background:${p.hex || 'var(--accent)'}"></div></div>
+      <div class="val">${p.finishedAt != null ? `⌨️ ${(p.finishedAt / 1000).toFixed(1)}초` : `${p.tdone || 0}/${L.length}`}</div></div>`).join('')}</div>`;
+}
+
 // ---------------- 박 터트리기 (팀별 박) ----------------
 let hBak = null;
 function bakHost(m) {
@@ -967,6 +1016,8 @@ function renderArena(reset) {
   if (st.game === 'bak') { bakHost(); return; }
   if (st.game === 'jump') { jumpHost(); return; }
   if (st.game === 'dash') { arena.innerHTML = dashRows(list); return; }
+  if (st.game === 'bomb' && !team) { arena.innerHTML = bombRows(list); return; }
+  if (st.game === 'typing' && !team) { arena.innerHTML = typingRows(list); return; }
   const gust = gustNow() ? '<div class="gustban">🌬️ 바람이 불어요! 버티세요!</div>' : '';
   if (team) {                                   // 팀전: 개인 대신 팀 막대
     if (st.game === 'balance') { arena.innerHTML = gust + teamBars(list); return; }
@@ -1144,18 +1195,33 @@ try { tourSel = JSON.parse(localStorage.getItem('pg_tour_games') || 'null'); } c
 if (!Array.isArray(tourSel) || !tourSel.length) tourSel = Object.keys(GAME_INFO);
 function openTourModal() {
   tourSel = tourSel.filter(gameOk);
-  $('#tmGames').innerHTML = Object.entries(GAME_INFO).filter(([k]) => gameOk(k)).map(([k, [ic, n]]) =>
-    `<button class="tg ${tourSel.includes(k) ? 'on' : ''}" data-g="${k}"><span class="ic">${ic}</span>${n}</button>`).join('');
+  const items = Object.entries(GAME_INFO).filter(([k]) => gameOk(k));
+  const btn = ([k, [ic, n]]) => `<button class="tg ${tourSel.includes(k) ? 'on' : ''}" data-g="${k}"><span class="ic">${ic}</span>${n}</button>`;
+  const box = $('#tmGames'), team = room && room.mode === 'team';
+  box.classList.toggle('split', team);
+  if (team) {                                    // 팀전: 팀 게임 / 개인 게임 나눠서 보여주기
+    const tg = items.filter(([k]) => TEAM_ONLY.includes(k)), solo = items.filter(([k]) => !TEAM_ONLY.includes(k));
+    box.innerHTML = `<div class="tmGroup"><div class="tmHead">👥 팀 게임 <small>팀원이 다 함께 겨뤄요</small></div><div class="tmGrid">${tg.map(btn).join('')}</div></div>
+      <div class="tmGroup"><div class="tmHead">🙋 개인 게임 <small>각자 하고, 팀원 기록을 모아 팀 점수</small></div><div class="tmGrid">${solo.map(btn).join('')}</div></div>`;
+  } else box.innerHTML = items.map(btn).join('');
   updTm(); $('#tourModal').classList.add('on');
 }
-function updTm() { $('#tmStart').textContent = `🏆 ${tourSel.length}종목으로 대회 시작`; $('#tmStart').disabled = !tourSel.length; }
+const allTourGames = () => Object.keys(GAME_INFO).filter(gameOk);
+function updTm() {
+  $('#tmStart').textContent = `🏆 ${tourSel.length}종목으로 대회 시작`; $('#tmStart').disabled = !tourSel.length;
+  $('#tmAll').textContent = allTourGames().every(k => tourSel.includes(k)) ? '전체 해제' : '전체 선택';   // 다 골라져 있으면 한 번 더 눌러 모두 해제
+}
 $('#tmGames').onclick = e => {
   const b = e.target.closest('.tg'); if (!b) return;
   const g = b.dataset.g;
   tourSel = tourSel.includes(g) ? tourSel.filter(x => x !== g) : Object.keys(GAME_INFO).filter(x => x === g || tourSel.includes(x));
   b.classList.toggle('on', tourSel.includes(g)); updTm();
 };
-$('#tmAll').onclick = () => { tourSel = Object.keys(GAME_INFO).filter(gameOk); openTourModal(); };
+$('#tmAll').onclick = () => {
+  const all = allTourGames();
+  tourSel = all.every(k => tourSel.includes(k)) ? [] : all;     // 전체 선택 ↔ 전체 해제
+  openTourModal();
+};
 $('#tmCancel').onclick = () => $('#tourModal').classList.remove('on');
 let tourRandom = localStorage.getItem('pg_tour_random') === '1';
 function updRandom() { $('#tmRandom').classList.toggle('on', tourRandom); $('#tmRandomTxt').textContent = tourRandom ? '켜짐' : '꺼짐';

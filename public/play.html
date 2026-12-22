@@ -13,6 +13,7 @@
 <script src="/games.js"></script>
 <script src="/fx.js"></script>
 <script src="/teamgames.js"></script>
+<script src="/typing.js"></script>
 <style>
   :root { --bg:#12101f; --card:#1e1a33; --line:#2e2850; --text:#f4f1ff; --dim:#9a93c0; --accent:#ffd23f; --me:#ffd23f; }
   * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }   /* 두 번 톡 확대 막기 (게임 영역은 아래에서 none) */
@@ -336,6 +337,65 @@
   #net { position:fixed; top:0; left:0; right:0; padding:8px; padding-top:max(8px, env(safe-area-inset-top)); background:#ff4d6d; color:#fff;
          font-size:14px; font-weight:700; text-align:center; z-index:9; display:none; }
   #net.on { display:block; }
+
+  /* ---------------- 가위바위보 (지시대로) ---------------- */
+  #rps { justify-content:flex-start; padding-top:max(64px, calc(env(safe-area-inset-top) + 54px)); gap:12px; }
+  #rpTop { font-size:18px; font-weight:900; color:var(--dim); }
+  #rpTop b { color:var(--accent); font-size:24px; }
+  #rpCard { width:100%; max-width:420px; flex:0 0 30%; min-height:170px; border-radius:22px; background:#173a31; border:3px solid #ffffff14;
+            display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; transition:background .15s; }
+  #rpCard.ok { background:#1f6b4f; } #rpCard.bad { background:#6b1f2e; animation:rpShake .3s; }
+  @keyframes rpShake { 25% { transform:translateX(-10px); } 75% { transform:translateX(10px); } }
+  #rpHand { font-size:min(22vw, 96px); line-height:1; font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
+  #rpHand.pop { animation:rpPop .22s; } @keyframes rpPop { from { transform:scale(.6); opacity:.3; } }
+  #rpCmd { font-size:30px; font-weight:900; letter-spacing:-1px; }
+  #rpCmd.win { color:#2ee59d; } #rpCmd.lose { color:#ff6b8a; }
+  #rpBtns { width:100%; max-width:420px; flex:1; display:grid; grid-template-columns:repeat(3,1fr); gap:10px; min-height:0; }
+  #rpBtns button { border:2px solid #ffffff1a; border-radius:18px; background:#262340; color:#fff; font:inherit; font-size:18px; font-weight:900;
+                   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; touch-action:manipulation; }
+  #rpBtns button i { font-style:normal; font-size:min(12vw, 52px); font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
+  #rpBtns button:active { transform:scale(.96); background:#34305a; }
+  #rpBtns.locked button { opacity:.4; }
+
+  /* ---------------- 폭탄 해체 ---------------- */
+  #bomb { justify-content:flex-start; padding-top:max(60px, calc(env(safe-area-inset-top) + 50px)); gap:10px; touch-action:none; }
+  #bmBadge { background:var(--accent); color:#1a1300; font-weight:900; font-size:15px; padding:4px 14px; border-radius:999px; }
+  #bmHead { display:flex; align-items:center; gap:14px; }
+  #bmBomb { font-size:52px; position:relative; line-height:1; font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
+  #bmBomb::after { content:'✨'; position:absolute; right:-6px; top:-10px; font-size:24px; animation:bmFuse .25s infinite alternate; }
+  @keyframes bmFuse { to { transform:scale(1.35) rotate(20deg); opacity:.6; } }
+  #bmTime { font-family:'Courier New', ui-monospace, monospace; font-weight:900; font-size:46px; color:#ff4d4d; background:#1a0b10; border:2px solid #ff4d4d55;
+            border-radius:12px; padding:2px 18px; min-width:150px; text-shadow:0 0 12px #ff4d4d; }
+  #bmBarW { width:100%; max-width:420px; height:8px; border-radius:99px; background:#ffffff1a; overflow:hidden; }
+  #bmBar { height:100%; width:100%; background:linear-gradient(90deg,#ff4d4d,#ffb03b); border-radius:99px; }
+  #bmCmd { font-size:26px; font-weight:900; letter-spacing:-.5px; min-height:1.3em; }
+  #bmWires { width:100%; max-width:460px; flex:1; display:flex; flex-direction:column; justify-content:space-around; min-height:0; padding:6px 0 10px; }
+  .wire { position:relative; height:64px; display:flex; align-items:center; cursor:pointer; }
+  .wire .cap { width:18px; height:30px; border-radius:6px; background:#8b8b96; box-shadow:inset 0 -4px 0 #0005; flex:none; z-index:1; }
+  .wire .half { flex:1; height:10px; background:var(--wc); box-shadow:0 0 12px var(--wc); transition:transform .35s cubic-bezier(.3,1.6,.5,1); }
+  .wire .half.l { border-radius:5px 0 0 5px; transform-origin:left center; } .wire .half.r { border-radius:0 5px 5px 0; transform-origin:right center; }
+  .wire.cut .half.l { transform:rotate(14deg) scaleX(.94); } .wire.cut .half.r { transform:rotate(-14deg) scaleX(.94); }
+  .wire .spark { position:absolute; top:50%; font-size:34px; transform:translate(-50%,-50%); pointer-events:none; animation:bmSpark .45s forwards; }
+  @keyframes bmSpark { from { transform:translate(-50%,-50%) scale(.4); } 40% { transform:translate(-50%,-50%) scale(1.4); } to { transform:translate(-50%,-50%) scale(1); opacity:0; } }
+  #bmWires.new .wire { animation:bmIn .22s; } @keyframes bmIn { from { opacity:0; transform:translateY(8px); } }
+  #bomb.bad { animation:rpShake .3s; } #bomb.bad #bmWires { filter:drop-shadow(0 0 18px #ff4d4d); }
+  #bmBoom { position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:radial-gradient(circle,#ffb03b,#b3203d 55%,#1a0b10);
+            font-size:28px; font-weight:900; z-index:4; }
+  #bmBoom.on { display:flex; animation:bmBoom .5s; } @keyframes bmBoom { from { transform:scale(1.3); opacity:0; } }
+  #bmBoom .big { font-size:110px; line-height:1; }
+
+  /* ---------------- 타자왕 ---------------- */
+  #typing { justify-content:flex-start; padding-top:max(64px, calc(env(safe-area-inset-top) + 54px)); gap:12px; }
+  #tyProg { display:flex; gap:8px; }
+  #tyProg i { width:34px; height:8px; border-radius:99px; background:#ffffff22; } #tyProg i.done { background:#2ee59d; } #tyProg i.now { background:var(--accent); }
+  #tyCard { width:100%; max-width:440px; background:var(--card); border:2px solid var(--line); border-radius:18px; padding:16px 14px; }
+  #tyText { font-size:22px; font-weight:800; line-height:1.5; word-break:keep-all; color:#ffffffaa; -webkit-user-select:none; user-select:none; }
+  #tyText .ok { color:#2ee59d; } #tyText .bad { color:#ff6b6b; text-decoration:underline wavy; } #tyText .cur { border-bottom:3px solid var(--accent); color:#fff; }
+  #tyRef { color:var(--dim); font-size:14px; margin-top:6px; }
+  #tyIn { max-width:440px; text-align:left; font-size:20px; }
+  #tyIn.bad { border-color:#ff6b6b; }
+  #tyMsg { font-size:18px; font-weight:900; min-height:1.3em; }
+  #tyMsg.ok { color:#2ee59d; }
 </style>
 </head>
 <body>
@@ -535,6 +595,35 @@
   <div id="cLock">❌ 땡!<small style="font-size:18px">1초 쉬기</small></div>
 </section>
 
+<section id="rps" class="view">
+  <div class="timer"></div>
+  <div id="rpTop">성공 <b id="rpScore">0</b>개</div>
+  <div id="rpCard"><div id="rpHand">✊</div><div id="rpCmd">준비…</div></div>
+  <div id="rpBtns">
+    <button data-c="s"><i>✌️</i>가위</button>
+    <button data-c="r"><i>✊</i>바위</button>
+    <button data-c="p"><i>✋</i>보</button>
+  </div>
+</section>
+
+<section id="bomb" class="view">
+  <div class="timer"></div>
+  <div id="bmBadge">0개 해체</div>
+  <div id="bmHead"><div id="bmBomb">💣</div><div id="bmTime">5.0</div></div>
+  <div id="bmBarW"><div id="bmBar"></div></div>
+  <div id="bmCmd">준비…</div>
+  <div id="bmWires"></div>
+  <div id="bmBoom"><div class="big">💥</div><div>펑! 폭탄이 터졌어요</div><div id="bmBoomSub" style="font-size:20px"></div></div>
+</section>
+
+<section id="typing" class="view">
+  <div class="timer"></div>
+  <div id="tyProg"></div>
+  <div id="tyCard"><div id="tyText"></div><div id="tyRef"></div></div>
+  <input id="tyIn" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="여기를 눌러 똑같이 입력하세요">
+  <div id="tyMsg"></div>
+</section>
+
 <section id="tensec" class="view">
   <div class="dim title" style="font-size:20px">10.00초라고 생각될 때 멈추세요!</div>
   <div id="tsTime">0.00</div>
@@ -610,15 +699,15 @@ let react = { phase:'wait', t0:0, sent:false };
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타! 👆', reaction:'초록색이 되면 터치! ⚡',
   rub:'손가락을 대고 좌우로 문질러! 👉👈', color:'글자 말고 네모 색깔을 골라! 🎨', tensec:'속으로 10초를 세고 멈춰! ⏱️', gauge:'꾹 누르면 올라가고, 떼면 내려가요! 📊',
   numbers:'1 → 16, 그다음 16 → 1! 🔢', hurdle:'평지는 달려! 허들은 점프! 🏃‍♂️',
-  tug:'다 같이 연타! 밧줄을 당겨요 🪢', balloon:'누르면 커져요! 터지면 탈락 🎈', updown:'1~100 숫자를 맞혀요! 🔼', relay:'내 차례가 오면 연타! 🏃', jump:'다 같이 들어가서 점프! 🪢', dash:'왼쪽·오른쪽으로 길을 따라가요! 🏃‍♂️', bak:'동그라미에 맞춰 던져요! 🎊', nunchi:'번호를 혼자 외치면 세이프! 👀', balance:'폰을 평평하게! ⚖️' };
+  tug:'다 같이 연타! 밧줄을 당겨요 🪢', balloon:'누르면 커져요! 터지면 탈락 🎈', updown:'1~100 숫자를 맞혀요! 🔼', relay:'내 차례가 오면 연타! 🏃', jump:'다 같이 들어가서 점프! 🪢', dash:'왼쪽·오른쪽으로 길을 따라가요! 🏃‍♂️', bak:'동그라미에 맞춰 던져요! 🎊', rps:'지시대로 이기거나 져요! ✌️', bomb:'지시한 선을 끊어요! 💣', typing:'문장을 똑같이 빨리 쳐요! ⌨️', nunchi:'번호를 혼자 외치면 세이프! 👀', balance:'폰을 평평하게! ⚖️' };
 const VIEW = { shake:'shake', tap:'tap', reaction:'reaction', rub:'rub', color:'colorgame', tensec:'tensec', gauge:'gauge', numbers:'numbers', hurdle:'hurdle',
-  tug:'tug', balloon:'balloon', nunchi:'nunchi', balance:'balance', updown:'updown', relay:'relay', bak:'bak', jump:'jump', dash:'dash' };
+  tug:'tug', balloon:'balloon', nunchi:'nunchi', balance:'balance', updown:'updown', relay:'relay', bak:'bak', jump:'jump', dash:'dash', rps:'rps', bomb:'bomb', typing:'typing' };
 const pidKey = () => 'pg_pid_' + code;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function show(id) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
-  $('#meTag').classList.toggle('on', !!me && ['countdown', 'shake', 'tap', 'reaction', 'rub', 'colorgame', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'relay', 'bak', 'jump', 'dash'].includes(id));
+  $('#meTag').classList.toggle('on', !!me && ['countdown', 'shake', 'tap', 'reaction', 'rub', 'colorgame', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'relay', 'bak', 'jump', 'dash', 'rps', 'bomb', 'typing'].includes(id));
   $('#muteBtn').hidden = !['wait', 'result', 'final', 'intro'].includes(id);   // 게임 중에는 실수로 눌리지 않게 숨김
   if (id === 'join') refreshTaken();
 }
@@ -955,6 +1044,9 @@ function onState(s) {
     if (st.game === 'bak') { show('bak'); bakView(); }
     if (st.game === 'jump') { show('jump'); jumpView(); }
     if (st.game === 'dash') { show('dash'); dashStart(); }
+    if (st.game === 'rps') { show('rps'); rpUi(false); if (serverNow() < st.startAt) setTimeout(() => playing('rps') && rpUi(true), st.startAt - serverNow() + 30); }
+    if (st.game === 'bomb') { show('bomb'); bmStart(); }
+    if (st.game === 'typing') { show('typing'); typingStart(); }
     if (st.game === 'nunchi') { if (st.nunchi) nunchiUpdate(st.nunchi, true); else nunchiUi(); show('nunchi'); }
     if (st.game === 'balance') { balanceUi(true); show('balance'); }
     return;
@@ -992,7 +1084,8 @@ function showIntro() {
   $('#iHow').innerHTML = g.how.map((h, i) => `<div><b>${i + 1}</b><span>${h}</span></div>`).join('');
   $('#iInfo').innerHTML = `<span>⏱ ${g.time}</span><span>🏆 ${g.win}</span>` +
     (me && me.team != null && g.teamNote !== null ? `<span>👥 ${g.teamNote || '팀 점수 = 팀원 기록의 평균' + (g.team ? ' (' + g.team + ')' : '')}</span>` : '') +
-    (st.game === 'bak' && st.bak && me && me.team != null ? `<span>🎯 우리 팀이 다 같이 <b>${st.bak.targets[me.team]}번</b> 맞히면 박이 열려요</span>` : '');
+    (st.game === 'bak' && st.bak && me && me.team != null ? `<span>🎯 우리 팀이 다 같이 <b>${st.bak.targets[me.team]}번</b> 맞히면 박이 열려요</span>` : '') +
+    (st.game === 'typing' && st.typing && window.TYPING ? `<span>📚 문장 종류: <b>${TYPING.TYPE_NAMES[st.typing.cat].e} ${TYPING.TYPE_NAMES[st.typing.cat].n}</b></span>` : '');
   relayOrderUi();
   // 흔들기는 미리 센서 확인 (아이폰은 여기서 허용 버튼)
   const shake = st.game === 'shake' || st.game === 'balance';
@@ -1189,6 +1282,9 @@ function resetNewGames(s) {
   Object.assign(jr, { view: null, team: null, last: 0, mine: [], results: [] });
   Object.assign(ds, { dir: 1, x: 0.5, dead: false, ms: 0, sent: -1, sentDead: false, lastT: null, road: null });
   Object.assign(bk, { scene: null, team: null, lastThrow: 0, gone: 0, phase: Math.random(), opened: false, hits: 0 });
+  Object.assign(rp, { list: null, seed: null, idx: 0, lockUntil: 0, last: 0 }); $('#rpBtns').classList.remove('locked');
+  Object.assign(bm, { seed: null, dead: false, done: false, busy: false }); $('#bmBoom').classList.remove('on');
+  Object.assign(ty, { key: null, lines: [], done: 0, chars: 0, at: null, sent: '', clearAfter: false, finished: false }); $('#tyIn').value = ''; $('#tyIn').disabled = false; $('#tyMsg').textContent = '';
   $('#uPad').classList.remove('locked'); $('#uPad .ok').textContent = '확인';
   Object.assign(nn, { k: 1, sent: null, log: [], safe: 0, out: 0, left: 0 });
   Object.assign(bal, { x: 0, y: 0, vx: 0, vy: 0, hold: 0, sent: -1, last: 0, gust: null, touch: null, wasIn: false });
@@ -1399,6 +1495,195 @@ $('#jrBtn').addEventListener('pointerdown', async e => {
   jr.view && jr.view.jump(t); vibrate(25); SND.fx.step && SND.fx.step(0.5);
   post('/api/input', { r:code, pid:me.id, kind:'jump', t }, 5000).catch(() => {});
 });
+
+// ---------------- 가위바위보: 지시대로 이기기/지기 ----------------
+const RP = { r: { e: '✊', n: '바위', beats: 's' }, s: { e: '✌️', n: '가위', beats: 'p' }, p: { e: '✋', n: '보', beats: 'r' } };
+const rp = { list: null, seed: null, idx: 0, lockUntil: 0, last: 0 };
+function rpBuild(seed) {                                   // 모두 같은 순서로 문제가 나와요
+  const r = seededRandom((seed ^ 0x5bd1e995) >>> 0), out = [];
+  for (let i = 0; i < 400; i++) {
+    let h, w;
+    do { h = 'rsp'[Math.floor(r() * 3)]; w = r() < 0.5 ? 'win' : 'lose'; } while (out.length && out[out.length - 1].h === h && out[out.length - 1].w === w);
+    out.push({ h, w });
+  }
+  return out;
+}
+function rpUi(pop) {
+  if (rp.seed !== st.seed || !rp.list) { rp.seed = st.seed; rp.list = rpBuild(st.seed || 1); rp.idx = localCount; }
+  const q = rp.list[rp.idx % rp.list.length], ready = serverNow() >= st.startAt;
+  $('#rpScore').textContent = localCount;
+  $('#rpHand').textContent = ready ? RP[q.h].e : '❔';
+  $('#rpCmd').textContent = ready ? (q.w === 'win' ? '이기세요!' : '지세요!') : '준비…';
+  $('#rpCmd').className = ready ? q.w : '';
+  if (pop) { const h = $('#rpHand'); h.classList.remove('pop'); void h.offsetWidth; h.classList.add('pop'); }
+}
+$('#rpBtns').addEventListener('pointerdown', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  e.preventDefault();
+  if (!playing('rps') || timeLeft() <= 0 || serverNow() < st.startAt) return;
+  const now = performance.now();
+  if (now < rp.lockUntil || now - rp.last < 120) return;
+  rp.last = now;
+  const q = rp.list[rp.idx % rp.list.length], c = b.dataset.c;
+  const ok = q.w === 'win' ? RP[c].beats === q.h : RP[q.h].beats === c;     // 이기세요: 내가 이겨야 · 지세요: 내가 져야
+  const card = $('#rpCard');
+  card.classList.remove('ok', 'bad'); void card.offsetWidth;
+  if (ok) {
+    addCount(); rp.idx++; card.classList.add('ok'); vibrate(20); SND.fx.correct && SND.fx.correct();
+    setTimeout(() => card.classList.remove('ok'), 160); rpUi(true);
+  } else {                                                    // 틀리면 0.7초 동안 못 눌러요
+    card.classList.add('bad'); rp.lockUntil = now + 700; $('#rpBtns').classList.add('locked');
+    vibrate([60, 40, 60]); SND.fx.wrong && SND.fx.wrong();
+    post('/api/input', { r:code, pid:me.id, kind:'miss' }, 5000).catch(() => {});
+    setTimeout(() => { card.classList.remove('bad'); $('#rpBtns').classList.remove('locked'); rp.idx++; rpUi(true); }, 700);
+  }
+});
+
+// ---------------- 폭탄 해체: 지시한 선을 끊어서 시간 벌기 ----------------
+const BM_COLORS = [['빨간', '#ff4d4d'], ['파란', '#3b82f6'], ['초록', '#22c55e'], ['노란', '#facc15'], ['흰', '#f1f5f9'], ['보라', '#a855f7']];
+const BM = { start: 5000, cap: 6000, wrong: 1500 };
+const bm = { seed: null, r: null, cuts: 0, left: BM.start, lastT: null, dead: false, done: false, ms: 0, sent: -1, sentDead: false, wires: [], target: 0, busy: false, raf: 0 };
+const bmBonus = () => Math.max(700, 2000 - bm.cuts * 60);                   // 끊을수록 늘어나는 시간이 줄어요
+const bmDrain = t => 1 + t / 40;                                            // 시간이 지날수록 폭탄 시계가 빨라져요 (60초엔 2.5배)
+function bmRound() {
+  const r = bm.r, n = bm.cuts < 8 ? 4 : 5;
+  const cols = BM_COLORS.map(x => [r(), x]).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]);
+  const k = Math.floor(r() * n), kind = r();
+  let cmd;
+  if (kind < 0.4) cmd = `${cols[k][0]} 선을 끊으세요!`;
+  else if (kind < 0.7) cmd = `위에서 ${k + 1}번째 선!`;
+  else cmd = `밑에서 ${n - k}번째 선!`;
+  bm.wires = cols; bm.target = k;
+  $('#bmCmd').textContent = cmd;
+  const box = $('#bmWires');
+  box.innerHTML = cols.map((c, i) => `<div class="wire" data-i="${i}" style="--wc:${c[1]}"><i class="cap"></i><i class="half l"></i><i class="half r"></i><i class="cap"></i></div>`).join('');
+  box.classList.remove('new'); void box.offsetWidth; box.classList.add('new');
+}
+function bmStart() {
+  if (bm.seed !== st.seed) {
+    Object.assign(bm, { seed: st.seed, r: seededRandom((st.seed ^ 0x27d4eb2f) >>> 0), cuts: 0, left: BM.start, lastT: null, dead: false, done: false, ms: 0, sent: -1, sentDead: false, busy: false });
+    $('#bmBoom').classList.remove('on'); bmRound();
+  }
+  bmUi();
+  if (!bm.raf) bm.raf = requestAnimationFrame(bmFrame);
+}
+function bmUi() {
+  $('#bmBadge').textContent = `${bm.cuts}개 해체`;
+  $('#bmTime').textContent = (Math.max(0, bm.left) / 1000).toFixed(1);
+  $('#bmBar').style.width = Math.max(0, Math.min(100, bm.left / BM.cap * 100)) + '%';
+}
+function bmFrame() {
+  if (!$('#bomb').classList.contains('on')) { bm.raf = 0; return; }
+  bm.raf = requestAnimationFrame(bmFrame);
+  const now = serverNow();
+  if (!playing('bomb') || bm.dead || bm.done || now < st.startAt) { bm.lastT = null; if (now < st.startAt) $('#bmCmd').textContent = '준비…'; return; }
+  if (timeLeft() <= 0) { bm.done = true; $('#bmCmd').textContent = '✅ 끝까지 버텼어요!'; SND.fx.finish && SND.fx.finish(); return; }
+  const t = (now - st.startAt) / 1000, dt = bm.lastT == null ? 0 : Math.min(100, now - bm.lastT);
+  bm.lastT = now; bm.ms = now - st.startAt;
+  bm.left -= dt * bmDrain(t);
+  if (bm.left <= 0) bmBoom();
+  bmUi();
+}
+function bmBoom() {
+  bm.left = 0; bm.dead = true; bm.ms = serverNow() - st.startAt;
+  $('#bmBoomSub').textContent = `${bm.cuts}개 해체 · ${(bm.ms / 1000).toFixed(1)}초 버팀`;
+  $('#bmBoom').classList.add('on'); $('#bmCmd').textContent = '';
+  vibrate([300, 80, 500]); SND.fx.pop && SND.fx.pop(); SND.fx.clash && SND.fx.clash();
+  flush();
+}
+$('#bmWires').addEventListener('pointerdown', e => {
+  const w = e.target.closest('.wire'); if (!w) return;
+  e.preventDefault();
+  if (!playing('bomb') || bm.dead || bm.done || bm.busy || serverNow() < st.startAt) return;
+  bm.busy = true;
+  const i = +w.dataset.i, rect = w.getBoundingClientRect();
+  w.classList.add('cut');                                   // 선이 싹둑 끊어지는 효과
+  const sp = document.createElement('i'); sp.className = 'spark'; sp.textContent = i === bm.target ? '✂️' : '⚡';
+  sp.style.left = '50%'; w.appendChild(sp);
+  if (i === bm.target) {
+    bm.cuts++; bm.left = Math.min(BM.cap, bm.left + bmBonus());
+    vibrate(25); SND.fx.clear && SND.fx.clear();
+  } else {                                                  // 틀린 선: 시간이 확 줄어요
+    bm.left -= BM.wrong; vibrate([80, 40, 80]); SND.fx.wrong && SND.fx.wrong();
+    const b = $('#bomb'); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); setTimeout(() => b.classList.remove('bad'), 320);
+    if (bm.left <= 0) { bmBoom(); bm.busy = false; return; }
+  }
+  bmUi();
+  setTimeout(() => { bm.busy = false; if (!bm.dead && !bm.done) bmRound(); }, 350);   // 끊어지는 모습을 잠깐 보여주고 다음 문제
+});
+
+// ---------------- 타자왕: 주어진 문장 3개를 빨리 따라 치기 ----------------
+const ty = { key: null, lines: [], done: 0, chars: 0, at: null, sent: '', clearAfter: false, finished: false };
+const TY_PUNCT = /[.,!?;:'"“”‘’·…~\-]/;
+// 친 글자와 문장을 앞에서부터 비교: 문장부호는 안 쳐도 되고, 대소문자·여러 칸 띄어쓰기는 상관없어요
+function tyMatch(target, typed) {
+  const T = target, V = typed.replace(/\s+/g, ' ').replace(/^ /, '').toLowerCase();
+  let i = 0, j = 0;
+  while (i < T.length && j < V.length) {
+    const a = T[i].toLowerCase(), b = V[j];
+    if (a === b) { i++; j++; continue; }
+    if (TY_PUNCT.test(a)) { i++; continue; }                // 문장부호는 건너뜀
+    if (TY_PUNCT.test(b)) { j++; continue; }
+    if (b === ' ' && a !== ' ' && j === V.length - 1) { j++; continue; }   // 끝에 친 띄어쓰기
+    break;
+  }
+  while (i < T.length && TY_PUNCT.test(T[i]) && j >= V.length) i++;      // 남은 끝 문장부호
+  return { i, j, all: j >= V.length, len: V.length, complete: i >= T.length && j >= V.length };
+}
+function tyRender(m) {
+  const L = ty.lines[ty.done]; if (!L) return;
+  const T = L.t, e = esc;
+  let html;
+  if (!m) html = `<span class="cur">${e(T[0] || '')}</span>${e(T.slice(1))}`;
+  else {
+    const bad = !m.all && m.len - m.j > 1;                   // 마지막 글자는 아직 조합 중일 수 있어서 빨갛게 하지 않아요
+    html = `<span class="ok">${e(T.slice(0, m.i))}</span>` + (m.i < T.length ? `<span class="${bad ? 'bad' : 'cur'}">${e(T[m.i])}</span>${e(T.slice(m.i + 1))}` : '');
+  }
+  $('#tyText').innerHTML = html;
+  $('#tyRef').textContent = L.ref ? `— ${L.ref}` : '';
+  $('#tyProg').innerHTML = ty.lines.map((_, k) => `<i class="${k < ty.done ? 'done' : k === ty.done ? 'now' : ''}"></i>`).join('');
+}
+function typingStart() {
+  const T = st.typing; if (!T || !T.lines) return;
+  const key = st.seed + ':' + T.lines.map(x => x.t).join('|');
+  if (ty.key !== key) {
+    Object.assign(ty, { key, lines: T.lines, done: 0, chars: 0, at: null, sent: '', clearAfter: false, finished: false });
+    $('#tyIn').value = ''; $('#tyIn').disabled = false; $('#tyMsg').textContent = ''; $('#tyMsg').className = '';
+  }
+  if (ty.finished) { $('#tyIn').disabled = true; return; }
+  tyRender(null);
+}
+function tyInput() {
+  const inp = $('#tyIn');
+  if (!playing('typing') || ty.finished || serverNow() < st.startAt || timeLeft() <= 0) return;
+  if (ty.clearAfter) {                                       // 바로 전 문장에서 남은 조합 글자 지우기
+    ty.clearAfter = false; inp.value = ''; tyRender(null); return;
+  }
+  const L = ty.lines[ty.done]; if (!L) return;
+  const m = tyMatch(L.t, inp.value);
+  ty.chars = m.all ? m.i : Math.max(0, m.i);
+  inp.classList.toggle('bad', !m.all && m.len - m.j > 1);
+  if (m.complete && inp.value.trim()) {                      // 한 문장 완성!
+    ty.done++; ty.chars = 0; vibrate(30); SND.fx.correct && SND.fx.correct();
+    if (ty.done >= ty.lines.length) {
+      ty.finished = true; ty.at = Math.round(serverNow() - st.startAt);
+      $('#tyMsg').textContent = `🎉 완성! ${(ty.at / 1000).toFixed(1)}초`; $('#tyMsg').className = 'ok';
+      inp.value = ''; inp.disabled = true; inp.blur(); SND.fx.finish && SND.fx.finish();
+      $('#tyProg').innerHTML = ty.lines.map(() => '<i class="done"></i>').join('');
+      $('#tyText').innerHTML = '<span class="ok">모든 문장을 다 쳤어요!</span>'; $('#tyRef').textContent = '';
+      flush(); return;
+    }
+    $('#tyMsg').textContent = `✅ ${ty.done}문장 완성! 다음 문장`; $('#tyMsg').className = 'ok';
+    inp.value = ''; ty.clearAfter = false;
+    setTimeout(() => { if (inp.value && tyMatch(ty.lines[ty.done - 1].t.slice(-1), inp.value).complete) inp.value = ''; }, 0);
+    tyRender(null); return;
+  }
+  tyRender(inp.value ? m : null);
+}
+$('#tyIn').addEventListener('input', tyInput);
+$('#tyIn').addEventListener('compositionend', () => setTimeout(tyInput, 0));
+$('#tyIn').addEventListener('paste', e => e.preventDefault());       // 붙여넣기 금지
+$('#tyIn').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
 
 // ---------------- 달려달려: 다가오는 길을 따라 왼쪽/오른쪽 (멈출 수 없어요) ----------------
 const ds = { dir: 1, x: 0.5, dead: false, ms: 0, sent: -1, sentDead: false, lastT: null, road: null, raf: 0, sand: null };
@@ -1980,6 +2265,19 @@ async function flush() {
     const b = { r:code, pid:me.id, kind:'run', ms: Math.round(ds.ms), dead: ds.dead }; sending = true;
     try { await post('/api/input', b, 5000); ds.sent = b.ms; if (b.dead) ds.sentDead = true; } catch (_) {}
     sending = false; return;
+  }
+  if (!sending && me && playing('bomb') && (bm.cuts !== bm.sent || (bm.dead && !bm.sentDead))) {   // 폭탄 해체: 끊은 선 수 (터지면 바로)
+    const b = { r:code, pid:me.id, kind:'bomb', n: bm.cuts, dead: bm.dead, ms: Math.round(bm.ms) }; sending = true;
+    try { await post('/api/input', b, 5000); bm.sent = b.n; if (b.dead) bm.sentDead = true; } catch (_) {}
+    sending = false; return;
+  }
+  if (!sending && me && playing('typing')) {                                 // 타자왕: 끝낸 문장 수 + 지금 문장 진행
+    const key = ty.done + ':' + ty.chars + ':' + (ty.at || '');
+    if (key !== ty.sent && ty.lines.length) {
+      sending = true;
+      try { await post('/api/input', { r:code, pid:me.id, kind:'type', done: ty.done, chars: ty.chars, at: ty.at }, 5000); ty.sent = key; } catch (_) {}
+      sending = false; return;
+    }
   }
   if (!sending && me && playing('relay') && rl.pending > 0) {               // 이어달리기: 내 구간 연타
     const n = rl.pending; rl.pending = 0; sending = true;
