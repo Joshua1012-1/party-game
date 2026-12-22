@@ -36,11 +36,13 @@ const GAMES = {
   hurdle:   { name: '허들 달리기',     type: 'race', duration: 40000, maxPerSec: 12, goal: 50, unit: '칸' },     // 천국의 계단처럼 50칸: 평지=달려, 허들=점프
   relay:    { name: '이어달리기',      type: 'relay', duration: 0, maxPerSec: 14, leg: 150, lastLeg: 200, teamOnly: true },   // 팀전 전용: 한 명당 150번(마지막 주자 200번) 누르면 바톤터치
   bak:      { name: '박 터트리기',     type: 'bak', duration: 90000, teamOnly: true, per: 10, cool: 260 },                  // 팀전 전용: 팀원 1명당 10번 맞히면 박이 열림 (인원이 달라도 공평)
+  three:    { name: '2인3각',          type: 'three', duration: 0, teamOnly: true, per: 24, win: 350, minGap: 160, stun: 700 },   // 팀전 전용: 2명씩 짝 → 왼쪽=오른발, 오른쪽=왼발 같이 눌러야 한 걸음 · 짝끼리 이어달리기
   jump:     { name: '단체줄넘기',      type: 'jump', duration: 60000, teamOnly: true, enterMax: 0 },      // 팀전 전용: 모두 줄 안에서 시작 → 점프! 점점 빨라짐, 많이 넘은 팀 승리
   dash:     { name: '달려달려',        type: 'survive', duration: 60000 },                                  // 다가오는 길을 벗어나지 않고 오래 버티기
   rps:      { name: '가위바위보',      type: 'count', duration: 30000, maxPerSec: 4, unit: '번 성공', tieMiss: true },   // 지시대로 이기기/지기 · 많이 성공한 사람 (같으면 덜 틀린 사람)
   bomb:     { name: '폭탄 해체',       type: 'bomb', duration: 60000, maxPerSec: 5 },                       // 지시한 선을 끊어 시간 벌기 · 터지면 끝 · 많이 끊은 사람
   typing:   { name: '타자왕',          type: 'typing', duration: 120000, lines: 3 },                         // 주어진 문장 3개를 가장 빨리 따라 치기
+  catch:    { name: '잡아잡아',        type: 'catch', duration: 0, rounds: 10 },                            // 떨어지는 자 잡기 · 모두 같은 단계를 동시에 · 갈수록 자가 짧아짐
   tug:      { name: '줄다리기',        type: 'count', duration: 20000, maxPerSec: 20, unit: '번', teamOnly: true },  // 팀전 전용: 팀원 연타 평균으로 당김 (3팀 이상은 사방 줄다리기)
   balloon:  { name: '풍선 불기',       type: 'balloon', duration: 15000, maxPerSec: 14, unit: '번' },
   updown:   { name: '업다운',          type: 'race', duration: 45000, goal: 100, lock: 2000 },
@@ -48,8 +50,21 @@ const GAMES = {
   balance:  { name: '균형 잡기',       type: 'hold', duration: 30000 },
 };
 const TEST_SCALE = Math.min(1, Math.max(0.05, Number(process.env.TEST_SCALE) || 1));   // 테스트할 때만 게임 시간을 줄임 (평소엔 1)
-const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'dash', 'rps', 'bomb', 'typing', 'relay', 'bak', 'jump'];
-const { TYPE_CATS, TYPE_ORDER } = require('./public/typing.js');   // 타자왕 문장 (성경 구절·속담·격언·영어 속담)
+const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'dash', 'rps', 'bomb', 'typing', 'catch', 'relay', 'three', 'bak', 'jump'];
+const { TYPE_CATS, TYPE_ORDER } = require('./public/typing.js');
+// 잡아잡아: 자가 떨어지는 모습 (폰과 서버가 같은 계산) — 거리는 '놀이 상자 높이' 단위, 시간은 초
+const CK = { G: 2.2, Y0: 0.32, YF: 0.82, SLACK: 0.03, LEN: [0.30, 0.24, 0.19, 0.15, 0.12, 0.095, 0.075, 0.06, 0.048, 0.038] };
+const ckWin = L => { const D = CK.YF - CK.Y0; return [Math.sqrt(2 * D / CK.G), Math.sqrt(2 * (D + L) / CK.G) + CK.SLACK]; };   // [자 끝이 손가락에 닿는 때, 자 위쪽이 지나가는 때(+화면 지연 여유)]
+function makeCatchRounds(n) {           // 모두 같은 순서: 단계 시작 → (매달려 있다가) 떨어짐 → 결과 → 다음 단계
+  const out = []; let t = 0;
+  for (let k = 0; k < n; k++) {
+    const L = CK.LEN[Math.min(k, CK.LEN.length - 1)], hang = 900 + Math.floor(Math.random() * 1700);
+    const drop = t + hang, end = drop + Math.round(ckWin(L)[1] * 1000) + 450;
+    out.push({ at: t, drop, end, L });
+    t = end + 1100;
+  }
+  return out;
+}   // 타자왕 문장 (성경 구절·속담·격언·영어 속담)
 // 타자왕: 고른 종류에서 겹치지 않게 3문장 (섞어서 = 여러 종류에서)
 function pickTypeLines(cat, n) {
   const pool = cat === 'mix' ? Object.values(TYPE_CATS).flatMap(c => c.list) : (TYPE_CATS[cat] || TYPE_CATS.proverb).list;
@@ -89,7 +104,8 @@ const scoreList = room => [...room.players.values()].filter(p => p.inGame)
   .map(p => ({ id: p.id, score: p.score, finishedAt: p.finishedAt, reaction: p.reaction, falseStart: p.falseStart, stopped: p.stopMs != null,
     trip: p.tripAt && Date.now() - p.tripAt < 1500 ? 1 : 0, trips: p.trips || 0,
     cur: p.cur || 0, pops: p.pops || 0, bdone: p.bdone || 0, ncall: p.ncall || null, nout: p.nout || null, popped: !!p.popped, dead: !!p.dead,
-    lo: p.ud ? p.ud.lo : null, hi: p.ud ? p.ud.hi : null, tries: p.ud ? p.ud.hist.length : 0, miss: p.miss || 0, tdone: p.tdone || 0, surv: p.surv || 0 }));
+    lo: p.ud ? p.ud.lo : null, hi: p.ud ? p.ud.hi : null, tries: p.ud ? p.ud.hist.length : 0, miss: p.miss || 0, tdone: p.tdone || 0, surv: p.surv || 0,
+    ck: p.ck && p.ck.length ? p.ck.map(x => x ? (x.ok ? 1 : 0) : null) : null }));
 
 // 참가자가 많을수록 폰이 기록을 덜 자주 보내게 해서 서버 부담을 줄인다 (100명 기준 약 1/2.5)
 function flushMsFor(room) {
@@ -111,6 +127,51 @@ function teamsInfo(room) {
       leader: lead ? lead.id : null, leaderName: lead ? lead.name : null };
   });
 }
+// ---------------- 2인3각: 2명씩 짝 (들어온 순서) · 홀수면 마지막 사람은 첫 사람과 한 번 더 · 혼자면 두 버튼 다 ----------------
+function threePairsOf(room, i) {
+  const mem = relayMembers(room, i).map(p => p.id), out = [];
+  for (let k = 0; k < mem.length; k += 2) out.push([mem[k], mem[k + 1] || (mem.length > 1 ? mem[0] : mem[k])]);
+  return out;
+}
+const pairKey = pr => pr[0] + '|' + pr[1];
+function threeRoster(room) {             // 화면에 그릴 팀별 짝 명단 (트랙의 '주자' = 짝)
+  if (room.mode !== 'team') return null;
+  const src = room.three ? room.three.teams : TEAMS.slice(0, room.teamCount).map((_, i) => ({ i, pairs: threePairsOf(room, i) }));
+  const who = id => { const p = room.players.get(id); return p ? { id, name: p.name, ...look(p) } : { id, name: '?', animal: -1, hex: '#888' }; };
+  return src.map(T => ({ i: T.i, n: teamName(room, T.i), c: TEAMS[T.i].c, e: TEAMS[T.i].e, legs: T.legs || null,
+    order: T.pairs.map(pr => { const a = who(pr[0]), b = who(pr[1]);
+      return { id: pairKey(pr), name: pr[0] === pr[1] ? a.name : `${a.name}·${b.name}`, animal: a.animal, hex: a.hex, a, b }; }) }));
+}
+function threeInfo(room) {               // 자주 보내는 것: [팀, 몇번째 짝, 이번 구간 걸음, 합계, 도착, 왼쪽 누른 시각, 오른쪽 누른 시각, 넘어짐 끝나는 시각, 넘어진 사람]
+  return { t: room.three.teams.map(T => [T.i, T.idx, T.taps, T.sum, T.fin, T.pend.L, T.pend.R, T.stun, T.trip || null]) };
+}
+function threeTick(room) {
+  if (room.state !== 'playing' || room.game !== 'three' || !room.three) return;
+  const now = Date.now(), H = room.three;
+  let rosterChanged = false;
+  for (const T of H.teams) {             // 짝 중 한 명이 나가면 남은 사람이 혼자(두 버튼) · 둘 다 나가면 다음 짝이 이어서
+    if (T.fin != null) continue;
+    const pr = T.pairs[T.idx], gone = id => { const q = room.players.get(id); return !q || leftGame(q); };
+    const ga = gone(pr[0]), gb = gone(pr[1]);
+    if (!ga && !gb) continue;
+    if (ga !== gb) { const keep = ga ? pr[1] : pr[0]; T.pairs[T.idx] = [keep, keep]; }
+    else {
+      const left = T.legs[T.idx] - T.taps;
+      if (T.idx + 1 < T.pairs.length) { T.legs[T.idx] = T.taps; T.legs[T.idx + 1] += left; T.idx++; }
+      else {
+        const any = [...room.players.values()].find(q => q.team === T.i && q.inGame && !leftGame(q));
+        if (!any) continue;                // 팀 전원이 나감 → 그대로 멈춤
+        T.legs[T.idx] = T.taps; T.pairs.push([any.id, any.id]); T.legs.push(left); T.idx++;
+      }
+      T.taps = 0; T.legStart = now;
+    }
+    T.pend = { L: null, R: null }; rosterChanged = true; H.dirty = true;
+  }
+  if (rosterChanged) toAll(room, 'state', stateMsg(room));
+  if ((H.dirty && now - (H.sentAt || 0) >= 100) || now - (H.sentAt || 0) > 1500) { H.dirty = false; H.sentAt = now; toAll(room, 'three', threeInfo(room)); }
+  later(room, 100, () => threeTick(room));
+}
+
 // ---------------- 이어달리기: 팀별 달리는 순서 ----------------
 function relayMembersAny(room, i) { return [...room.players.values()].some(p => p.team === i && p.inGame); }
 function relayMembers(room, i) {         // 순서를 정할 수 있는 팀원 (접속 중인 사람)
@@ -264,8 +325,10 @@ function stateMsg(room) {
     flushMs: flushMsFor(room), tour: tourInfo(room), mode: room.mode, teams: teamsInfo(room),
     jr: room.game === 'jump' && room.jr ? { t: room.jr.teams.map(T => jrInfo(room, T, true)) } : null,
     relay: room.game === 'relay' && room.mode === 'team' ? { roster: relayRoster(room), info: room.relay ? relayInfo(room) : null } : null,
+    three: room.game === 'three' && room.mode === 'team' ? { roster: threeRoster(room), info: room.three ? threeInfo(room) : null, win: GAMES.three.win } : null,
     bak: room.game === 'bak' && room.mode === 'team' ? { per: GAMES.bak.per, targets: bakTargets(room), info: room.bak ? bakInfo(room) : null } : null,
     typing: room.game === 'typing' ? { cat: room.typeCat || 'proverb', lines: room.state === 'intro' ? null : room.typeLines || null } : null,
+    catch: room.game === 'catch' && room.ckRounds ? { ...CK, rounds: room.ckRounds } : null,
   };
 }
 const youMsg = p => ({ id: p.id, name: p.name, ...look(p), inGame: p.inGame, score: p.score, finishedAt: p.finishedAt,
@@ -331,10 +394,12 @@ function startGame(room, gameId) {
     udSecret: 1 + Math.floor(Math.random() * 100),   // 업다운: 모두 같은 숫자 (서버만 앎)
     game: gameId, state: 'countdown', results: null, teamResults: null, goAt: null, endingSoon: false, zones, hurdles,
     seed: Math.floor(Math.random() * 2 ** 31),       // 색깔 맞추기: 모두 같은 문제를 풀도록 같은 번호를 나눠줌
-    startAt: now + COUNTDOWN_MS, endAt: null, relay: null, bak: null,
+    startAt: now + COUNTDOWN_MS, endAt: null, relay: null, bak: null, three: null,
     typeLines: gameId === 'typing' ? pickTypeLines(room.typeCat || 'proverb', g.lines) : null,
+    ckRounds: gameId === 'catch' ? makeCatchRounds(g.rounds) : null,
   });
   let dur = g.duration * TEST_SCALE;
+  if (gameId === 'catch') dur = room.ckRounds[room.ckRounds.length - 1].end + 1500;   // 마지막 단계까지
   if (gameId === 'relay') {               // 팀별 순서대로, 한 명당 150번 (마지막 주자 200번)
     const teams = TEAMS.slice(0, room.teamCount).map((_, i) => {
       const order = relayOrder(room, i);
@@ -350,6 +415,15 @@ function startGame(room, gameId) {
     room.jr = { teams: TEAMS.slice(0, room.teamCount).map((_, i) => ({ i, st: 'run', inside: new Set(), ids: [], ropeStart: null, prevG: 0, nextG: 0,
       count: 0, streak: 0, best: 0, fail: null })), dirty: true };
   }
+  if (gameId === 'three') {               // 2인3각: 모든 팀이 같은 거리 (짝이 적은 팀은 짝마다 조금 더 멀리)
+    const pairsBy = TEAMS.slice(0, room.teamCount).map((_, i) => ({ i, pairs: threePairsOf(room, i) })).filter(x => x.pairs.length);
+    const total = g.per * Math.max(1, ...pairsBy.map(x => x.pairs.length));
+    room.three = { dirty: true, teams: pairsBy.map(({ i, pairs }) => {
+      const n = pairs.length, legs = pairs.map((_, k) => Math.floor(total / n) + (k < total % n ? 1 : 0));
+      return { i, pairs, legs, idx: 0, taps: 0, sum: 0, fin: null, legStart: room.startAt, legTimes: {}, pend: { L: null, R: null }, stun: 0, lastStep: 0, trip: null };
+    }) };
+    dur = Math.min(300000, Math.max(60000, Math.ceil(total / 1.5) * 1000 + 20000));   // 1초에 1.5걸음쯤 + 여유
+  }
   if (gameId === 'bak') {
     room.bak = { throws: [],
       teams: TEAMS.slice(0, room.teamCount).map((_, i) => ({ i, hits: 0, miss: 0, open: null })) };
@@ -357,7 +431,7 @@ function startGame(room, gameId) {
   room.endAt = dur ? room.startAt + dur : null;
   for (const p of room.players.values()) {
     Object.assign(p, { score: 0, finishedAt: null, claimAt: null, reaction: null, falseStart: false, stopMs: null, tripAt: 0, trips: 0,
-      cur: 0, pops: 0, bdone: 0, pumps: 0, ncall: null, nout: null, popped: false, dead: false, taps: 0, miss: 0, lastThrow: 0, jt: [], jv: null, tdone: 0, surv: 0, inGame: isActive(p),
+      cur: 0, pops: 0, bdone: 0, pumps: 0, ncall: null, nout: null, popped: false, dead: false, taps: 0, miss: 0, lastThrow: 0, jt: [], jv: null, tdone: 0, surv: 0, ck: [], ckReact: 0, inGame: isActive(p),
       ud: gameId === 'updown' ? { secret: room.udSecret, lo: 1, hi: 100, hist: [], lockUntil: 0 } : null });
     if (p.conn) sse(p.conn, 'you', youMsg(p));
   }
@@ -377,6 +451,7 @@ function startGame(room, gameId) {
       later(room, (room.endAt - room.startAt) + GRACE_MS, () => endGame(room));
       if (gameId === 'tug') tugTick(room);
       if (gameId === 'relay') { for (const T of room.relay.teams) T.legStart = Date.now(); relayTick(room); }
+      if (gameId === 'three') { for (const T of room.three.teams) T.legStart = Date.now(); threeTick(room); }
       if (gameId === 'bak') bakTick(room);
       if (gameId === 'jump') {
         for (const T of room.jr.teams) {          // 모두 줄 안에 들어간 채로 시작 → 바로 줄을 돌려요
@@ -449,6 +524,7 @@ function rankKey(g, p) {
     case 'hold': case 'survive': return -p.score;
     case 'bomb': return -(p.score * 1e7 + (p.dead ? Math.min(p.surv || 0, 8e6) : 9e6));     // 많이 끊은 순 → 같으면 끝까지 버틴 사람 → 오래 버틴 사람
     case 'typing': return p.finishedAt != null ? p.finishedAt : 1e9 - p.score;
+    case 'catch': return -p.score * 1e6 + (p.ckReact || 0);                              // 많이 잡은 순 → 같으면 빨리 잡은 사람
     case 'balloon': return p.popped ? 1e9 : -p.score;                 // 터지면 탈락 (살아남은 사람 다음)
     case 'nunchi': return p.ncall ? p.ncall : 9000;     // 세이프(작은 번호부터) / 같은 번호를 외친 사람·끝까지 못 외친 사람은 모두 꼴찌
     case 'race': return p.finishedAt != null ? p.finishedAt : 1e9 - p.score;
@@ -463,6 +539,7 @@ function label(g, p) {
     case 'count': return `${p.score}${g.unit}` + (g.tieMiss ? ` · 틀림 ${p.miss || 0}번` : '');
     case 'bomb': return p.dead ? `💥 ${p.score}개 해체 · ${((p.surv || 0) / 1000).toFixed(1)}초에 펑!` : `✅ ${p.score}개 해체 · 끝까지 버팀`;
     case 'typing': return p.finishedAt != null ? `⌨️ ${(p.finishedAt / 1000).toFixed(1)}초에 완성` : `${p.tdone || 0} / ${g.lines}문장까지`;
+    case 'catch': { const best = (p.ck || []).reduce((m, x, k) => x && x.ok ? k + 1 : m, 0); return `🖐️ ${p.score} / ${g.rounds}번 잡음` + (best ? ` · 최고 ${best}단계` : ''); }
     case 'hold': return `${(p.score / 1000).toFixed(1)}초 유지`;
     case 'survive': return p.dead ? `💥 ${(p.score / 1000).toFixed(1)}초에 길을 벗어남` : `🏁 ${(p.score / 1000).toFixed(1)}초 끝까지 달림`;
     case 'balloon': return p.popped ? `💥 탈락 (${p.cur}번째에 펑)` : `🎈 ${p.score}번 불고 생존`;
@@ -488,7 +565,7 @@ function noRecord(g, p) {
     case 'nunchi': return !p.ncall;
     case 'balloon': return p.popped || p.score === 0;
     case 'race': return p.finishedAt == null && p.score === 0;
-    case 'relay': case 'bak': case 'jump': return false;          // 팀 게임: 팀 순위대로 점수
+    case 'relay': case 'bak': case 'jump': case 'three': return false;          // 팀 게임: 팀 순위대로 점수
     default: return p.score === 0;
   }
 }
@@ -498,7 +575,7 @@ function teamValue(g, p) {
     case 'count': return p.score;
     case 'balloon': return p.popped ? 0 : p.score;
     case 'hold': case 'survive': return p.score / 1000;
-    case 'bomb': return p.score;
+    case 'bomb': case 'catch': return p.score;
     case 'typing': return p.finishedAt != null ? p.finishedAt / 1000 : g.duration / 1000 + (g.lines - (p.tdone || 0)) * 20;   // 못 끝낸 사람: 남은 문장만큼 벌점
     case 'nunchi': return p.ncall ? 1 : 0;
     case 'race': return p.finishedAt != null ? p.finishedAt / 1000 : Math.min(60, (g.duration / 1000) * g.goal / Math.max(p.score, 1));
@@ -514,6 +591,7 @@ function teamLabel(g, v) {
     case 'hold': return `평균 ${v.toFixed(1)}초 유지`;
     case 'survive': return `평균 ${v.toFixed(1)}초 달림`;
     case 'bomb': return `평균 ${v.toFixed(1)}개 해체`;
+    case 'catch': return `평균 ${v.toFixed(1)}번 잡음`;
     case 'typing': return `평균 ${v.toFixed(1)}초`;
     case 'balloon': return `평균 ${v.toFixed(1)}번 (터지면 0)`;
     case 'nunchi': return `성공 ${Math.round(v * 100)}%`;
@@ -539,6 +617,7 @@ function endGame(room) {
   room.state = 'result';
   const g = GAMES[room.game];
   if (g.type === 'relay' || g.type === 'bak' || g.type === 'jump') { teamGameResults(room, g); return; }
+  if (g.type === 'three') { threeResults(room, g); return; }
   const sorted = [...room.players.values()].filter(p => p.inGame).sort((a, b) => rankKey(g, a) - rankKey(g, b));
   room.results = withRanks(sorted, p => rankKey(g, p)).map(({ x: p, rank }) =>
     ({ id: p.id, name: p.name, ...look(p), rank, score: p.score, label: label(g, p) }));
@@ -556,6 +635,38 @@ function endGame(room) {
     }).filter(Boolean).sort((a, b) => lowerBetter(g) ? a.avg - b.avg : b.avg - a.avg);
     room.teamResults = withRanks(teams, t => t.avg).map(({ x, rank }) => ({ ...x, rank }));
   }
+  if (room.tour) addTourPoints(room, sorted);
+  toHost(room, 'scores', scoreList(room));
+  toAll(room, 'state', stateMsg(room));
+}
+
+// 2인3각: 팀 순위 = 도착 시간 (못 들어오면 간 거리) · 개인 = 팀 순위 → 우리 짝 구간 기록
+function threeResults(room, g) {
+  const H = room.three, tot = T => T.legs.reduce((a, b) => a + b, 0) || 1;
+  const val = T => T.fin != null ? T.fin : 1e9 - T.sum / tot(T) * 1e6;
+  const ranked = withRanks([...H.teams].sort((a, b) => val(a) - val(b)), val);
+  const trank = new Map(ranked.map(({ x, rank }) => [x.i, rank]));
+  const legOf = p => { const T = H.teams.find(x => x.i === p.team); if (!T) return null;
+    const k = T.pairs.findIndex(pr => pr.includes(p.id)); return k < 0 ? null : { T, k, lt: T.legTimes[k] }; };
+  const pval = p => { const L = legOf(p); return L && L.lt != null ? L.lt / Math.max(1, L.T.legs[L.k]) : 1e6 - p.score; };
+  const plabel = p => {
+    const L = legOf(p); if (!L) return '차례가 안 왔어요';
+    const pr = L.T.pairs[L.k], mate = room.players.get(pr[0] === p.id ? pr[1] : pr[0]);
+    const with_ = mate && mate.id !== p.id ? ` · 짝 ${mate.name}` : ' · 혼자 달림';
+    if (L.lt != null) return `${L.k + 1}조 구간 ${(L.lt / 1000).toFixed(1)}초${with_}`;
+    if (leftGame(p)) return '중간에 나갔어요';
+    return (p.score ? `${p.score}걸음 (달리는 중)` : '차례가 안 왔어요') + with_;
+  };
+  const sorted = [...room.players.values()].filter(p => p.inGame)
+    .sort((a, b) => (trank.get(a.team) ?? 99) - (trank.get(b.team) ?? 99) || pval(a) - pval(b));
+  room.results = withRanks(sorted, p => (trank.get(p.team) ?? 99) * 1e9 + pval(p)).map(({ x: p, rank }) =>
+    ({ id: p.id, name: p.name, ...look(p), rank, score: p.score, label: plabel(p) }));
+  room.teamResults = ranked.map(({ x: T, rank }) => {
+    const mem = sorted.filter(p => p.team === T.i), best = [...mem].sort((a, b) => pval(a) - pval(b))[0];
+    return { i: T.i, n: teamName(room, T.i), c: TEAMS[T.i].c, e: TEAMS[T.i].e, avg: val(T), rank, members: mem.length,
+      label: T.fin != null ? `${(T.fin / 1000).toFixed(2)}초 완주` : `${Math.round(T.sum / tot(T) * 100)}% 지점 (${T.idx + 1}조)`,
+      mvp: best ? { name: best.name, animal: best.animal, hex: best.hex, label: plabel(best) } : null };
+  });
   if (room.tour) addTourPoints(room, sorted);
   toHost(room, 'scores', scoreList(room));
   toAll(room, 'state', stateMsg(room));
@@ -702,6 +813,27 @@ function handleInput(room, p, body) {
   const now = Date.now();
   const g = GAMES[room.game];
 
+  if (g.type === 'three') {               // 2인3각: 짝 두 사람이 0.35초 안에 같이 눌러야 한 걸음 · 혼자 연달아 누르면 엇박자로 넘어짐
+    const H = room.three, T = H && H.teams.find(x => x.i === p.team);
+    if (!T || T.fin != null || body.kind !== 'leg' || now < room.startAt) return;
+    const pr = T.pairs[T.idx]; if (!pr.includes(p.id)) return;
+    const side = pr[0] === pr[1] ? (body.side === 'R' ? 'R' : 'L') : pr[0] === p.id ? 'L' : 'R', other = side === 'L' ? 'R' : 'L';
+    const t = Math.max(now - 800, Math.min(now + 150, Number(body.t) || now));   // 폰에서 누른 시각 (인터넷 지연 차이를 줄여요)
+    if (now < T.stun) return;
+    if (T.pend[side] != null && t - T.pend[side] < g.win && T.pend[other] == null) {   // 짝을 안 기다리고 또 누름 → 엇박자! 넘어짐
+      T.stun = now + g.stun; T.pend = { L: null, R: null }; T.trip = { id: p.id, at: now }; p.trips = (p.trips || 0) + 1; H.dirty = true; return;
+    }
+    if (T.pend[other] != null && Math.abs(t - T.pend[other]) <= g.win && now - T.lastStep >= g.minGap) {   // 같이 눌렀다 → 한 걸음!
+      T.taps++; T.sum++; T.lastStep = now; T.pend = { L: null, R: null };
+      for (const id of new Set(pr)) { const q = room.players.get(id); if (q) q.score++; }
+      if (T.taps >= T.legs[T.idx]) {        // 다음 짝에게 바통
+        T.legTimes[T.idx] = now - T.legStart; T.idx++; T.taps = 0; T.legStart = now;
+        if (T.idx >= T.pairs.length) { T.fin = now - room.startAt; if (H.teams.every(x => x.fin != null)) endSoon(room, 2000); }
+      }
+    } else T.pend[side] = t;
+    H.dirty = true;
+    return;
+  }
   if (g.type === 'relay') {               // 지금 달리는 주자만 셀 수 있음
     const T = room.relay && room.relay.teams.find(x => x.i === p.team);
     if (!T || T.fin != null || T.order[T.idx] !== p.id || body.kind !== 'relay') return;
@@ -808,6 +940,18 @@ function handleInput(room, p, body) {
       const allDone = [...room.players.values()].every(q => !q.inGame || !isActive(q) || q.finishedAt != null);
       if (allDone) endSoon(room, 1500);
     }
+    room.dirty = true;
+    return;
+  }
+  if (g.type === 'catch') {             // 잡아잡아: 잡은 시각을 받아서 서버가 같은 계산으로 판정 (단계마다 한 번만)
+    const k = Math.floor(Number(body.k)), R = room.ckRounds && room.ckRounds[k], t = Number(body.t);
+    if (body.kind !== 'catch' || !R || !Number.isFinite(t) || (p.ck[k] !== undefined && p.ck[k] !== null)) return;
+    const rel = now - room.startAt;
+    if (rel < R.at - 300 || rel > R.end + 1000) return;                   // 지난 단계·아직 안 온 단계
+    const tt = Math.max(t, room.startAt + R.at), sec = (Math.min(tt, now + 200) - room.startAt - R.drop) / 1000;   // 떨어지기 시작한 뒤 몇 초에 잡았나
+    const [t1, t2] = ckWin(R.L), ok = sec >= t1 && sec <= t2;
+    p.ck[k] = { ok, sec };
+    if (ok) { p.score++; p.ckReact = (p.ckReact || 0) + Math.round((sec - t1) * 1000); }
     room.dirty = true;
     return;
   }
