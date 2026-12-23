@@ -535,6 +535,8 @@ function rankKey(g, p) {
   }
   return 0;
 }
+// 같은 순위로 칠 기록 (잡아잡아: 잡은 횟수가 같으면 공동 순위 · 같은 점수)
+function tieKey(g, p) { return g.type === 'catch' ? -p.score : rankKey(g, p); }
 // 결과 표시 문구
 function label(g, p) {
   switch (g.type) {
@@ -621,7 +623,7 @@ function endGame(room) {
   if (g.type === 'relay' || g.type === 'bak' || g.type === 'jump') { teamGameResults(room, g); return; }
   if (g.type === 'three') { threeResults(room, g); return; }
   const sorted = [...room.players.values()].filter(p => p.inGame).sort((a, b) => rankKey(g, a) - rankKey(g, b));
-  room.results = withRanks(sorted, p => rankKey(g, p)).map(({ x: p, rank }) =>
+  room.results = withRanks(sorted, p => tieKey(g, p)).map(({ x: p, rank }) =>
     ({ id: p.id, name: p.name, ...look(p), rank, score: p.score, label: label(g, p) }));
 
   // 팀전: 팀원 기록의 평균으로 팀 순위
@@ -788,7 +790,9 @@ function addTourPoints(room, sorted) {
 }
 function rankStandings(map) {
   const list = [...map.values()].sort((a, b) => b.total - a.total);
-  return withRanks(list, e => e.total).map(({ x, rank }) => ({ ...x, rank }));
+  // 최종 순위: 같은 점수는 공동 순위, 다음 점수는 바로 다음 순위 (예: 1위, 공동 2위 2명, 3위) → 시상대 3위가 비지 않아요
+  let prev = null, rank = 0;
+  return list.map(x => { if (x.total !== prev) { rank++; prev = x.total; } return { ...x, rank }; });
 }
 function tourInfo(room) {
   const t = room.tour;
@@ -957,9 +961,9 @@ function handleInput(room, p, body) {
   if (g.type === 'catch') {             // 잡아잡아: 잡은 시각을 받아서 서버가 같은 계산으로 판정 (단계마다 한 번만)
     const k = Math.floor(Number(body.k)), R = room.ckRounds && room.ckRounds[k], t = Number(body.t);
     if (body.kind !== 'catch' || !R || !Number.isFinite(t) || (p.ck[k] !== undefined && p.ck[k] !== null)) return;
-    const rel = now - room.startAt;
-    if (rel < R.at - 300 || rel > R.end + 1000) return;                   // 지난 단계·아직 안 온 단계
-    const tt = Math.max(t, room.startAt + R.at), sec = (Math.min(tt, now + 200) - room.startAt - R.drop) / 1000;   // 떨어지기 시작한 뒤 몇 초에 눌렀나
+    // 누른 시각(t)은 폰이 보낸 서버 기준 시각 · 인터넷이 느리면 늦게 도착하니 4초까지는 기다려 줘요 (미래 시각은 안 됨)
+    if (t > now + 500 || t < now - 4000 || t < room.startAt + R.at - 300) return;
+    const sec = (Math.min(t, now + 500) - room.startAt - R.drop) / 1000;   // 떨어지기 시작한 뒤 몇 초에 눌렀나
     const [t1, t2] = ckWin(R.L), ok = sec >= t1 && sec <= t2;
     p.ck[k] = { ok, sec };
     if (ok) { p.score++; p.ckReact = (p.ckReact || 0) + Math.max(0, Math.round((sec - t1) * 1000)); }
@@ -1325,7 +1329,8 @@ const server = http.createServer(async (req, res) => {
       pl.lastSeen = Date.now();
       handleInput(room, pl, b);
       const extra = room.game === 'nunchi' ? { late: pl.late || null, ncall: pl.ncall || null, nout: pl.nout || null }
-        : room.game === 'updown' ? { reply: pl.reply || null } : {};
+        : room.game === 'updown' ? { reply: pl.reply || null }
+        : room.game === 'catch' && b.kind === 'catch' && pl.ck ? { ck: pl.ck[Math.floor(Number(b.k))] || null } : {};
       pl.late = null; pl.reply = null;
       return json(res, 200, { ok: true, score: pl.score, finished: pl.finishedAt != null, ...extra });
     }
