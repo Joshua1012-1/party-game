@@ -27,6 +27,9 @@
     jump: { icon: '🪢', name: '단체줄넘기', time: '60초', win: '줄을 가장 많이 넘은 팀이 승리',
       how: ['팀원 모두 줄 안에 들어가요', '줄이 발밑에 오면 점프!', '한 명이라도 걸리면 다시 시작'],
       teamNote: '팀원 모두 넘어야 1번 · 팀이 넘은 횟수로 순위' },
+    kart: { icon: '🏎️', name: '카트 레이스', time: '최대 2분', win: '먼저 결승선에 들어온 팀이 승리',
+      how: ['팀장은 🏎️ 카트를 운전해요 (◀ ▶)', '팀원은 화면을 연타해 부스터 충전!', '🚀 부스터로 결승선까지 슝~'],
+      teamNote: '팀 기록 = 카트가 결승선에 들어온 시간' },
     dash: { icon: '🏃‍♂️', name: '달려달려', time: '60초', win: '길을 벗어나지 않고 가장 오래 달린 사람이 1등',
       how: ['왼쪽·오른쪽을 눌러 방향을 바꿔요', '다가오는 길을 따라가요', '길 밖으로 나가면 끝!'] },
     bak: { icon: '🎊', name: '박 터트리기', time: '90초', win: '박을 먼저 여는 팀이 승리',
@@ -55,6 +58,7 @@
   // 설명 화면 그림: 게임마다 실제 게임 화면에 누르는 곳(👆)을 표시한 그림
   const GAME_PIC = {};
   for (const g of Object.keys(GAME_TEXT)) GAME_PIC[g] = `<img src="/howto/${g}.jpg" alt="${GAME_TEXT[g].name} 게임 화면">`;   // 실제 게임 화면 + 누르는 곳
+  GAME_PIC.kart = `<img class="wide" src="/howto/kart.jpg" alt="카트 레이스: 왼쪽 팀장 폰은 운전, 오른쪽 팀원 폰은 연타">`;
   GAME_PIC.hurdle = `<img src="/hurdle_howto.jpg" alt="허들 달리기 화면: 왼쪽 파란 버튼 = 점프 (허들이 오면), 오른쪽 초록 버튼 = 달려 (평지에서)">`;
   root.GAME_PIC = GAME_PIC;
   root.GAME_TEXT = GAME_TEXT;

@@ -401,6 +401,7 @@
 
   /* ---------------- 타자왕 ---------------- */
   #typing { justify-content:flex-start; padding-top:max(64px, calc(env(safe-area-inset-top) + 54px)); gap:12px; }
+  #iPic img.wide { width:min(88vw, 360px); }
   #iPic svg, #iPic img { width:min(46vw, 190px); height:auto; display:block; margin:0 auto; border-radius:14px; border:2px solid #ffffff22; }
   #iInfo:empty { display:none; }
   #iPic:empty { display:none; }
@@ -454,6 +455,37 @@
   #ckTip { color:var(--dim); font-size:15px; min-height:1.2em; }
 
   /* ---------------- 2인3각 ---------------- */
+  /* ---------- 카트 레이스 ---------- */
+  #kart { padding:0; justify-content:flex-start; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  #kCv { position:absolute; left:0; right:0; top:0; width:100%; height:calc(100% - 150px); display:block; }
+  #kart.help #kCv { height:38%; }
+  #kHud { position:absolute; top:max(58px, calc(env(safe-area-inset-top) + 50px)); left:10px; right:10px; display:flex; align-items:center; gap:8px; font-weight:900; font-size:18px; color:#fff; text-shadow:0 2px 4px #000a; z-index:2; }
+  #kHud .rk { background:#000a; border-radius:12px; padding:3px 10px; color:var(--accent); }
+  #kHud .bar { flex:1; height:12px; border-radius:8px; background:#0008; overflow:hidden; border:1px solid #fff4; }
+  #kHud .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg, #4cc9f0, #ffd23f); }
+  #kHud .ch { background:#000a; border-radius:12px; padding:3px 8px; font-size:16px; }
+  #kMsg { position:absolute; left:0; right:0; top:30%; text-align:center; font-size:32px; font-weight:900; color:#fff; text-shadow:0 3px 8px #000c; pointer-events:none; z-index:2; }
+  #kart.help #kMsg { top:14%; font-size:26px; }
+  #kDrive { position:absolute; left:0; right:0; bottom:0; height:150px; display:flex; gap:8px; padding:10px 10px max(12px, env(safe-area-inset-bottom)); background:#0d0b1f; }
+  #kart.help #kDrive { display:none; }
+  #kDrive button { flex:1; border-radius:20px; font-size:44px; font-weight:900; background:#2b2650; color:#fff; box-shadow:0 6px 0 #0008; touch-action:none; }
+  #kDrive button.on { transform:translateY(4px); box-shadow:0 2px 0 #0008; background:#4b4390; }
+  #kDrive #kBoost { flex:1.25; background:#3a3560; font-size:38px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; line-height:1.05; }
+  #kDrive #kBoost small { font-size:15px; font-weight:900; }
+  #kDrive #kBoost.ready { background:linear-gradient(180deg, #ff9f1c, #ff4d6d); animation:kGlow .8s ease-in-out infinite alternate; }
+  #kDrive #kBoost.using { background:#ffd23f; color:#1a1300; }
+  @keyframes kGlow { to { box-shadow:0 6px 0 #0008, 0 0 24px #ff9f1c; } }
+  #kHelp { position:absolute; left:0; right:0; top:38%; bottom:0; display:none; flex-direction:column; gap:10px; padding:10px 14px max(12px, env(safe-area-inset-bottom)); background:#0d0b1f; }
+  #kart.help #kHelp { display:flex; }
+  #kWho { font-size:15px; font-weight:700; color:var(--dim); text-align:center; }
+  #kWho b { color:var(--accent); }
+  #kGauge { position:relative; height:34px; border-radius:18px; background:#ffffff14; overflow:hidden; border:2px solid #ffffff2a; }
+  #kGauge i { position:absolute; left:0; top:0; bottom:0; width:0; background:linear-gradient(90deg, #ff9f1c, #ff4d6d); transition:width .12s linear; }
+  #kGauge b { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:17px; font-weight:900; color:#fff; text-shadow:0 1px 3px #000; }
+  #kTapZ { flex:1; border-radius:24px; background:radial-gradient(circle at 50% 40%, #ff9f1c, #c2185b); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; box-shadow:0 8px 0 #0009; touch-action:none; }
+  #kTapZ b { font-size:52px; font-weight:900; color:#fff; text-shadow:0 3px 0 #0005; pointer-events:none; }
+  #kTapZ small { font-size:17px; font-weight:800; color:#fff; pointer-events:none; }
+  #kTapZ.hit { transform:scale(.97); }
   #three { justify-content:flex-start; padding-top:max(52px, calc(env(safe-area-inset-top) + 44px)); gap:8px; }
   #thTrack { width:100%; max-width:520px; }
   #thStatus { width:100%; max-width:520px; background:var(--card); border-radius:16px; padding:8px 12px; font-size:15px; line-height:1.45; }
@@ -712,6 +744,13 @@
   <div id="ckTip"></div>
 </section>
 
+<section id="kart" class="view">
+  <canvas id="kCv"></canvas>
+  <div id="kHud"><span class="rk" id="kRank">-</span><span class="bar"><i id="kProg"></i></span><span class="ch" id="kCh">🚀 0</span></div>
+  <div id="kMsg"></div>
+  <div id="kDrive"><button id="kL" data-s="-1">◀</button><button id="kBoost">🚀<small id="kBn">부스터 0</small></button><button id="kR" data-s="1">▶</button></div>
+  <div id="kHelp"><div id="kWho"></div><div id="kGauge"><i id="kGfill"></i><b id="kGtxt">부스터 0%</b></div><div id="kTapZ"><b>연타!</b><small id="kTapSub">눌러서 부스터 충전 🔋</small></div></div>
+</section>
 <section id="three" class="view">
   <div class="timer"></div>
   <div id="thTrack"></div>
@@ -797,15 +836,15 @@ let react = { phase:'wait', t0:0, sent:false };
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타! 👆', reaction:'초록색이 되면 터치! ⚡',
   rub:'손가락을 대고 좌우로 문질러! 👉👈', color:'글자 말고 네모 색깔을 골라! 🎨', tensec:'속으로 10초를 세고 멈춰! ⏱️', gauge:'꾹 누르면 올라가고, 떼면 내려가요! 📊',
   numbers:'1 → 16, 그다음 16 → 1! 🔢', hurdle:'평지는 달려! 허들은 점프! 🏃‍♂️',
-  tug:'다 같이 연타! 밧줄을 당겨요 🪢', balloon:'누르면 커져요! 터지면 탈락 🎈', updown:'1~100 숫자를 맞혀요! 🔼', relay:'내 차례가 오면 연타! 🏃', jump:'다 같이 들어가서 점프! 🪢', dash:'왼쪽·오른쪽으로 길을 따라가요! 🏃‍♂️', bak:'동그라미에 맞춰 던져요! 🎊', rps:'지시대로 이기고·지고·비겨요! ✌️', catch:'떨어지는 자를 잡아요! 🖐️', three:'짝꿍과 같이 눌러야 한 걸음! 👫', bomb:'지시한 선을 끊어요! 💣', typing:'문장을 똑같이 빨리 쳐요! ⌨️', nunchi:'번호를 혼자 외치면 세이프! 👀', balance:'폰을 평평하게! ⚖️' };
+  tug:'다 같이 연타! 밧줄을 당겨요 🪢', balloon:'누르면 커져요! 터지면 탈락 🎈', updown:'1~100 숫자를 맞혀요! 🔼', relay:'내 차례가 오면 연타! 🏃', jump:'다 같이 들어가서 점프! 🪢', kart:'팀장은 운전, 팀원은 연타로 부스터! 🏎️', dash:'왼쪽·오른쪽으로 길을 따라가요! 🏃‍♂️', bak:'동그라미에 맞춰 던져요! 🎊', rps:'지시대로 이기고·지고·비겨요! ✌️', catch:'떨어지는 자를 잡아요! 🖐️', three:'짝꿍과 같이 눌러야 한 걸음! 👫', bomb:'지시한 선을 끊어요! 💣', typing:'문장을 똑같이 빨리 쳐요! ⌨️', nunchi:'번호를 혼자 외치면 세이프! 👀', balance:'폰을 평평하게! ⚖️' };
 const VIEW = { shake:'shake', tap:'tap', reaction:'reaction', rub:'rub', color:'colorgame', tensec:'tensec', gauge:'gauge', numbers:'numbers', hurdle:'hurdle',
-  tug:'tug', balloon:'balloon', nunchi:'nunchi', balance:'balance', updown:'updown', relay:'relay', bak:'bak', jump:'jump', dash:'dash', rps:'rps', bomb:'bomb', typing:'typing', catch:'catch', three:'three' };
+  tug:'tug', balloon:'balloon', nunchi:'nunchi', balance:'balance', updown:'updown', relay:'relay', bak:'bak', jump:'jump', kart:'kart', dash:'dash', rps:'rps', bomb:'bomb', typing:'typing', catch:'catch', three:'three' };
 const pidKey = () => 'pg_pid_' + code;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function show(id) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
-  $('#meTag').classList.toggle('on', !!me && ['countdown', 'shake', 'tap', 'reaction', 'rub', 'colorgame', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'relay', 'bak', 'jump', 'dash', 'rps', 'bomb', 'typing', 'catch', 'three'].includes(id));
+  $('#meTag').classList.toggle('on', !!me && ['countdown', 'shake', 'tap', 'reaction', 'rub', 'colorgame', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'relay', 'bak', 'jump', 'kart', 'dash', 'rps', 'bomb', 'typing', 'catch', 'three'].includes(id));
   $('#muteBtn').hidden = !['wait', 'result', 'final', 'intro'].includes(id) || (st && (st.state === 'countdown' || st.state === 'playing'));   // 게임 중에는 실수로 눌리지 않게 숨김
   if (id === 'join') refreshTaken();
 }
@@ -1043,6 +1082,7 @@ function connect() {
   es.addEventListener('nunchi', e => nunchiUpdate(JSON.parse(e.data)));
   es.addEventListener('relay', e => { const m = JSON.parse(e.data); if (st.relay) st.relay.info = m; if (st.state === 'playing' && st.game === 'relay') relayView(); });
   es.addEventListener('three', e => { const m = JSON.parse(e.data); if (st.three) st.three.info = m; if (st.state === 'playing' && st.game === 'three') threeView(); });
+  es.addEventListener('kart', e => { const m = JSON.parse(e.data); if (st.kart) st.kart.info = m; kt.infoAt = performance.now(); if (st.state === 'playing' && st.game === 'kart') kartHud(); });
   es.addEventListener('jj', e => { const m = JSON.parse(e.data); if (jr.view && jr.view.other) jr.view.other(m.i, m.t); });
   es.addEventListener('jr', e => { st.jr = JSON.parse(e.data); if (st.state === 'playing' && st.game === 'jump') jumpView(); });
   es.addEventListener('bak', e => { const m = JSON.parse(e.data); if (st.bak) st.bak.info = m; if (st.state === 'playing' && st.game === 'bak') bakUpdate(m); });
@@ -1169,6 +1209,7 @@ function onState(s) {
     if (st.game === 'relay') { show('relay'); relayView(); }
     if (st.game === 'bak') { show('bak'); bakView(); }
     if (st.game === 'jump') { show('jump'); jumpView(); }
+    if (st.game === 'kart') { show('kart'); kartStart(); }
     if (st.game === 'dash') { show('dash'); dashStart(); }
     if (st.game === 'rps') { show('rps'); rpUi(false); if (serverNow() < st.startAt) setTimeout(() => playing('rps') && rpUi(true), st.startAt - serverNow() + 30); }
     if (st.game === 'bomb') { show('bomb'); bmStart(); }
@@ -1230,7 +1271,8 @@ function showIntro() {
   $('#iHow').innerHTML = g.how.map((h, i) => `<div><b>${i + 1}</b><span>${h}</span></div>`).join('');
   $('#iPic').innerHTML = st.game === 'three' ? thIntroPic() : (window.GAME_PIC && GAME_PIC[st.game]) || '';   // 버튼 위치 그림 (허들 등 · 2인3각은 내 발)
   // 설명은 그림 + 3줄만 (시간·이기는 조건·점수는 안 보여줘요) · 꼭 필요한 내 정보만 아래에
-  $('#iInfo').innerHTML = (st.game === 'three' && st.three && st.three.roster && me ? (() => {          // 2인3각: 내 짝과 버튼
+  const kR = st.game === 'kart' && st.kart && st.kart.roster && me ? st.kart.roster.find(x => x.i === me.team) : null;
+  $('#iInfo').innerHTML = (kR && kR.driver ? (kR.driver.id === me.id ? '<span>🏎️ <b>내가 운전수예요!</b> ◀ ▶ 로 운전하고 🚀 부스터를 눌러요</span>' : `<span>🔋 나는 <b>부스터 충전</b> 담당 · 운전수는 ${esc(kR.driver.name)}님</span>`) : '') + (st.game === 'three' && st.three && st.three.roster && me ? (() => {          // 2인3각: 내 짝과 버튼
       for (const T of st.three.roster) { const k = T.order.findIndex(x => x.a.id === me.id || x.b.id === me.id); if (k < 0) continue;
         const line = (P, k) => { if (P.a.id === P.b.id) return `👫 나는 <b>${k + 1}조</b> · 혼자라서 왼발·오른발을 번갈아 눌러요`;
           const left = P.a.id === me.id, mate = left ? P.b : P.a;
@@ -1449,6 +1491,7 @@ function resetNewGames(s) {
   Object.assign(rl, { view: null, key: '', leg: -1, taps: 0, pending: 0, last: 0, wasNext: false, wasMine: false });
   Object.assign(jr, { view: null, team: null, last: 0, mine: [], results: [] });
   Object.assign(ds, { dir: 1, x: 0.5, dead: false, ms: 0, sent: -1, sentDead: false, lastT: null, road: null });
+  Object.assign(kt, { d: 0, x: 0.5, v: 0, steer: 0, boostLocal: 0, sentD: -1, sentAt: 0, lastT: null, road: null, taps: 0, tapSent: 0, od: null, ox: 0.5, infoAt: 0, wasDriver: null, finAt: 0 });
   Object.assign(bk, { scene: null, team: null, lastThrow: 0, gone: 0, phase: Math.random(), opened: false, hits: 0, frames: [] });
   Object.assign(rp, { list: null, seed: null, idx: 0, lockUntil: 0, last: 0 }); $('#rpBtns').classList.remove('locked'); $('#rpCard').classList.remove('bad', 'lock');
   Object.assign(bm, { seed: null, dead: false, done: false, busy: false });
@@ -1658,11 +1701,12 @@ function jumpView() {
     b.disabled = true; b.className = ''; b.textContent = '💥 내가 걸렸어요'; tip.textContent = '2초 뒤에 다시 돌려요';
   } else { b.disabled = false; b.className = 'go'; b.textContent = '점프! 🦘'; tip.textContent = '줄이 발밑에 오기 직전에 눌러요'; }
 }
+const JR_AIR = 480;                                     // 점프해서 바닥에 내려오는 시간 (그림과 같게 0.47초 + 여유)
 $('#jrBtn').addEventListener('pointerdown', async e => {
   e.preventDefault();
   const row = jrRow(); if (!row || !playing('jump') || timeLeft() <= 0) return;
   if (row[1] !== 'run' || (jr.view && jr.view.isHeld())) return;
-  const now = performance.now(); if (now - jr.last < 160) return; jr.last = now;
+  const now = performance.now(); if (now - jr.last < JR_AIR) return; jr.last = now;   // 공중에 떠 있는 동안은 또 눌러도 안 뛰어요 (바닥에 내려온 뒤에만)
   const t = Math.round(serverNow());
   jr.mine.push(t); if (jr.mine.length > 30) jr.mine.shift();
   jr.view && jr.view.jump(t); vibrate(25); SND.fx.step && SND.fx.step(0.5);
@@ -2082,6 +2126,154 @@ $('#dash').addEventListener('pointerdown', e => {
   const r = $('#dash').getBoundingClientRect();
   ds.dir = e.clientX < r.left + r.width / 2 ? -1 : 1;     // 왼쪽 반 → 계속 왼쪽, 오른쪽 반 → 계속 오른쪽
   vibrate(10);
+});
+
+// ---------------- 카트 레이스: 팀장은 운전 (◀ ▶ 누르고 있기 + 🚀 부스터), 팀원은 연타로 부스터 충전 ----------------
+const kt = { d: 0, x: 0.5, v: 0, steer: 0, boostLocal: 0, sentD: -1, sentAt: 0, lastT: null, road: null, raf: 0, taps: 0, tapSent: 0, od: null, ox: 0.5, infoAt: 0, wasDriver: null, finAt: 0, grass: null };
+const kRow = (i = me && me.team) => { const K = st.kart; return K && K.info ? K.info.t.find(r => r[0] === i) : null; };
+function kRoad() {                                       // 모든 팀이 같은 길 (판마다 바뀜)
+  if (kt.road && kt.road.seed === st.seed) return kt.road;
+  const r = seededRandom((st.seed ^ 0x6a09e667) >>> 0), p1 = r() * 6.28, p2 = r() * 6.28, L = (st.kart && st.kart.len) || 36;
+  const w = d => 0.5 - 0.14 * Math.min(1, Math.max(0, d) / L);    // 처음엔 넓게 → 끝으로 갈수록 좁게
+  const c = d => { const k = Math.min(1, Math.max(0, d) / 2), ww = w(d), v = 0.5 + k * (0.24 * Math.sin(1.45 * d + p1) + 0.08 * Math.sin(3.1 * d + p2)); return Math.min(1 - ww / 2 - 0.02, Math.max(ww / 2 + 0.02, v)); };
+  return kt.road = { seed: st.seed, c, w, L };
+}
+const kBoosting = row => Math.max(row ? row[5] : 0, kt.boostLocal) > serverNow();
+function kartStart() {
+  kRoad();
+  const row = kRow(), drv = !!row && row[8] === me.id;
+  $('#kart').classList.toggle('help', !drv); $('#kart').classList.toggle('drv', drv);
+  if (row && (kt.wasDriver === null || drv !== kt.wasDriver)) { kt.d = Math.max(kt.d, row[1]); kt.x = row[2]; kt.od = row[1]; kt.ox = row[2]; }   // 운전수가 바뀌면 이어서
+  kt.wasDriver = drv;
+  if (!kt.raf) kt.raf = requestAnimationFrame(kartFrame);
+  kartHud();
+}
+function kartHud() {
+  const K = st.kart; if (!K || !K.info || !me) return;
+  const row = kRow(); if (!row) return;
+  const drv = row[8] === me.id;
+  if (drv !== kt.wasDriver) kartStart();
+  const rank = [...K.info.t].sort((a, b) => (a[6] ?? 9e12) - (b[6] ?? 9e12) || b[1] - a[1]).findIndex(r => r[0] === row[0]) + 1;
+  setTxt($('#kRank'), `${rank}위`);
+  const using = kBoosting(row), ch = row[4];
+  setTxt($('#kCh'), `🚀 ${ch}`);
+  const b = $('#kBoost'); b.classList.toggle('ready', ch > 0 && !using); b.classList.toggle('using', using);
+  setTxt($('#kBn'), using ? '슝~!' : ch > 0 ? `부스터 ${ch}개` : `충전 ${Math.round(row[3] * 100)}%`);
+  const R = (K.roster || []).find(x => x.i === row[0]);
+  if (!drv) {
+    const pend = Math.max(0, kt.taps - kt.tapSent), helpers = Math.max(1, (R ? R.members : 2) - 1), g = Math.min(1, row[3] + pend / (24 * helpers));
+    $('#kGfill').style.width = (ch >= K.maxCharge ? 100 : g * 100) + '%';
+    setTxt($('#kGtxt'), ch >= K.maxCharge ? `🚀 부스터 ${ch}개 꽉 찼어요!` : `부스터 충전 ${Math.round(g * 100)}% · 🚀 ${ch}개`);
+    $('#kWho').innerHTML = R && R.driver ? `🏎️ 운전: <b>${esc(R.driver.name)}</b>님 · 🚀를 누르면 슝!` : '';
+  }
+}
+function kGrass(W, H) {
+  if (kt.grass && kt.grass.width === W && kt.grass.height === H) return kt.grass;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = '#2f7d3a'; g.fillRect(0, 0, W, H); return kt.grass = c;
+}
+function kCar(g, x, y, s, col, boost, off, ghost) {      // 위에서 본 카트 (팀 색)
+  g.save(); g.translate(x, y); g.globalAlpha = ghost ? 0.55 : 1;
+  if (boost) {                                          // 부스터 불꽃
+    const f = 0.8 + Math.random() * 0.5; g.fillStyle = '#ffd23f';
+    g.beginPath(); g.moveTo(-s * 0.32, s * 0.55); g.lineTo(0, s * (0.55 + 0.9 * f)); g.lineTo(s * 0.32, s * 0.55); g.fill();
+    g.fillStyle = '#ff6b2b'; g.beginPath(); g.moveTo(-s * 0.18, s * 0.55); g.lineTo(0, s * (0.55 + 0.55 * f)); g.lineTo(s * 0.18, s * 0.55); g.fill();
+  }
+  if (off) { g.fillStyle = '#d9c9a066'; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc((Math.random() - 0.5) * s, s * (0.6 + Math.random() * 0.4), s * (0.12 + Math.random() * 0.12), 0, 7); g.fill(); } }
+  g.fillStyle = '#111';                                 // 바퀴 4개
+  for (const [dx, dy] of [[-0.42, -0.32], [0.42, -0.32], [-0.42, 0.34], [0.42, 0.34]]) { g.beginPath(); g.roundRect(dx * s - s * 0.11, dy * s - s * 0.15, s * 0.22, s * 0.3, s * 0.06); g.fill(); }
+  g.fillStyle = col; g.strokeStyle = '#fff'; g.lineWidth = Math.max(2, s * 0.06);
+  g.beginPath(); g.roundRect(-s * 0.32, -s * 0.55, s * 0.64, s * 1.1, s * 0.22); g.fill(); g.stroke();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(0, s * 0.08, s * 0.2, 0, 7); g.fill();   // 운전수 헬멧
+  g.fillStyle = '#222'; g.beginPath(); g.ellipse(0, s * 0.0, s * 0.15, s * 0.07, 0, 0, 7); g.fill();
+  g.restore();
+}
+function kartFrame(ts) {
+  if (!$('#kart').classList.contains('on')) { kt.raf = 0; return; }
+  kt.raf = requestAnimationFrame(kartFrame);
+  const cv = $('#kCv'), dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
+  if (!W || !H) return;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const K = st.kart, R = kRoad(), row = kRow(), g = cv.getContext('2d');
+  if (!K || !row) return;
+  const dt = kt.lastT == null ? 0 : Math.min(0.05, (ts - kt.lastT) / 1000); kt.lastT = ts;
+  const drv = row[8] === me.id, run = playing('kart') && serverNow() >= st.startAt && timeLeft() > 0 && row[6] == null;
+  let dMe, xMe, boost = kBoosting(row), off;
+  if (drv) {
+    if (run && kt.d < R.L) {
+      kt.x = Math.min(0.97, Math.max(0.03, kt.x + kt.steer * 0.95 * dt));
+      kt.off = Math.abs(kt.x - R.c(kt.d)) > R.w(kt.d) / 2;
+      const target = K.v * (boost ? 2 : 1) * (kt.off ? 0.45 : 1);
+      kt.v += (target - kt.v) * Math.min(1, dt * (target > kt.v ? 2.2 : 4));
+      kt.d = Math.min(R.L, kt.d + kt.v * dt);
+      if (kt.d >= R.L && !kt.finAt) { kt.finAt = performance.now(); vibrate([80, 40, 200]); SND.fx.finish && SND.fx.finish(); flush(); }
+    }
+    dMe = kt.d; xMe = kt.x; off = kt.off;
+  } else {                                              // 팀원 화면: 서버가 알려준 우리 카트를 부드럽게 따라가기
+    if (kt.od == null) { kt.od = row[1]; kt.ox = row[2]; }
+    const age = Math.min(0.4, (performance.now() - (kt.infoAt || performance.now())) / 1000);
+    const goal = row[6] != null ? row[1] : row[1] + K.v * (boost ? 2 : 1) * (row[7] ? 0.45 : 1) * age;
+    kt.od += (goal - kt.od) * Math.min(1, dt * 8); kt.ox += (row[2] - kt.ox) * Math.min(1, dt * 10);
+    dMe = kt.od; xMe = kt.ox; off = !!row[7];
+  }
+  // 그리기: 잔디 줄무늬 → 길 → 연석 → 가운데 점선 → 결승선 → 다른 팀 카트 → 내 카트
+  const yMe = 0.76, at = y => dMe + (yMe * H - y) / H, step = Math.max(4, Math.round(H / 120));
+  g.drawImage(kGrass(W, H), 0, 0);
+  g.fillStyle = '#ffffff10';
+  for (let k = Math.floor(at(H) / 0.25); k <= at(0) / 0.25 + 1; k++) if (k % 2 === 0) { const y0 = yMe * H - (k * 0.25 - dMe) * H; g.fillRect(0, y0 - 0.25 * H, W, 0.25 * H); }
+  const ys = []; for (let y = -step; y <= H + step; y += step) ys.push(y);
+  g.beginPath(); ys.forEach((y, i) => { const d = at(y), x = (R.c(d) - R.w(d) / 2) * W; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+  for (let i = ys.length - 1; i >= 0; i--) { const d = at(ys[i]); g.lineTo((R.c(d) + R.w(d) / 2) * W, ys[i]); }
+  g.closePath(); g.fillStyle = '#4a4a55'; g.fill();
+  g.lineWidth = Math.max(4, 7 * dpr);                   // 빨강·하양 연석
+  for (const side of [-1, 1]) for (let k = 0; k < 2; k++) {
+    g.strokeStyle = k ? '#e63946' : '#ffffff'; g.setLineDash([0.06 * H, 0.06 * H]); g.lineDashOffset = -((dMe * H) % (0.12 * H)) + k * 0.06 * H;
+    g.beginPath(); ys.forEach((y, i) => { const d = at(y), x = (R.c(d) + side * R.w(d) / 2) * W; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+  }
+  g.setLineDash([0.05 * H, 0.07 * H]); g.lineDashOffset = -((dMe * H) % (0.12 * H)); g.strokeStyle = '#ffffff55'; g.lineWidth = Math.max(2, 3 * dpr);
+  g.beginPath(); ys.forEach((y, i) => { const x = R.c(at(y)) * W; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); g.setLineDash([]);
+  const yFin = yMe * H - (R.L - dMe) * H;                // 결승선 (체크무늬)
+  if (yFin > -40 && yFin < H + 40) {
+    const x0 = (R.c(R.L) - R.w(R.L) / 2) * W, x1 = (R.c(R.L) + R.w(R.L) / 2) * W, sq = (x1 - x0) / 10;
+    for (let k = 0; k < 10; k++) for (let j = 0; j < 2; j++) { g.fillStyle = (k + j) % 2 ? '#111' : '#fff'; g.fillRect(x0 + k * sq, yFin - sq * (j + 1), sq, sq); }
+  }
+  const s = Math.min(W * 0.11, H * 0.12);
+  for (const r of K.info.t) {                            // 다른 팀 카트 (반투명)
+    if (r[0] === row[0]) continue;
+    const y = yMe * H - (r[1] - dMe) * H; if (y < -s || y > H + s) continue;
+    const T = (st.teams || [])[r[0]]; kCar(g, r[2] * W, y, s * 0.92, T ? T.c : '#888', r[5] > serverNow(), !!r[7], true);
+  }
+  const myT = (st.teams || [])[row[0]];
+  kCar(g, xMe * W, yMe * H, s, myT ? myT.c : (me.hex || '#4cc9f0'), boost, off, false);
+  if (boost) { g.strokeStyle = '#ffffff55'; g.lineWidth = 2 * dpr; for (let k = 0; k < 6; k++) { const x = Math.random() * W, y = Math.random() * H; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + H * 0.12); g.stroke(); } }
+  $('#kProg').style.width = Math.min(100, dMe / R.L * 100) + '%';
+  const fin = row[6] != null || (drv && kt.d >= R.L);
+  const msg = !playing('kart') ? '' : serverNow() < st.startAt ? '준비…' : fin ? `🏁 도착!` : boost ? '🚀 부스터!' : off ? '💨 길 밖! 느려져요' : timeLeft() <= 0 ? '⏱ 끝!' : '';
+  if ($('#kMsg').innerHTML !== msg) $('#kMsg').innerHTML = msg;
+}
+// 운전: ◀ ▶ 누르고 있는 동안 그쪽으로 (손을 떼면 똑바로)
+['#kL', '#kR'].forEach(sel => {
+  const b = $(sel), dir = +b.dataset.s;
+  const on = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} kt.steer = dir; b.classList.add('on'); vibrate(8); };
+  const offF = e => { if (kt.steer === dir) kt.steer = 0; b.classList.remove('on'); };
+  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', offF); b.addEventListener('pointercancel', offF); b.addEventListener('lostpointercapture', offF);
+});
+$('#kBoost').addEventListener('pointerdown', async e => {
+  e.preventDefault();
+  const row = kRow(); if (!row || row[8] !== me.id || !playing('kart') || serverNow() < st.startAt) return;
+  if (row[4] <= 0 || kBoosting(row)) { vibrate(30); return; }
+  kt.boostLocal = serverNow() + st.kart.boostMs; row[4]--; kartHud(); vibrate([40, 30, 80]); SND.fx.jump && SND.fx.jump();   // 바로 슝 (서버 확인은 뒤에)
+  try { const r = await post('/api/input', { r:code, pid:me.id, kind:'kboost' }, 5000);
+    if (r && r.kart) { kt.boostLocal = r.kart.boostUntil; row[4] = r.kart.charges; row[5] = r.kart.boostUntil; kartHud(); } } catch (_) {}
+});
+// 팀원: 연타해서 부스터 충전
+$('#kTapZ').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const row = kRow(); if (!row || row[8] === me.id || !playing('kart') || serverNow() < st.startAt || row[6] != null) return;
+  const now = performance.now(); if (now - (kt.lastTap || 0) < 60) return; kt.lastTap = now;
+  kt.taps++; vibrate(8); SND.fx.step && SND.fx.step(0.3);
+  const z = $('#kTapZ'); z.classList.add('hit'); setTimeout(() => z.classList.remove('hit'), 70);
+  kartHud();
 });
 
 // ---------------- 박 터트리기 ----------------
@@ -2605,6 +2797,19 @@ async function flush() {
     if (key !== ty.sent && ty.lines.length) {
       sending = true;
       try { await post('/api/input', { r:code, pid:me.id, kind:'type', done: ty.done, chars: ty.chars, at: ty.at }, 5000); ty.sent = key; } catch (_) {}
+      sending = false; return;
+    }
+  }
+  if (!sending && me && playing('kart')) {                                    // 카트: 운전수는 위치, 팀원은 연타 횟수
+    const row = kRow();
+    if (row && row[8] === me.id && (Math.abs(kt.d - kt.sentD) > 0.01 || performance.now() - kt.sentAt > 900)) {
+      const b = { r:code, pid:me.id, kind:'kpos', d: Math.round(kt.d * 1000) / 1000, x: Math.round(kt.x * 1000) / 1000, off: kt.off ? 1 : 0 }; sending = true;
+      try { await post('/api/input', b, 5000); kt.sentD = b.d; kt.sentAt = performance.now(); } catch (_) {}
+      sending = false; return;
+    }
+    if (row && row[8] !== me.id && kt.taps > kt.tapSent) {
+      const c = kt.taps; sending = true;
+      try { await post('/api/input', { r:code, pid:me.id, kind:'ktap', c }, 5000); kt.tapSent = c; } catch (_) {}
       sending = false; return;
     }
   }
