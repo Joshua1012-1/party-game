@@ -242,6 +242,7 @@
     const gBk = q('.jr-bk'), gFr = q('.jr-fr'), h1 = q('.jr-h1'), h2 = q('.jr-h2'), shadow = q('.jr-shadow'), slap = q('.jr-slap'), waitT = q('.jr-wait');
     const gMem = q('.jr-mem'), cnt = q('.jr-cnt'), sub = q('.jr-sub'), fail = q('.jr-fail'), failt = q('.jr-failt');
     let row = null, mem = [], els = new Map(), alive = true, lastA = null, myJump = 0;
+    const others = new Map();                       // 팀원이 점프한 시각 (서버가 바로바로 알려줘요 → 내 화면에서도 거의 동시에 뜀)
     let catchG = null, catchUntil = 0;              // 내가 걸린 줄 (서버 소식을 기다리지 않고 내 화면에서 바로 멈춤)
     function layout() {
       const ids = mem.map(m => m[0]).join(',');
@@ -304,7 +305,7 @@
       const span = Math.min(230, ins.length * 44), x0 = W2 / 2 - span / 2 + 22;
       ins.forEach((m, k) => {
         const el = els.get(m[0]); if (!el) return;
-        const jt = opts.me === m[0] ? Math.max(myJump, m[5] || 0) : (m[5] || 0), dt = now - jt;
+        const jt = opts.me === m[0] ? Math.max(myJump, m[5] || 0) : Math.max(m[5] || 0, others.get(m[0]) || 0), dt = now - jt;
         const up = dt >= 0 && dt < 470 ? 46 * Math.sin(Math.PI * dt / 470) : 0;
         el.setAttribute('transform', `translate(${ins.length === 1 ? W2 / 2 : x0 + k * (span - 44) / Math.max(1, ins.length - 1)},${FEET - 17 - up})`);
         el.style.opacity = 1;
@@ -323,7 +324,7 @@
       fx.animate([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 1, offset: .6 }, { opacity: 0, transform: 'translateY(-14px)' }], { duration: 700, fill: 'forwards' });
     }
     requestAnimationFrame(frame);
-    return { update, flash, jump(t) { myJump = t; }, stop() { alive = false; },
+    return { update, flash, jump(t) { myJump = t; }, other(id, t) { if (t > (others.get(id) || 0)) others.set(id, t); }, stop() { alive = false; },
       caught(G) { catchG = G; catchUntil = opts.clock() + 2600; },            // 내가 걸림 → 줄을 발밑에 바로 멈춤
       isHeld() { return !!(row && row[1] === 'run' && catchG != null && row[2] <= catchG && opts.clock() < catchUntil); } };
   }

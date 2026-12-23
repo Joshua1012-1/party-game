@@ -401,6 +401,16 @@
   #result.many #rest { gap:6px; max-height:26vh; } #result.many #rest .chip { font-size:1.55vh; padding:2px 10px 2px 2px; }
   #result.many .podium { height:34vh; }
   /* 대회 종목 선택 */
+  /* 참가자 관리 (게임 사이에 내보내기) */
+  #pmModal { position:fixed; inset:0; background:#000a; display:none; align-items:center; justify-content:center; z-index:21; }
+  #pmModal.on { display:flex; }
+  .pmBox { background:var(--bg); border:2px solid var(--accent); border-radius:24px; padding:3vh 2.5vw; display:flex; flex-direction:column; gap:2vh; align-items:center; width:70vw; max-height:90vh; }
+  .pmBox h2 { font-size:4vh; }
+  #pmList { display:flex; flex-wrap:wrap; gap:.8vw; justify-content:center; overflow:auto; max-height:56vh; width:100%; }
+  .pmItem { display:flex; align-items:center; gap:.6vw; background:var(--card); border:2px solid var(--line); border-radius:999px; padding:.6vh .6vw .6vh .4vw; font-size:2.1vh; font-weight:700; }
+  .pmItem.off { border-color:#ff6b6b; background:#ff6b6b1a; }
+  .pmItem .st { font-size:1.5vh; color:var(--dim); } .pmItem.off .st { color:#ff8a8a; font-weight:900; }
+  .pmItem button { background:#ff6b6b; color:#fff; border-radius:999px; font-size:1.7vh; font-weight:900; padding:.5vh .9vw; }
   #tourModal { position:fixed; inset:0; background:#000a; display:none; align-items:center; justify-content:center; z-index:20; }
   #tourModal.on { display:flex; }
   .tmBox { background:var(--bg); border:2px solid var(--accent); border-radius:24px; padding:4vh 3vw; display:flex; flex-direction:column; gap:2.5vh; align-items:center; width:62vw; }
@@ -489,7 +499,7 @@
   <div class="iinfo" id="introInfo"></div>
   <div id="introExtra"></div>
   <div class="dim" id="introReady" style="font-size:2vh"></div>
-  <div class="actions"><button class="btn" id="introStart">▶ 시작!</button><button class="btn ghost" id="introBack">다른 게임 고르기</button></div>
+  <div class="actions"><button class="btn" id="introStart">▶ 시작!</button><button class="btn ghost" id="introBack">다른 게임 고르기</button><button class="btn ghost pmBtn">👥 참가자 관리</button></div>
 </section>
 
 <section id="countdown" class="view">
@@ -518,6 +528,7 @@
     <button class="btn ghost" id="lobbyBtn">다른 게임 고르기</button>
     <button class="btn" id="nextBtn" hidden>다음 게임 ▶</button>
     <button class="btn ghost" id="quitBtn" hidden>대회 중단</button>
+    <button class="btn ghost pmBtn">👥 참가자 관리</button>
   </div>
 </section>
 
@@ -534,6 +545,12 @@
   </div>
 </section>
 
+<div id="pmModal"><div class="pmBox">
+  <h2 class="title">👥 참가자 관리</h2>
+  <div class="dim" style="font-size:1.9vh">튕겨서 새로 들어온 사람의 예전 이름, 나간 사람은 내보내 주세요 · 내보내면 다음 게임부터 빠져요</div>
+  <div id="pmList"></div>
+  <div class="actions"><button class="btn ghost" id="pmOff">🔌 연결 끊긴 사람 모두 내보내기</button><button class="btn" id="pmClose">닫기</button></div>
+</div></div>
 <div id="tourModal"><div class="tmBox">
   <h2 class="title">🏆 대회 종목 고르기</h2>
   <div class="dim" id="tmSub">누른 종목만 순서대로 진행돼요</div>
@@ -613,13 +630,14 @@ function connect() {
   es.onopen = () => { lastMsg = Date.now(); net(false); };
   es.addEventListener('ping', () => { lastMsg = Date.now(); });
   es.onerror = () => { net(true); if (es.readyState === EventSource.CLOSED) recover(); };
-  es.addEventListener('players', e => { const before = players.length; players = JSON.parse(e.data); if (st.state === 'lobby' && players.length > before && before > 0) SND.fx.pop(); renderLobbyPlayers(); if (st.state === 'playing') renderArena(); if (st.state === 'intro') renderIntro(); });
+  es.addEventListener('players', e => { const before = players.length; players = JSON.parse(e.data); if (st.state === 'lobby' && players.length > before && before > 0) SND.fx.pop(); renderLobbyPlayers(); if (st.state === 'playing') renderArena(); if (st.state === 'intro') renderIntro(); if ($('#pmModal').classList.contains('on')) renderPm(); });
   es.addEventListener('scores', e => { scores = {}; for (const s of JSON.parse(e.data)) scores[s.id] = s;
     if (st.state === 'playing' && st.type === 'race') { const f = Object.values(scores).filter(x => x.finishedAt != null).length; if (f > finishedSeen) { finishedSeen = f; SND.fx.finish(); } } if (st.state === 'playing') renderArena(); });
   es.addEventListener('go', () => { reactGo = true; renderArena(); });
   es.addEventListener('tug', e => { tug = JSON.parse(e.data); if (st.state === 'playing') renderArena(); });
   es.addEventListener('relay', e => { const m = JSON.parse(e.data); if (st.relay) st.relay.info = m; if (st.state === 'playing' && st.game === 'relay') relayHost(); });
   es.addEventListener('three', e => { const m = JSON.parse(e.data); if (st.three) st.three.info = m; if (st.state === 'playing' && st.game === 'three') threeHost(); });
+  es.addEventListener('jj', e => { const m = JSON.parse(e.data); const v = typeof hJr !== 'undefined' && hJr && hJr.views && hJr.views[m.k]; if (v && v.other) v.other(m.i, m.t); });
   es.addEventListener('jr', e => { st.jr = JSON.parse(e.data); if (st.state === 'playing' && st.game === 'jump') jumpHost(); });
   es.addEventListener('bak', e => { const m = JSON.parse(e.data); if (st.bak) st.bak.info = m; if (st.state === 'playing' && st.game === 'bak') bakHost(m); });
   es.addEventListener('nunchi', e => { const prev = nunchi; nunchi = JSON.parse(e.data); nunchiSound(prev, nunchi); if (st.state === 'playing') renderArena(); });
@@ -1077,7 +1095,7 @@ function catchTick(now) {                                   // 진행자 화면�
   const C = st.catch, box = $('#hckBox'); if (!C || !box) return;
   const rel = now - st.startAt, k = Math.max(0, hckK(rel)), R = C.rounds[k], H = box.clientHeight;
   if (k !== catchTick.k) { catchTick.k = k; renderArena(); }
-  const s = rel < 0 ? -1 : (rel - R.drop) / 1000, bottom = C.Y0 + (s > 0 ? 0.5 * C.G * s * s : 0);
+  const s = rel < 0 ? -1 : (rel - R.drop) / 1000, bottom = C.Y0 + (s > 0 ? 0.5 * (R.G || C.G) * s * s : 0);
   const rl = $('#hckRuler'); rl.style.height = (R.L * H) + 'px'; rl.style.top = ((bottom - R.L) * H) + 'px';
   $('#hckLine').style.top = (C.YF * H) + 'px';
   const W = box.clientWidth, hwid = W * 0.36, hgt = hwid * 278 / 360, rw = W * 0.11, gap = W * 0.05, hh = $('#hckHand');
@@ -1348,6 +1366,19 @@ $('#nextBtn').onclick = () => host('next');
 $('#quitBtn').onclick = () => confirm('대회를 중단하고 대기실로 돌아갈까요? (점수가 사라져요)') && host('lobby');
 $('#newTourBtn').onclick = openTourModal;
 $('#fLobbyBtn').onclick = () => host('lobby');
+// 참가자 관리: 게임 사이(설명·결과 화면)에 튕긴 사람·나간 사람 내보내기
+function renderPm() {
+  const list = [...players].sort((a, b) => (a.online - b.online) || a.name.localeCompare(b.name));
+  const teamOf = p => room && room.mode === 'team' && st.teams && st.teams[p.team] ? `${st.teams[p.team].e} ` : '';
+  $('#pmList').innerHTML = list.map(p => `<div class="pmItem ${p.online ? '' : 'off'}">${av(p, 3)}<span>${teamOf(p)}${esc(p.name)}</span>
+    <span class="st">${p.online ? '연결됨' : '🔌 끊김'}</span><button data-pk="${p.id}">내보내기</button></div>`).join('') || '<div class="empty">참가자가 없어요</div>';
+  $('#pmOff').hidden = !list.some(p => !p.online);
+}
+document.querySelectorAll('.pmBtn').forEach(b => b.onclick = () => { renderPm(); $('#pmModal').classList.add('on'); });
+$('#pmClose').onclick = () => $('#pmModal').classList.remove('on');
+$('#pmList').onclick = e => { const id = e.target.dataset && e.target.dataset.pk; if (!id) return;
+  const p = players.find(x => x.id === id); if (confirm(`${p ? p.name : '이 참가자'}님을 내보낼까요?`)) host('kick', { pid:id }); };
+$('#pmOff').onclick = () => { const off = players.filter(p => !p.online); if (off.length && confirm(`연결 끊긴 ${off.length}명을 모두 내보낼까요?`)) off.forEach(p => host('kick', { pid:p.id })); };
 $('#players').onclick = e => {
   const mv = e.target.closest('[data-move]');
   if (mv) return openMoveMenu(mv.dataset.move, mv);

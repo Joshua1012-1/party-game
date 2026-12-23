@@ -709,7 +709,7 @@
   <div class="timer"></div>
   <div id="ckTop"><span id="ckStage">1단계</span><span id="ckScore">잡은 횟수 0</span></div>
   <div id="ckBox"><div id="ckLine"></div><div id="ckRuler"></div><div id="ckHandW"></div><div id="ckMsg"></div></div>
-  <div id="ckTip">화면 아무 데나 눌러서 잡아요!</div>
+  <div id="ckTip"></div>
 </section>
 
 <section id="three" class="view">
@@ -829,7 +829,7 @@ async function syncClock(n = 5) {
     let best = null;
     for (let i = 0; i < n; i++) {
       const t0 = Date.now();
-      const r = await fetch('/api/ping', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}', cache:'no-store' }).then(x => x.json()).catch(() => null);
+      const r = await fetch('/api/ping', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(me ? { r: code, pid: me.id } : {}), cache:'no-store' }).then(x => x.json()).catch(() => null);
       const t1 = Date.now();
       if (r && Number.isFinite(r.serverNow) && (!best || t1 - t0 < best.rtt)) best = { rtt: t1 - t0, off: r.serverNow + (t1 - t0) / 2 - t1 };
       if (i < n - 1) await new Promise(res => setTimeout(res, 120));
@@ -842,6 +842,8 @@ function stateOffset(so) {                    // 안내 메시지 시각은 '아
   else offset = pingOff;
 }
 setInterval(() => { if (me && document.visibilityState === 'visible' && Date.now() - lastSync > 20000) syncClock(3); }, 5000);
+// 살아 있다는 신호 (5초마다) · 안 오면 서버가 '튕김'으로 보고 게임에서 기다리지 않아요
+setInterval(() => { if (me && document.visibilityState === 'visible') post('/api/ping', { r: code, pid: me.id }, 4000).catch(() => {}); }, 5000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && me) syncClock(3); });
 
 // ---------------- 입장 ----------------
@@ -1041,6 +1043,7 @@ function connect() {
   es.addEventListener('nunchi', e => nunchiUpdate(JSON.parse(e.data)));
   es.addEventListener('relay', e => { const m = JSON.parse(e.data); if (st.relay) st.relay.info = m; if (st.state === 'playing' && st.game === 'relay') relayView(); });
   es.addEventListener('three', e => { const m = JSON.parse(e.data); if (st.three) st.three.info = m; if (st.state === 'playing' && st.game === 'three') threeView(); });
+  es.addEventListener('jj', e => { const m = JSON.parse(e.data); if (jr.view && jr.view.other) jr.view.other(m.i, m.t); });
   es.addEventListener('jr', e => { st.jr = JSON.parse(e.data); if (st.state === 'playing' && st.game === 'jump') jumpView(); });
   es.addEventListener('bak', e => { const m = JSON.parse(e.data); if (st.bak) st.bak.info = m; if (st.state === 'playing' && st.game === 'bak') bakUpdate(m); });
   es.addEventListener('kicked', e => {
@@ -1866,7 +1869,7 @@ $('#tyIn').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDe
 
 // ---------------- 잡아잡아: 떨어지는 자를 잡아라 (모두 같은 단계를 동시에) ----------------
 const ck = { key: null, taps: {}, raf: 0, lastK: -1 };
-const ckWinP = (C, L) => { const D = C.YF - C.Y0, F = C.FT || 0; return [Math.sqrt(2 * (D - F) / C.G) - (C.EG || 0), Math.sqrt(2 * (D + L + F) / C.G) + C.SLACK]; };   // 서버와 같은 계산
+const ckWinP = (C, L, G) => { G = G || ((C.rounds || []).find(r => r.L === L) || {}).G || C.G; const D = C.YF - C.Y0, F = C.FT || 0; return [Math.sqrt(2 * (D - F) / G) - (C.EG || 0), Math.sqrt(2 * (D + L + F) / G) + C.SLACK]; };   // 서버와 같은 계산 (단계마다 빨라짐)
 function ckRound(C, rel) {                                 // 지금 몇 단계인지 (rel = 시작 후 ms)
   let k = 0; for (let i = 0; i < C.rounds.length; i++) if (rel >= C.rounds[i].at - 200) k = i;
   return k;
@@ -1898,15 +1901,12 @@ function ckFrame() {
   // 자 위치: 화면 위 안 보이는 곳에서 갑자기 떨어져요 (점점 빨라짐 · 중력 가속도)
   let s = rel < 0 ? -1 : (rel - R.drop) / 1000;
   if (tap && tap.ok) s = tap.sec;                           // 잡았으면 그 자리에서 멈춤
-  let bottom = C.Y0 + (s > 0 ? 0.5 * C.G * s * s : 0);
+  let bottom = C.Y0 + (s > 0 ? 0.5 * (R.G || C.G) * s * s : 0);
   if (tap && tap.ok) bottom = Math.min(Math.max(bottom, C.YF + 0.012), C.YF + R.L - 0.012);   // 잡은 자는 꼭 두 손가락 사이에 보이게
   const rl = $('#ckRuler'); rl.style.height = (R.L * H) + 'px'; rl.style.top = ((bottom - R.L) * H) + 'px';
   rl.style.width = rw + 'px'; rl.style.marginLeft = (-rw / 2) + 'px';
   rl.style.visibility = bottom - R.L > 1.05 || bottom < 0 ? 'hidden' : 'visible';
-  const tip = $('#ckTip');
-  if (rel < 0) tip.textContent = '준비…';
-  else if (!tap) tip.textContent = s < 0 ? '위에서 자가 떨어져요… 👀' : '지금!? 잡아요!';
-  else tip.textContent = k + 1 < C.rounds.length ? '다음 단계를 기다려요…' : '끝! 결과를 기다려요';
+  $('#ckTip').textContent = '';                              // 언제 떨어지는지 힌트 글씨는 없어요 (눈으로만!)
   if (!tap && s > ckWinP(C, R.L)[1] + 0.05 && !$('#ckMsg').textContent) { $('#ckMsg').textContent = '놓쳤어요 😅'; $('#ckMsg').className = 'bad'; }
 }
 $('#catch').addEventListener('pointerdown', e => {
