@@ -1591,7 +1591,7 @@ function relayView() {
   z.className = mine ? 'go' : next ? 'next' : doneMe ? 'done' : '';
   if (fin != null) { $('#rlBig').textContent = '🏁 우리 팀 도착!'; $('#rlSub').textContent = `${(fin / 1000).toFixed(1)}초`; }
   else if (mine) { $('#rlBig').textContent = `${Math.min(rl.taps, need)} / ${need}`; $('#rlSub').textContent = '달려!! 화면을 연타! 🏃💨'; }
-  else if (next) { $('#rlBig').textContent = '다음이 내 차례!'; $('#rlSub').textContent = `${esc(cur.name)} → 나에게 바톤이 와요. 준비!`; }
+  else if (next) { $('#rlBig').textContent = '다음이 내 차례!'; $('#rlSub').textContent = `${esc(cur.name)} → 나에게 바톤이 와요. 준비! (폰 옆 버튼은 잡지 말고 · 책상에 놓고 연타 추천)`; }
   else if (doneMe) { $('#rlBig').textContent = '수고했어요! 👏'; $('#rlSub').textContent = '팀원을 응원해요'; }
   else { $('#rlBig').textContent = `내 차례까지 ${myK - idx}명`; $('#rlSub').textContent = '트랙의 노란 "나" 자리에서 바톤을 받아요'; }
   $('#rlStatus').innerHTML = `${T.e} <b>${esc(T.n)}</b> · 지금 <b>${Math.min(idx, T.order.length - 1) + 1}번 주자 ${esc(cur.name)}</b>${fin == null && row ? ` (${row[2]} / ${legs[idx] || ''})` : ''}<br>` +
