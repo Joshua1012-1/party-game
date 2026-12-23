@@ -53,16 +53,17 @@ const TEST_SCALE = Math.min(1, Math.max(0.05, Number(process.env.TEST_SCALE) || 
 const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'dash', 'rps', 'bomb', 'typing', 'catch', 'relay', 'three', 'bak', 'jump'];
 const { TYPE_CATS, TYPE_ORDER } = require('./public/typing.js');
 // 잡아잡아: 자가 떨어지는 모습 (폰과 서버가 같은 계산) — 거리는 '놀이 상자 높이' 단위, 시간은 초
-const CK = { G: 2.4, Y0: -0.03, YF: 0.66, FT: 0.015, EG: 0.05, SLACK: 0.02, LEN: [0.26, 0.21, 0.17, 0.135, 0.11, 0.09, 0.072, 0.058, 0.047, 0.038] };   // 자는 화면 위 안 보이는 곳에서 떨어져요 · FT = 손가락 굵기의 반
+const CK = { G: 2.6, GUP: 0.12, Y0: -0.03, YF: 0.66, FT: 0.015, EG: 0.05, SLACK: 0.02, LEN: [0.26, 0.21, 0.17, 0.135, 0.11, 0.09, 0.072, 0.058, 0.047, 0.038] };   // 자는 화면 위 안 보이는 곳에서 떨어져요 · FT = 손가락 굵기의 반
 // 잡는 때: [자 끝이 손가락에 닿는 때 − 여유 EG, 자 위쪽이 손가락을 지나가는 때 + 여유 SLACK]
 // EG: 움직이는 물체는 눈에 실제보다 조금 앞서 보여서(0.05초쯤), 자 끝이 손가락에 닿기 직전에 눌러도 잡은 걸로 쳐요
-const ckWin = L => { const D = CK.YF - CK.Y0; return [Math.sqrt(2 * (D - CK.FT) / CK.G) - CK.EG, Math.sqrt(2 * (D + L + CK.FT) / CK.G) + CK.SLACK]; };
+const ckWin = (L, G = CK.G) => { const D = CK.YF - CK.Y0; return [Math.sqrt(2 * (D - CK.FT) / G) - CK.EG, Math.sqrt(2 * (D + L + CK.FT) / G) + CK.SLACK]; };
+const ckG = k => Math.round(CK.G * (1 + CK.GUP * k) * 1000) / 1000;   // 단계가 오를수록 자가 조금씩 더 빨리 떨어져요 (10단계는 1단계의 2배쯤)
 function makeCatchRounds(n) {           // 모두 같은 순서: 단계 시작 → (매달려 있다가) 떨어짐 → 결과 → 다음 단계
   const out = []; let t = 0;
   for (let k = 0; k < n; k++) {
     const L = CK.LEN[Math.min(k, CK.LEN.length - 1)], hang = 1000 + Math.floor(Math.random() * 2200);   // 언제 떨어질지 몰라요
-    const drop = t + hang, end = drop + Math.round(ckWin(L)[1] * 1000) + 450;
-    out.push({ at: t, drop, end, L });
+    const G = ckG(k), drop = t + hang, end = drop + Math.round(ckWin(L, G)[1] * 1000) + 450;
+    out.push({ at: t, drop, end, L, G });
     t = end + 1100;
   }
   return out;
@@ -883,6 +884,10 @@ function handleInput(room, p, body) {
     if (!Number.isFinite(t) || t < now - 3000 || t > now + 1000 || t - last < 150) return;   // 너무 이상한 시각·연타는 무시 (느린 인터넷은 받아줌)
     p.jt.push(t); if (p.jt.length > 40) p.jt.splice(0, p.jt.length - 40);
     room.jr.dirty = true;
+    // 팀원 폰과 진행자 화면에 바로 알려요 (기다리지 않고) → 다른 사람 점프도 내 화면에서 거의 동시에 보여요
+    const jj = { i: p.id, t, k: T.i };
+    for (const q of room.players.values()) if (q.conn && q.team === p.team && q.id !== p.id) sse(q.conn, 'jj', jj);
+    toHost(room, 'jj', jj);
     return;
   }
   if (g.type === 'survive') {             // 달려달려: 폰이 버틴 시간을 알려줌 (길을 벗어나면 끝)
@@ -964,7 +969,7 @@ function handleInput(room, p, body) {
     // 누른 시각(t)은 폰이 보낸 서버 기준 시각 · 인터넷이 느리면 늦게 도착하니 4초까지는 기다려 줘요 (미래 시각은 안 됨)
     if (t > now + 500 || t < now - 4000 || t < room.startAt + R.at - 300) return;
     const sec = (Math.min(t, now + 500) - room.startAt - R.drop) / 1000;   // 떨어지기 시작한 뒤 몇 초에 눌렀나
-    const [t1, t2] = ckWin(R.L), ok = sec >= t1 && sec <= t2;
+    const [t1, t2] = ckWin(R.L, R.G), ok = sec >= t1 && sec <= t2;
     p.ck[k] = { ok, sec };
     if (ok) { p.score++; p.ckReact = (p.ckReact || 0) + Math.max(0, Math.round((sec - t1) * 1000)); }
     room.dirty = true;
@@ -1060,6 +1065,18 @@ setInterval(() => {
     toHost(room, 'scores', scoreList(room));
   }
 }, 150);
+
+// 튕긴 폰 정리: 살아 있다는 신호가 20초 넘게 없으면 연결이 끊긴 걸로 봐요 (게임에서 기다리지 않게)
+setInterval(() => {
+  const now = Date.now();
+  for (const room of rooms.values()) {
+    let changed = false;
+    for (const p of room.players.values()) {
+      if (p.conn && p.hb && now - p.hb > 20000) { const c = p.conn; p.conn = null; p.lastSeen = p.hb; try { c.end(); } catch (_) {} changed = true; }
+    }
+    if (changed) { toHost(room, 'players', playerList(room)); if (room.state === 'playing') room.dirty = true; }
+  }
+}, 4000);
 
 // 오래된 방 / 오래 나가 있는 참가자 정리
 setInterval(() => {
@@ -1212,7 +1229,7 @@ const server = http.createServer(async (req, res) => {
       if (!pl) return json(res, 404, { error: 'player' });
       openStream(req, res);
       const old = pl.conn;
-      pl.conn = res;
+      pl.conn = res; if (pl.hb) pl.hb = Date.now();   // 다시 연결되면 살아 있다는 신호도 새로
       if (old && old !== res) try { old.end(); } catch (_) {}
       sse(res, 'you', youMsg(pl));
       sse(res, 'state', stateMsg(room));
@@ -1225,7 +1242,11 @@ const server = http.createServer(async (req, res) => {
 
     if (p.startsWith('/api/') && req.method !== 'POST') return json(res, 405, { error: 'method' });
 
-    if (p === '/api/ping') return json(res, 200, { ok: true, serverNow: Date.now() });
+    if (p === '/api/ping') {                // 시계 맞추기 + 폰이 살아 있다는 신호 (5초마다)
+      const b = await readBody(req), room = b && rooms.get(String(b.r)), pl = room && room.players.get(b.pid);
+      if (pl) { pl.lastSeen = pl.hb = Date.now(); }
+      return json(res, 200, { ok: true, serverNow: Date.now() });
+    }
 
     if (p === '/api/room') {
       const b = await readBody(req);
@@ -1362,7 +1383,12 @@ const server = http.createServer(async (req, res) => {
       if (b.action === 'lobby') { backToLobby(room); return json(res, 200, { ok: true }); }
       if (b.action === 'kick') {
         const pl = room.players.get(b.pid);
-        if (pl) { room.players.delete(b.pid); if (pl.conn) { sse(pl.conn, 'kicked', {}); pl.conn.end(); } }
+        if (pl) {
+          room.players.delete(b.pid); if (pl.conn) { sse(pl.conn, 'kicked', {}); pl.conn.end(); }
+          if (room.tour) { room.tour.totals.delete(b.pid); room.tour.standings = rankStandings(room.tour.totals); }   // 종합 대회 순위에서도 빼요
+          if (room.state === 'playing') room.dirty = true;
+          if (room.state === 'result' || room.state === 'intro') toAll(room, 'state', stateMsg(room));
+        }
         toHost(room, 'players', playerList(room));
         if (room.mode === 'team' && room.state === 'lobby') toAll(room, 'state', stateMsg(room));
         return json(res, 200, { ok: true });
