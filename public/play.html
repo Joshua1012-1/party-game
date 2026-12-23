@@ -416,10 +416,11 @@
   #ckRuler { position:absolute; left:50%; width:46px; margin-left:-23px; border-radius:6px; background:#ffd23f;
              background-image:repeating-linear-gradient(#0000 0 9px, #6b4a00 9px 11px), linear-gradient(90deg, #f4b400, #ffe27a 45%, #f4b400);
              background-size:40% 100%, 100% 100%; background-repeat:repeat-y, no-repeat; box-shadow:0 4px 12px #0008; }
-  /* 손: 엄지(왼쪽)와 검지(오른쪽) 사이로 자가 지나가요 · 누르면 두 손가락이 오므려져요 */
-  #ckHandW { position:absolute; z-index:2; pointer-events:none; filter:drop-shadow(0 4px 6px #0007); }
-  #ckHandW .chThumb, #ckHandW .chIndex { transition:transform .07s ease-out; }
-  #ckBox.shut .chThumb { transform:rotate(21deg); } #ckBox.shut .chIndex { transform:rotate(-18deg); }
+  /* 손: 양쪽에서 검지로 가리키는 손 👉 👈 · 두 검지 끝 사이로 자가 지나가요 · 누르면 두 손이 안쪽으로 와서 자를 집어요 */
+  #ckHandW { position:absolute; inset:0; z-index:2; pointer-events:none; }
+  .chH { position:absolute; filter:drop-shadow(0 4px 6px #0007); transition:transform .07s ease-out; }
+  .chH.r svg { transform:scaleX(-1); }
+  #ckBox.shut .chH.l { transform:translateX(var(--gap)); } #ckBox.shut .chH.r { transform:translateX(calc(-1 * var(--gap))); }
   #ckHand { position:absolute; left:6%; font-size:40px; transform:translateY(-50%); z-index:3; font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
   #ckLine { position:absolute; left:0; right:0; height:0; border-top:2px dashed #ffffff22; }
   #ckMsg { position:absolute; left:0; right:0; top:8%; text-align:center; font-size:30px; font-weight:900; z-index:4; text-shadow:0 2px 8px #000; }
@@ -1794,16 +1795,20 @@ function ckFrame() {
   $('#ckStage').textContent = `${k + 1}단계 / ${C.rounds.length}`;
   $('#ckScore').textContent = `잡은 횟수 ${Object.values(ck.taps).filter(x => x.ok).length}`;
   $('#ckLine').style.top = (C.YF * H) + 'px';
-  // 손 그림: 손가락 끝(그림의 y=22)이 잡는 선에 오게, 자 굵기도 손에 맞춰요
-  const hw = $('#ckHandW'), W = box.clientWidth, sc = Math.min(W * 0.72 / 240, (1 - C.YF) * H * 0.92 / 130), sw = 240 * sc;   // 손바닥까지 다 보이게
-  if (!hw.firstChild && window.CATCH_HAND) hw.innerHTML = CATCH_HAND;
-  hw.style.width = sw + 'px'; hw.style.left = (W - sw) / 2 + 'px'; hw.style.top = (C.YF * H - 22 * sc) + 'px';
+  // 손 그림: 두 검지(그림의 y=33)가 잡는 선 높이에, 검지 끝은 자 양옆에 (눌러서 오므리면 자에 닿아요)
+  const hw = $('#ckHandW'), W = box.clientWidth, hwid = Math.min(W * 0.4, 170), sc = hwid / 120, rw = 34;
+  if (!hw.firstChild && window.CATCH_HAND) hw.innerHTML = `<div class="chH l">${CATCH_HAND}</div><div class="chH r">${CATCH_HAND}</div>`;
+  const gap = 18, tipX = 117 * sc, topY = C.YF * H - 33 * sc;
+  hw.style.setProperty('--gap', gap + 'px');
+  hw.querySelectorAll('.chH').forEach(h => { h.style.width = hwid + 'px'; h.style.top = topY + 'px'; });
+  const L = hw.querySelector('.l'), Rh = hw.querySelector('.r');
+  if (L) { L.style.left = (W / 2 - rw / 2 - gap - tipX) + 'px'; Rh.style.left = (W / 2 + rw / 2 + gap - (120 - 117) * sc) + 'px'; }
   // 자 위치: 떨어지기 전엔 매달려 있고, 떨어지면 점점 빨라져요 (중력 가속도)
   let s = rel < 0 ? -1 : (rel - R.drop) / 1000;
   if (tap && tap.ok) s = tap.sec;                           // 잡았으면 그 자리에서 멈춤
   const bottom = C.Y0 + (s > 0 ? 0.5 * C.G * s * s : 0);
   const rl = $('#ckRuler'); rl.style.height = (R.L * H) + 'px'; rl.style.top = ((bottom - R.L) * H) + 'px';
-  rl.style.width = (30 * sc) + 'px'; rl.style.marginLeft = (-15 * sc) + 'px';
+  rl.style.width = rw + 'px'; rl.style.marginLeft = (-rw / 2) + 'px';
   rl.style.visibility = bottom - R.L > 1.05 ? 'hidden' : 'visible';
   const tip = $('#ckTip');
   if (rel < 0) tip.textContent = '준비…';

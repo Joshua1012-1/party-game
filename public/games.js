@@ -56,26 +56,21 @@
   const GAME_PIC = {
     hurdle: `<img src="/hurdle_howto.jpg" alt="허들 달리기 화면: 왼쪽 파란 버튼 = 점프 (허들이 오면), 오른쪽 초록 버튼 = 달려 (평지에서)">`,   // 실제 게임 화면 그대로
   };
-  // 잡아잡아: 엄지와 검지로 집는 손 (손가락 끝 = 잡는 선, 가운데로 자가 지나가요). 폰·진행자 화면이 같이 써요
-  const CATCH_HAND = `<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto;overflow:visible">
-    <defs><linearGradient id="chSkin" x1="0" x2="1"><stop offset="0" stop-color="#ffdcbd"/><stop offset=".55" stop-color="#f6c39b"/><stop offset="1" stop-color="#e3a479"/></linearGradient>
-      <linearGradient id="chSkin2" x1="0" x2="1"><stop offset="0" stop-color="#f3bb92"/><stop offset="1" stop-color="#d9976d"/></linearGradient></defs>
-    <g stroke="#b97b55" stroke-width="2.2" stroke-linejoin="round">
-      <circle cx="171" cy="104" r="14" fill="url(#chSkin2)"/><circle cx="175" cy="124" r="14" fill="url(#chSkin2)"/><circle cx="174" cy="143" r="13" fill="url(#chSkin2)"/>
-      <path d="M88 138 L164 138 L170 230 L84 230 Z" fill="url(#chSkin2)"/>
-      <path d="M78 96 Q76 84 92 82 L150 76 Q170 76 172 96 L176 128 Q172 150 150 152 L100 152 Q76 150 74 128 Z" fill="url(#chSkin)"/>
-      <path d="M100 118 Q118 124 140 116" fill="none" stroke="#c98a62" stroke-width="2" opacity=".6"/>
+  // 잡아잡아: 검지로 가리키는 손 (👉 모양, 살색). 왼쪽 손은 그대로, 오른쪽 손은 좌우를 뒤집어 써요.
+  // 그림 크기 120×80 · 검지 끝 = (117, 33) → 두 검지 끝 사이로 자가 지나가요
+  const CATCH_HAND = `<svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto;overflow:visible">
+    <defs><linearGradient id="chSk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9b8"/><stop offset="1" stop-color="#eaa77c"/></linearGradient>
+      <linearGradient id="chSk2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6c39b"/><stop offset="1" stop-color="#d9946a"/></linearGradient></defs>
+    <g stroke="#b9774f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M26 30 Q22 12 30 4 Q36 -1 41 5 Q44 12 42 26 Z" fill="url(#chSk)"/>
+      <path d="M6 40 Q4 24 22 22 L58 24 Q66 25 66 34 L66 68 Q64 78 50 78 L20 78 Q6 76 6 62 Z" fill="url(#chSk)"/>
+      <rect x="48" y="25" width="70" height="16" rx="8" fill="url(#chSk)"/>
+      <rect x="44" y="41" width="27" height="12" rx="6" fill="url(#chSk2)"/>
+      <rect x="44" y="52" width="25" height="12" rx="6" fill="url(#chSk2)"/>
+      <rect x="42" y="63" width="22" height="12" rx="6" fill="url(#chSk2)"/>
+      <path d="M72 33 L76 33 M90 33 L94 33" stroke="#c98a62" stroke-width="1.8" opacity=".7"/>
+      <path d="M28 10 Q34 6 39 10" fill="none" stroke="#c98a62" stroke-width="1.6" opacity=".6"/>
     </g>
-    <g class="chThumb" style="transform-origin:90px 105px;transform-box:view-box">
-      <g transform="translate(90 105) rotate(-18)" stroke="#b97b55" stroke-width="2.2">
-        <rect x="-15" y="-82" width="30" height="96" rx="15" fill="url(#chSkin)"/>
-        <rect x="-9" y="-79" width="18" height="17" rx="8" fill="#ffe9e0" stroke="#e0b4a0" stroke-width="1.5"/>
-        <path d="M-10 -44 Q0 -40 10 -44" fill="none" stroke="#c98a62" stroke-width="1.8"/></g></g>
-    <g class="chIndex" style="transform-origin:150px 100px;transform-box:view-box">
-      <g transform="translate(150 100) rotate(16)" stroke="#b97b55" stroke-width="2.2">
-        <rect x="-13" y="-86" width="26" height="100" rx="13" fill="url(#chSkin)"/>
-        <rect x="-8" y="-83" width="16" height="15" rx="7" fill="#ffe9e0" stroke="#e0b4a0" stroke-width="1.5"/>
-        <path d="M-9 -52 Q0 -48 9 -52 M-9 -24 Q0 -20 9 -24" fill="none" stroke="#c98a62" stroke-width="1.8"/></g></g>
   </svg>`;
   root.CATCH_HAND = CATCH_HAND;
   root.GAME_PIC = GAME_PIC;
