@@ -37,6 +37,7 @@ const GAMES = {
   relay:    { name: '이어달리기',      type: 'relay', duration: 0, maxPerSec: 14, leg: 150, lastLeg: 200, teamOnly: true },   // 팀전 전용: 한 명당 150번(마지막 주자 200번) 누르면 바톤터치
   bak:      { name: '박 터트리기',     type: 'bak', duration: 90000, teamOnly: true, per: 10, cool: 260 },                  // 팀전 전용: 팀원 1명당 10번 맞히면 박이 열림 (인원이 달라도 공평)
   three:    { name: '2인3각',          type: 'three', duration: 0, teamOnly: true, per: 24, win: 350, minGap: 160, stun: 700 },   // 팀전 전용: 2명씩 짝 → 왼쪽=오른발, 오른쪽=왼발 같이 눌러야 한 걸음 · 짝끼리 이어달리기
+  pk:       { name: '승부차기',        type: 'pk', duration: 1200000, teamOnly: true, kicks: 5, aimMs: 7000, showMs: 3000, maxKicks: 10 },   // 팀전 전용: 팀 수가 짝수면 토너먼트, 홀수면 모든 팀이 컴퓨터와
   kart:     { name: '카트 레이스',     type: 'kart', duration: 150000, teamOnly: true, per: 100, maxPerSec: 14, boostMs: 2500, maxCharge: 2 },   // 팀원들이 모두 합쳐 100번 누르면 부스터 1개   // 팀전 전용: 팀장은 운전, 팀원은 연타로 부스터 충전
   jump:     { name: '단체줄넘기',      type: 'jump', duration: 60000, teamOnly: true, enterMax: 0 },      // 팀전 전용: 모두 줄 안에서 시작 → 점프! 점점 빨라짐, 많이 넘은 팀 승리
   dash:     { name: '달려달려',        type: 'survive', duration: 60000 },                                  // 다가오는 길을 벗어나지 않고 오래 버티기
@@ -51,21 +52,22 @@ const GAMES = {
   balance:  { name: '균형 잡기',       type: 'hold', duration: 30000 },
 };
 const TEST_SCALE = Math.min(1, Math.max(0.05, Number(process.env.TEST_SCALE) || 1));   // 테스트할 때만 게임 시간을 줄임 (평소엔 1)
-const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'dash', 'rps', 'bomb', 'typing', 'catch', 'relay', 'three', 'bak', 'jump', 'kart'];
+const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'dash', 'rps', 'bomb', 'typing', 'catch', 'relay', 'three', 'bak', 'jump', 'kart', 'pk'];
 const { TYPE_CATS, TYPE_ORDER } = require('./public/typing.js');
 const KART = require('./public/kart.js');   // 카트 레이스 서킷 (폰·진행자와 같은 트랙)
 // 잡아잡아: 자가 떨어지는 모습 (폰과 서버가 같은 계산) — 거리는 '놀이 상자 높이' 단위, 시간은 초
-const CK = { G: 2.6, GUP: 0.12, Y0: -0.03, YF: 0.66, FT: 0.015, EG: 0.05, SLACK: 0.02, LEN: [0.26, 0.21, 0.17, 0.135, 0.11, 0.09, 0.072, 0.058, 0.047, 0.038] };   // 자는 화면 위 안 보이는 곳에서 떨어져요 · FT = 손가락 굵기의 반
+const CK = { G: 2.6, GUP: 0.12, GUP2: 0.26, Y0: -0.03, YF: 0.66, FT: 0.015, EG: 0.05, EG2: 0.025, SLACK: 0.02, LEN: [0.26, 0.21, 0.17, 0.135, 0.11, 0.075, 0.058, 0.045, 0.035, 0.028] };   // 6단계부터는 훨씬 어려워요   // 자는 화면 위 안 보이는 곳에서 떨어져요 · FT = 손가락 굵기의 반
 // 잡는 때: [자 끝이 손가락에 닿는 때 − 여유 EG, 자 위쪽이 손가락을 지나가는 때 + 여유 SLACK]
 // EG: 움직이는 물체는 눈에 실제보다 조금 앞서 보여서(0.05초쯤), 자 끝이 손가락에 닿기 직전에 눌러도 잡은 걸로 쳐요
-const ckWin = (L, G = CK.G) => { const D = CK.YF - CK.Y0; return [Math.sqrt(2 * (D - CK.FT) / G) - CK.EG, Math.sqrt(2 * (D + L + CK.FT) / G) + CK.SLACK]; };
-const ckG = k => Math.round(CK.G * (1 + CK.GUP * k) * 1000) / 1000;   // 단계가 오를수록 자가 조금씩 더 빨리 떨어져요 (10단계는 1단계의 2배쯤)
+const ckWin = (L, G = CK.G, EG = CK.EG) => { const D = CK.YF - CK.Y0; return [Math.sqrt(2 * (D - CK.FT) / G) - EG, Math.sqrt(2 * (D + L + CK.FT) / G) + CK.SLACK]; };
+const ckG = k => Math.round(CK.G * (1 + CK.GUP * Math.min(k, 4) + CK.GUP2 * Math.max(0, k - 4)) * 1000) / 1000;   // 1~5단계는 조금씩, 6단계부터는 확 빨라져요
+const ckEG = k => k >= 5 ? CK.EG2 : CK.EG;   // 단계가 오를수록 자가 조금씩 더 빨리 떨어져요 (10단계는 1단계의 2배쯤)
 function makeCatchRounds(n) {           // 모두 같은 순서: 단계 시작 → (매달려 있다가) 떨어짐 → 결과 → 다음 단계
   const out = []; let t = 0;
   for (let k = 0; k < n; k++) {
     const L = CK.LEN[Math.min(k, CK.LEN.length - 1)], hang = 1000 + Math.floor(Math.random() * 2200);   // 언제 떨어질지 몰라요
-    const G = ckG(k), drop = t + hang, end = drop + Math.round(ckWin(L, G)[1] * 1000) + 450;
-    out.push({ at: t, drop, end, L, G });
+    const G = ckG(k), EG = ckEG(k), drop = t + hang, end = drop + Math.round(ckWin(L, G, EG)[1] * 1000) + 450;
+    out.push({ at: t, drop, end, L, G, EG });
     t = end + 1100;
   }
   return out;
@@ -220,6 +222,153 @@ function relayTick(room) {
     toAll(room, 'relay', relayInfo(room));
   }
   later(room, 220, () => relayTick(room));
+}
+// ---------------- 승부차기: 짝수 팀 → 토너먼트, 홀수 팀 → 모두 컴퓨터와 · 번갈아 5번씩 (같으면 한 번씩 더) ----------------
+const CPU = -1;
+if (process.env.PK_FAST) Object.assign(GAMES.pk, { aimMs: 2500, showMs: 1200 });   // 테스트용으로만 빠르게
+function pkMembers(room, i) { return [...room.players.values()].filter(p => p.team === i && isActive(p)).sort((a, b) => (a.teamAt || 0) - (b.teamAt || 0)); }
+function pkOrder(room, i) {               // 팀장이 정한 차는 순서 + 새로 온 사람은 뒤에
+  const mem = pkMembers(room, i), ids = new Set(mem.map(p => p.id));
+  const saved = ((room.pkOrders || {})[i] || []).filter(id => ids.has(id));
+  return [...saved, ...mem.map(p => p.id).filter(id => !saved.includes(id))];
+}
+function pkKeeperOf(room, i) {            // 팀장이 정한 골키퍼 (안 정했으면 팀장)
+  const pick = room.players.get((room.pkKeepers || {})[i]);
+  if (pick && pick.team === i && isActive(pick)) return pick.id;
+  const lead = teamLeader(room, i); if (lead && isActive(lead)) return lead.id;
+  const m = pkMembers(room, i)[0]; return m ? m.id : null;
+}
+function pkRoster(room) {
+  if (room.mode !== 'team') return null;
+  return TEAMS.slice(0, room.teamCount).map((t, i) => {
+    const order = pkOrder(room, i); if (!order.length) return null;
+    const lead = teamLeader(room, i), keeper = pkKeeperOf(room, i);
+    return { i, n: teamName(room, i), c: t.c, e: t.e, leader: lead ? lead.id : null, keeper,
+      order: order.map(id => { const p = room.players.get(id); return { id, name: p.name, ...look(p) }; }) };
+  }).filter(Boolean);
+}
+const pkName = (room, i) => i === CPU ? '컴퓨터' : teamName(room, i);
+function pkNewMatch(room, a, b, round) {
+  const P = room.pk, m = { id: P.nextId++, round, a, b, sa: 0, sb: 0, ha: [], hb: [], kick: null, done: false, win: null, coin: false, wait: Date.now() + 1500 };
+  P.matches.push(m); return m;
+}
+function pkActive(room, i, id) { if (i === CPU) return false; const p = room.players.get(id); return !!p && !leftGame(p); }
+function pkStartKick(room, m, now) {
+  const side = m.ha.length <= m.hb.length ? 'a' : 'b', att = m[side], def = side === 'a' ? m.b : m.a;
+  let kicker = null, keeper = null;
+  if (att !== CPU) {                       // 순서대로 돌아가며 (나간 사람은 건너뛰기)
+    const order = room.pk.orders[att] || [], N = room.pk.next;   // 다음 경기에서도 이어서 (모두 골고루 차요)
+    N[att] = N[att] || 0;
+    for (let t = 0; t < order.length; t++) { const id = order[(N[att] + t) % order.length]; if (pkActive(room, att, id)) { kicker = id; N[att] += t + 1; break; } }
+    if (!kicker && order.length) { kicker = order[N[att] % order.length]; N[att]++; }
+  }
+  if (def !== CPU) {
+    keeper = room.pk.keepers[def];
+    if (!pkActive(room, def, keeper)) { const alt = (room.pk.orders[def] || []).find(id => pkActive(room, def, id)); if (alt) keeper = room.pk.keepers[def] = alt; }
+  }
+  const g = GAMES.pk;
+  m.kick = { side, kicker, keeper, kz: null, gz: null, phase: 'aim', until: now + g.aimMs, at: now, goal: null,
+    cpuK: att === CPU ? now + 900 + Math.random() * 2200 : null, cpuG: def === CPU ? now + 700 + Math.random() * 2400 : null };
+}
+function pkDecided(m) {                   // 승부가 났는지 (남은 차기로 따라잡을 수 없으면 바로 끝)
+  const K = GAMES.pk.kicks, na = m.ha.length, nb = m.hb.length;
+  if (na <= K && nb <= K) {
+    if (m.sa > m.sb + (K - nb)) return 'a';
+    if (m.sb > m.sa + (K - na)) return 'b';
+  }
+  if (na >= K && na === nb && m.sa !== m.sb) return m.sa > m.sb ? 'a' : 'b';
+  if (na >= GAMES.pk.maxKicks && na === nb) { m.coin = true; return Math.random() < 0.5 ? 'a' : 'b'; }   // 10번씩 차도 같으면 동전 던지기
+  return null;
+}
+function pkInfo(room) {
+  const P = room.pk;
+  return { round: P.round, over: P.over, mode: P.mode, bye: P.bye, byes: P.byes, champ: P.champ, size: P.sizes[P.round], m: P.matches.filter(m => m.round === P.round || P.over).map(m => {
+    const k = m.kick, show = k && k.phase === 'show';
+    return { id: m.id, r: m.round, a: m.a, b: m.b, sa: m.sa, sb: m.sb, ha: m.ha, hb: m.hb, done: m.done, win: m.win, coin: m.coin,
+      k: k ? { side: k.side, kicker: k.kicker, keeper: k.keeper, phase: k.phase, until: k.until, at: k.at, kc: k.kz != null, gc: k.gz != null,
+        kz: show ? k.kz : null, gz: show ? k.gz : null, goal: show ? k.goal : null } : null };
+  }) };
+}
+function pkSend(room) { room.pk.dirty = false; room.pk.sentAt = Date.now(); toAll(room, 'pk', pkInfo(room)); }
+function pkTick(room) {
+  if (room.state !== 'playing' || room.game !== 'pk' || !room.pk) return;
+  const P = room.pk, g = GAMES.pk, now = Date.now();
+  for (const m of P.matches) {
+    if (m.done || m.round !== P.round) continue;
+    if (!m.kick) { if (now >= m.wait) { pkStartKick(room, m, now); P.dirty = true; } continue; }
+    const k = m.kick;
+    if (k.phase === 'aim') {
+      if (k.cpuK && now >= k.cpuK && k.kz == null) { k.kz = 1 + Math.floor(Math.random() * 6); P.dirty = true; }
+      if (k.cpuG && now >= k.cpuG && k.gz == null) { k.gz = 1 + Math.floor(Math.random() * 6); P.dirty = true; }
+      const att = m[k.side], def = k.side === 'a' ? m.b : m.a;
+      // 차는 사람·막는 사람이 나갔으면 기다리지 않고 바로 아무 데나
+      if (k.kz == null && att !== CPU && !pkActive(room, att, k.kicker) && now - k.at > 1500) k.kz = 1 + Math.floor(Math.random() * 6);
+      if (k.gz == null && def !== CPU && !pkActive(room, def, k.keeper) && now - k.at > 1500) k.gz = 1 + Math.floor(Math.random() * 6);
+      if ((k.kz != null && k.gz != null) || now >= k.until) {
+        if (k.kz == null) k.kz = 1 + Math.floor(Math.random() * 6);
+        if (k.gz == null) k.gz = 1 + Math.floor(Math.random() * 6);
+        k.phase = 'show'; k.at = now; k.until = now + g.showMs; k.goal = k.kz !== k.gz;
+        if (k.goal) m['s' + k.side]++;
+        m['h' + k.side].push(k.goal ? 1 : 0);
+        const kp = room.players.get(k.kicker), gp = room.players.get(k.keeper);   // 개인 기록
+        if (kp) { kp.pkK = (kp.pkK || 0) + 1; if (k.goal) { kp.pkG = (kp.pkG || 0) + 1; kp.score = (kp.score || 0) + 1; } }
+        if (gp) { gp.pkF = (gp.pkF || 0) + 1; if (!k.goal) { gp.pkS = (gp.pkS || 0) + 1; gp.score = (gp.score || 0) + 1; } }
+        P.dirty = true;
+      }
+    } else if (now >= k.until) {
+      const w = pkDecided(m);
+      if (w) { m.done = true; m.win = m[w]; m.kick = null; m.lose = w === 'a' ? m.b : m.a; if (m.lose !== CPU) P.out[m.lose] = m.round; }
+      else pkStartKick(room, m, now);
+      P.dirty = true;
+    }
+  }
+  const cur = P.matches.filter(m => m.round === P.round);
+  if (!P.over && cur.length && cur.every(m => m.done) && !P.nextAt) P.nextAt = now + 3500;   // 이번 라운드 끝 → 잠깐 결과를 보여주고 다음 라운드
+  if (P.nextAt && now >= P.nextAt) {
+    P.nextAt = 0;
+    const winners = P.mode === 'cup' ? cur.map(m => m.win).concat(P.bye != null ? [P.bye] : []) : [];
+    P.bye = null;
+    if (P.mode === 'cpu' || winners.length <= 1) { P.over = true; P.champ = winners[0] ?? null; P.dirty = true; pkSend(room); endSoon(room, 4000); return; }
+    P.round++;
+    const list = [...winners].sort((x, y) => x - y);
+    if (list.length % 2) { P.bye = list.pop(); P.byes[P.round] = P.bye; }          // 남는 팀은 다음 라운드로 바로 (부전승)
+    P.sizes[P.round] = list.length + (P.bye != null ? 1 : 0);
+    for (let k = 0; k < list.length; k += 2) pkNewMatch(room, list[k], list[k + 1], P.round);
+    P.dirty = true; toAll(room, 'state', stateMsg(room));
+  }
+  if (P.dirty || now - (P.sentAt || 0) > 1500) pkSend(room);
+  later(room, 100, () => pkTick(room));
+}
+function pkResults(room, g) {
+  const P = room.pk, teams = TEAMS.slice(0, room.teamCount).map((_, i) => i).filter(i => (P.orders[i] || []).length);
+  const ms = i => P.matches.filter(m => m.a === i || m.b === i);
+  const last = i => ms(i).slice(-1)[0];
+  let val, tlabel;
+  if (P.mode === 'cup') {
+    const maxR = P.round;
+    val = i => i === P.champ ? 0 : P.out[i] != null ? (maxR - P.out[i] + 1) * 10 : 5;   // 늦게 떨어질수록 높은 순위 (같은 라운드는 공동)
+    tlabel = i => { const m = last(i), sc = m ? (m.a === i ? `${m.sa}:${m.sb}` : `${m.sb}:${m.sa}`) : '';
+      if (i === P.champ) return `🏆 우승 (결승 ${sc}${m && m.coin ? ' · 🪙' : ''})`;
+      const r = P.out[i], n = P.sizes[r]; return r === maxR ? `🥈 준우승 (결승 ${sc}${m && m.coin ? ' · 🪙' : ''})` : `${[4, 8, 16, 32].includes(n) ? n + '강' : r + '라운드'}에서 탈락 (${sc}${m && m.coin ? ' · 🪙' : ''})`; };
+  } else {
+    const m = i => ms(i)[0];
+    val = i => { const x = m(i); if (!x) return 1e9; return (x.win === i ? 0 : 1e6) - (x.sa - x.sb) * 1000 - x.sa; };
+    tlabel = i => { const x = m(i); return x ? `컴퓨터에 ${x.sa}:${x.sb} ${x.win === i ? '승리 🎉' : '패배'}` : ''; };
+  }
+  const ranked = withRanks([...teams].sort((a, b) => val(a) - val(b)), val);
+  const trank = new Map(ranked.map(({ x, rank }) => [x, rank]));
+  const pval = p => -((p.pkG || 0) * 2 + (p.pkS || 0) * 2) + (p.pkK || 0) * 0.01;
+  const plabel = p => `⚽ ${p.pkG || 0}/${p.pkK || 0}골${p.pkF ? ` · 🧤 ${p.pkS || 0}/${p.pkF}선방` : ''}`;
+  const sorted = [...room.players.values()].filter(p => p.inGame).sort((a, b) => (trank.get(a.team) ?? 99) - (trank.get(b.team) ?? 99) || pval(a) - pval(b));
+  room.results = withRanks(sorted, p => (trank.get(p.team) ?? 99) * 1e6 + pval(p)).map(({ x: p, rank }) => ({ id: p.id, name: p.name, ...look(p), rank, score: p.score || 0, label: plabel(p) }));
+  room.teamResults = ranked.map(({ x: i, rank }) => {
+    const mem = sorted.filter(p => p.team === i), best = [...mem].sort((a, b) => pval(a) - pval(b))[0];
+    return { i, n: teamName(room, i), c: TEAMS[i].c, e: TEAMS[i].e, avg: val(i), label: tlabel(i), members: mem.length, rank,
+      mvp: best ? { name: best.name, animal: best.animal, hex: best.hex, label: plabel(best) } : null };
+  });
+  if (room.tour) addTourPoints(room, sorted);
+  toHost(room, 'scores', scoreList(room));
+  toAll(room, 'state', stateMsg(room));
 }
 // ---------------- 카트 레이스: 팀장(운전수)은 카트를 몰고, 팀원은 연타로 부스터를 채워요 ----------------
 function kartDriverOf(room, i) {          // 팀장이 정한 사람이 운전 (안 정했으면 팀장 · 나갔으면 먼저 들어온 사람)
@@ -404,6 +553,7 @@ function stateMsg(room) {
     startAt: room.startAt, endAt: room.endAt, go: !!room.goAt, serverNow: Date.now(), finalAt: room.state === 'final' ? room.finalAt : null,
     results: room.results, teamResults: room.teamResults,
     flushMs: flushMsFor(room), tour: tourInfo(room), mode: room.mode, teams: teamsInfo(room),
+    pk: room.game === 'pk' && room.mode === 'team' ? { kicks: GAMES.pk.kicks, aimMs: GAMES.pk.aimMs, showMs: GAMES.pk.showMs, roster: pkRoster(room), info: room.pk ? pkInfo(room) : null } : null,
     kart: room.game === 'kart' && room.mode === 'team' ? { layout: kartLayout(room), laps: KART.LAPS, boostMs: GAMES.kart.boostMs, maxCharge: GAMES.kart.maxCharge,
       roster: kartRoster(room), grid: room.kart ? room.kart.grid : null, info: room.kart ? kartInfo(room) : null } : null,
     jr: room.game === 'jump' && room.jr ? { t: room.jr.teams.map(T => jrInfo(room, T, true)) } : null,
@@ -477,7 +627,7 @@ function startGame(room, gameId) {
     udSecret: 1 + Math.floor(Math.random() * 100),   // 업다운: 모두 같은 숫자 (서버만 앎)
     game: gameId, state: 'countdown', results: null, teamResults: null, goAt: null, endingSoon: false, zones, hurdles,
     seed: Math.floor(Math.random() * 2 ** 31),       // 색깔 맞추기: 모두 같은 문제를 풀도록 같은 번호를 나눠줌
-    startAt: now + COUNTDOWN_MS, endAt: null, relay: null, bak: null, three: null, kart: null,
+    startAt: now + COUNTDOWN_MS, endAt: null, relay: null, bak: null, three: null, kart: null, pk: null,
     typeLines: gameId === 'typing' ? pickTypeLines(room.typeCat || 'proverb', g.lines) : null,
     ckRounds: gameId === 'catch' ? makeCatchRounds(g.rounds) : null,
   });
@@ -507,6 +657,15 @@ function startGame(room, gameId) {
     }) };
     dur = Math.min(300000, Math.max(60000, Math.ceil(total / 1.5) * 1000 + 20000));   // 1초에 1.5걸음쯤 + 여유
   }
+  if (gameId === 'pk') {
+    const teams = TEAMS.slice(0, room.teamCount).map((_, i) => i).filter(i => pkOrder(room, i).length);
+    const orders = {}, keepers = {};
+    for (const i of teams) { orders[i] = pkOrder(room, i); keepers[i] = pkKeeperOf(room, i); }
+    room.pk = { mode: teams.length % 2 === 0 && teams.length >= 2 ? 'cup' : 'cpu', round: 1, matches: [], nextId: 1, orders, keepers, out: {}, sizes: { 1: teams.length }, byes: {}, next: {}, bye: null, over: false, champ: null, dirty: true };
+    if (room.pk.mode === 'cup') { for (let k = 0; k < teams.length; k += 2) pkNewMatch(room, teams[k], teams[k + 1], 1); }
+    else for (const i of teams) pkNewMatch(room, i, CPU, 1);
+    for (const m of room.pk.matches) m.wait = room.startAt + 1200;
+  }
   if (gameId === 'kart') {
     const track = KART.build(kartLayout(room));
     const teams = TEAMS.slice(0, room.teamCount).map((_, i) => ({ i, driver: kartDriverOf(room, i), d: 0, x: 0, y: 0, a: 0, gauge: 0, charges: 0,
@@ -522,7 +681,7 @@ function startGame(room, gameId) {
   room.endAt = dur ? room.startAt + dur : null;
   for (const p of room.players.values()) {
     Object.assign(p, { score: 0, finishedAt: null, claimAt: null, reaction: null, falseStart: false, stopMs: null, tripAt: 0, trips: 0,
-      cur: 0, pops: 0, bdone: 0, pumps: 0, ncall: null, nout: null, popped: false, dead: false, taps: 0, miss: 0, lastThrow: 0, jt: [], jv: null, tdone: 0, surv: 0, ck: [], ckReact: 0, inGame: isActive(p),
+      cur: 0, pops: 0, bdone: 0, pumps: 0, ncall: null, nout: null, popped: false, dead: false, taps: 0, miss: 0, lastThrow: 0, jt: [], jv: null, tdone: 0, surv: 0, ck: [], ckReact: 0, pkG: 0, pkK: 0, pkS: 0, pkF: 0, inGame: isActive(p),
       ud: gameId === 'updown' ? { secret: room.udSecret, lo: 1, hi: 100, hist: [], lockUntil: 0 } : null });
     if (p.conn) sse(p.conn, 'you', youMsg(p));
   }
@@ -544,6 +703,7 @@ function startGame(room, gameId) {
       if (gameId === 'relay') { for (const T of room.relay.teams) T.legStart = Date.now(); relayTick(room); }
       if (gameId === 'three') { for (const T of room.three.teams) T.legStart = Date.now(); threeTick(room); }
       if (gameId === 'bak') bakTick(room);
+      if (gameId === 'pk') pkTick(room);
       if (gameId === 'kart') { for (const T of room.kart.teams) { T.posAt = Date.now(); T.autoAt = Date.now(); } kartTick(room); }
       if (gameId === 'jump') {
         for (const T of room.jr.teams) {          // 모두 줄 안에 들어간 채로 시작 → 바로 줄을 돌려요
@@ -659,7 +819,7 @@ function noRecord(g, p) {
     case 'nunchi': return !p.ncall;
     case 'balloon': return p.popped || p.score === 0;
     case 'race': return p.finishedAt == null && p.score === 0;
-    case 'relay': case 'bak': case 'jump': case 'three': case 'kart': return false;          // 팀 게임: 팀 순위대로 점수
+    case 'relay': case 'bak': case 'jump': case 'three': case 'kart': case 'pk': return false;          // 팀 게임: 팀 순위대로 점수
     default: return p.score === 0;
   }
 }
@@ -713,6 +873,7 @@ function endGame(room) {
   if (g.type === 'relay' || g.type === 'bak' || g.type === 'jump') { teamGameResults(room, g); return; }
   if (g.type === 'three') { threeResults(room, g); return; }
   if (g.type === 'kart') { kartResults(room, g); return; }
+  if (g.type === 'pk') { pkResults(room, g); return; }
   const sorted = [...room.players.values()].filter(p => p.inGame).sort((a, b) => rankKey(g, a) - rankKey(g, b));
   room.results = withRanks(sorted, p => tieKey(g, p)).map(({ x: p, rank }) =>
     ({ id: p.id, name: p.name, ...look(p), rank, score: p.score, label: label(g, p) }));
@@ -959,6 +1120,16 @@ function handleInput(room, p, body) {
     room.relay.dirty = true;
     return;
   }
+  if (g.type === 'pk') {
+    if (body.kind !== 'pk' || !room.pk) return;
+    const z = Math.floor(Number(body.z)); if (!(z >= 1 && z <= 6)) return;
+    const m = room.pk.matches.find(x => x.id === Number(body.m) && !x.done && x.kick && x.kick.phase === 'aim'); if (!m) return;
+    const k = m.kick;
+    if (k.kicker === p.id && k.kz == null) k.kz = z;          // 키커: 찰 곳
+    else if (k.keeper === p.id && k.gz == null) k.gz = z;     // 골키퍼: 막을 곳
+    else return;
+    room.pk.dirty = true; return;
+  }
   if (g.type === 'kart') {
     const K = room.kart, T = K && K.teams.find(x => x.i === p.team), now = Date.now();
     if (!T || T.fin != null || now < room.startAt) return;
@@ -1085,7 +1256,7 @@ function handleInput(room, p, body) {
     // 누른 시각(t)은 폰이 보낸 서버 기준 시각 · 인터넷이 느리면 늦게 도착하니 4초까지는 기다려 줘요 (미래 시각은 안 됨)
     if (t > now + 500 || t < now - 4000 || t < room.startAt + R.at - 300) return;
     const sec = (Math.min(t, now + 500) - room.startAt - R.drop) / 1000;   // 떨어지기 시작한 뒤 몇 초에 눌렀나
-    const [t1, t2] = ckWin(R.L, R.G), ok = sec >= t1 && sec <= t2;
+    const [t1, t2] = ckWin(R.L, R.G, R.EG), ok = sec >= t1 && sec <= t2;
     p.ck[k] = { ok, sec };
     if (ok) { p.score++; p.ckReact = (p.ckReact || 0) + Math.max(0, Math.round((sec - t1) * 1000)); }
     room.dirty = true;
@@ -1426,6 +1597,24 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, youMsg(pl));
     }
 
+    if (p === '/api/pkset') {             // 승부차기: 차는 순서 · 골키퍼 정하기 (팀장만, 게임 설명 화면에서)
+      const b = await readBody(req), room = rooms.get(String(b.r)), pl = room && room.players.get(b.pid);
+      if (!room || !pl) return json(res, 404, { error: '방이나 참가자를 찾을 수 없어요.' });
+      if (room.game !== 'pk' || room.state !== 'intro') return json(res, 409, { error: '지금은 바꿀 수 없어요.' });
+      const lead = teamLeader(room, pl.team);
+      if (!lead || lead.id !== pl.id) return json(res, 403, { error: '팀장만 정할 수 있어요.' });
+      const cur = pkOrder(room, pl.team);
+      if (Array.isArray(b.order)) {
+        const want = b.order.map(String).filter(id => cur.includes(id));
+        room.pkOrders = room.pkOrders || {}; room.pkOrders[pl.team] = [...want, ...cur.filter(id => !want.includes(id))];
+      }
+      if (b.keeper != null) {
+        const k = room.players.get(String(b.keeper)); if (!k || k.team !== pl.team) return json(res, 400, { error: '우리 팀원만 고를 수 있어요.' });
+        room.pkKeepers = room.pkKeepers || {}; room.pkKeepers[pl.team] = k.id;
+      }
+      toAll(room, 'state', stateMsg(room));
+      return json(res, 200, { ok: true });
+    }
     if (p === '/api/kartdriver') {        // 카트 레이스 운전수 정하기 (팀장만, 게임 설명 화면에서)
       const b = await readBody(req), room = rooms.get(String(b.r)), pl = room && room.players.get(b.pid);
       if (!room || !pl) return json(res, 404, { error: '방이나 참가자를 찾을 수 없어요.' });
