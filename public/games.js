@@ -56,23 +56,6 @@
   const GAME_PIC = {
     hurdle: `<img src="/hurdle_howto.jpg" alt="허들 달리기 화면: 왼쪽 파란 버튼 = 점프 (허들이 오면), 오른쪽 초록 버튼 = 달려 (평지에서)">`,   // 실제 게임 화면 그대로
   };
-  // 잡아잡아: 검지로 가리키는 손 (👉 모양, 살색). 왼쪽 손은 그대로, 오른쪽 손은 좌우를 뒤집어 써요.
-  // 그림 크기 120×80 · 검지 끝 = (117, 33) → 두 검지 끝 사이로 자가 지나가요
-  const CATCH_HAND = `<svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto;overflow:visible">
-    <defs><linearGradient id="chSk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9b8"/><stop offset="1" stop-color="#eaa77c"/></linearGradient>
-      <linearGradient id="chSk2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6c39b"/><stop offset="1" stop-color="#d9946a"/></linearGradient></defs>
-    <g stroke="#b9774f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M26 30 Q22 12 30 4 Q36 -1 41 5 Q44 12 42 26 Z" fill="url(#chSk)"/>
-      <path d="M6 40 Q4 24 22 22 L58 24 Q66 25 66 34 L66 68 Q64 78 50 78 L20 78 Q6 76 6 62 Z" fill="url(#chSk)"/>
-      <rect x="48" y="25" width="70" height="16" rx="8" fill="url(#chSk)"/>
-      <rect x="44" y="41" width="27" height="12" rx="6" fill="url(#chSk2)"/>
-      <rect x="44" y="52" width="25" height="12" rx="6" fill="url(#chSk2)"/>
-      <rect x="42" y="63" width="22" height="12" rx="6" fill="url(#chSk2)"/>
-      <path d="M72 33 L76 33 M90 33 L94 33" stroke="#c98a62" stroke-width="1.8" opacity=".7"/>
-      <path d="M28 10 Q34 6 39 10" fill="none" stroke="#c98a62" stroke-width="1.6" opacity=".6"/>
-    </g>
-  </svg>`;
-  root.CATCH_HAND = CATCH_HAND;
   root.GAME_PIC = GAME_PIC;
   root.GAME_TEXT = GAME_TEXT;
 })(window);

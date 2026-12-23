@@ -419,7 +419,7 @@
   /* 손: 양쪽에서 검지로 가리키는 손 👉 👈 · 두 검지 끝 사이로 자가 지나가요 · 누르면 두 손이 안쪽으로 와서 자를 집어요 */
   #ckHandW { position:absolute; inset:0; z-index:2; pointer-events:none; }
   .chH { position:absolute; filter:drop-shadow(0 4px 6px #0007); transition:transform .07s ease-out; }
-  .chH.r svg { transform:scaleX(-1); }
+  .chH img { display:block; width:100%; height:auto; -webkit-user-drag:none; user-select:none; }
   #ckBox.shut .chH.l { transform:translateX(var(--gap)); } #ckBox.shut .chH.r { transform:translateX(calc(-1 * var(--gap))); }
   #ckHand { position:absolute; left:6%; font-size:40px; transform:translateY(-50%); z-index:3; font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
   #ckLine { position:absolute; left:0; right:0; height:0; border-top:2px dashed #ffffff22; }
@@ -1796,13 +1796,14 @@ function ckFrame() {
   $('#ckScore').textContent = `잡은 횟수 ${Object.values(ck.taps).filter(x => x.ok).length}`;
   $('#ckLine').style.top = (C.YF * H) + 'px';
   // 손 그림: 두 검지(그림의 y=33)가 잡는 선 높이에, 검지 끝은 자 양옆에 (눌러서 오므리면 자에 닿아요)
-  const hw = $('#ckHandW'), W = box.clientWidth, hwid = Math.min(W * 0.4, 170), sc = hwid / 120, rw = 34;
-  if (!hw.firstChild && window.CATCH_HAND) hw.innerHTML = `<div class="chH l">${CATCH_HAND}</div><div class="chH r">${CATCH_HAND}</div>`;
-  const gap = 18, tipX = 117 * sc, topY = C.YF * H - 33 * sc;
+  // 손 그림 (242×198, 검지 끝: 왼손은 오른쪽 끝·높이 41%, 오른손은 왼쪽 끝)
+  const hw = $('#ckHandW'), W = box.clientWidth, hwid = Math.min(W * 0.38, 160), hh = hwid * 198 / 242, rw = 34;
+  if (!hw.firstChild) hw.innerHTML = `<div class="chH l"><img src="/hand_l.png" alt=""></div><div class="chH r"><img src="/hand_r.png" alt=""></div>`;
+  const gap = 18, topY = C.YF * H - hh * 0.415;
   hw.style.setProperty('--gap', gap + 'px');
   hw.querySelectorAll('.chH').forEach(h => { h.style.width = hwid + 'px'; h.style.top = topY + 'px'; });
   const L = hw.querySelector('.l'), Rh = hw.querySelector('.r');
-  if (L) { L.style.left = (W / 2 - rw / 2 - gap - tipX) + 'px'; Rh.style.left = (W / 2 + rw / 2 + gap - (120 - 117) * sc) + 'px'; }
+  if (L) { L.style.left = (W / 2 - rw / 2 - gap - hwid) + 'px'; Rh.style.left = (W / 2 + rw / 2 + gap) + 'px'; }
   // 자 위치: 떨어지기 전엔 매달려 있고, 떨어지면 점점 빨라져요 (중력 가속도)
   let s = rel < 0 ? -1 : (rel - R.drop) / 1000;
   if (tap && tap.ok) s = tap.sec;                           // 잡았으면 그 자리에서 멈춤
