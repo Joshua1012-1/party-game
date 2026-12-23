@@ -53,12 +53,14 @@ const TEST_SCALE = Math.min(1, Math.max(0.05, Number(process.env.TEST_SCALE) || 
 const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'dash', 'rps', 'bomb', 'typing', 'catch', 'relay', 'three', 'bak', 'jump'];
 const { TYPE_CATS, TYPE_ORDER } = require('./public/typing.js');
 // 잡아잡아: 자가 떨어지는 모습 (폰과 서버가 같은 계산) — 거리는 '놀이 상자 높이' 단위, 시간은 초
-const CK = { G: 2.2, Y0: 0.27, YF: 0.66, SLACK: 0.03, LEN: [0.26, 0.21, 0.17, 0.135, 0.11, 0.09, 0.072, 0.058, 0.047, 0.038] };   // 잡는 선 아래에 손 전체가 보이게
-const ckWin = L => { const D = CK.YF - CK.Y0; return [Math.sqrt(2 * D / CK.G), Math.sqrt(2 * (D + L) / CK.G) + CK.SLACK]; };   // [자 끝이 손가락에 닿는 때, 자 위쪽이 지나가는 때(+화면 지연 여유)]
+const CK = { G: 2.4, Y0: -0.03, YF: 0.66, FT: 0.015, EG: 0.05, SLACK: 0.02, LEN: [0.26, 0.21, 0.17, 0.135, 0.11, 0.09, 0.072, 0.058, 0.047, 0.038] };   // 자는 화면 위 안 보이는 곳에서 떨어져요 · FT = 손가락 굵기의 반
+// 잡는 때: [자 끝이 손가락에 닿는 때 − 여유 EG, 자 위쪽이 손가락을 지나가는 때 + 여유 SLACK]
+// EG: 움직이는 물체는 눈에 실제보다 조금 앞서 보여서(0.05초쯤), 자 끝이 손가락에 닿기 직전에 눌러도 잡은 걸로 쳐요
+const ckWin = L => { const D = CK.YF - CK.Y0; return [Math.sqrt(2 * (D - CK.FT) / CK.G) - CK.EG, Math.sqrt(2 * (D + L + CK.FT) / CK.G) + CK.SLACK]; };
 function makeCatchRounds(n) {           // 모두 같은 순서: 단계 시작 → (매달려 있다가) 떨어짐 → 결과 → 다음 단계
   const out = []; let t = 0;
   for (let k = 0; k < n; k++) {
-    const L = CK.LEN[Math.min(k, CK.LEN.length - 1)], hang = 900 + Math.floor(Math.random() * 1700);
+    const L = CK.LEN[Math.min(k, CK.LEN.length - 1)], hang = 1000 + Math.floor(Math.random() * 2200);   // 언제 떨어질지 몰라요
     const drop = t + hang, end = drop + Math.round(ckWin(L)[1] * 1000) + 450;
     out.push({ at: t, drop, end, L });
     t = end + 1100;
@@ -957,10 +959,10 @@ function handleInput(room, p, body) {
     if (body.kind !== 'catch' || !R || !Number.isFinite(t) || (p.ck[k] !== undefined && p.ck[k] !== null)) return;
     const rel = now - room.startAt;
     if (rel < R.at - 300 || rel > R.end + 1000) return;                   // 지난 단계·아직 안 온 단계
-    const tt = Math.max(t, room.startAt + R.at), sec = (Math.min(tt, now + 200) - room.startAt - R.drop) / 1000;   // 떨어지기 시작한 뒤 몇 초에 잡았나
+    const tt = Math.max(t, room.startAt + R.at), sec = (Math.min(tt, now + 200) - room.startAt - R.drop) / 1000;   // 떨어지기 시작한 뒤 몇 초에 눌렀나
     const [t1, t2] = ckWin(R.L), ok = sec >= t1 && sec <= t2;
     p.ck[k] = { ok, sec };
-    if (ok) { p.score++; p.ckReact = (p.ckReact || 0) + Math.round((sec - t1) * 1000); }
+    if (ok) { p.score++; p.ckReact = (p.ckReact || 0) + Math.max(0, Math.round((sec - t1) * 1000)); }
     room.dirty = true;
     return;
   }
