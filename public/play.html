@@ -126,7 +126,8 @@
   .ginfo .st { font-size:19px; font-weight:900; line-height:1.35; height:2.7em; overflow:hidden; }
   .ginfo .dim { line-height:1.35; min-height:2.7em; }
   /* 게임 설명 */
-  #intro { justify-content:flex-start; overflow-y:auto; padding-top:max(56px, env(safe-area-inset-top)); gap:14px; }
+  #intro { justify-content:flex-start; overflow-y:auto; padding-top:max(56px, env(safe-area-inset-top)); padding-bottom:max(12px, env(safe-area-inset-bottom)); gap:calc(14px * var(--z, 1)); }
+  #intro > * { zoom:var(--z, 1); flex:none; }
   .ihow { display:flex; flex-direction:column; gap:8px; width:100%; max-width:420px; text-align:left; }
   .ihow div { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; font-size:16px; font-weight:700; display:flex; gap:10px; align-items:center; line-height:1.4; word-break:keep-all; }
   .ihow b { flex:none; width:26px; height:26px; border-radius:50%; background:var(--accent); color:#1a1300; display:flex; align-items:center; justify-content:center; font-size:14px; }
@@ -174,7 +175,7 @@
   #bMsg { font-size:20px; font-weight:700; min-height:1.4em; text-align:center; padding:0 16px; }
   #bMsg.good { color:#2ee59d; } #bMsg.bad { color:#ff6b6b; font-size:28px; }
   /* 이어달리기 */
-  #relay { justify-content:flex-start; padding:max(52px, env(safe-area-inset-top)) 8px max(12px, env(safe-area-inset-bottom)); gap:8px; }
+  #relay { justify-content:flex-start; padding:max(52px, env(safe-area-inset-top)) 8px max(12px, env(safe-area-inset-bottom)); gap:8px; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   #rlTrack { width:100%; max-width:520px; }
   #rlStatus { width:100%; max-width:520px; background:var(--card); border-radius:16px; padding:10px 12px; font-size:15px; line-height:1.45; text-align:center; }
   #rlStatus b { font-size:17px; } #rlStatus .me { color:var(--accent); font-weight:900; font-size:19px; }
@@ -326,6 +327,7 @@
   #reaction.wait { background:#b3203d; } #reaction.go { background:#1fbf74; } #reaction.done { background:var(--bg); }
   #reactMsg { font-size:13vw; font-weight:900; }
   #rank { font-size:30vw; color:var(--accent); line-height:1; font-weight:900; }
+  #rank small, #fRank small { display:block; font-size:clamp(18px, 6vw, 28px); line-height:1.2; }   /* 공동 순위 */
   .tourbox { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 20px; font-size:18px; line-height:1.6; max-width:320px; }
   .tourbox b { color:var(--accent); }
   #fWait, #fShow { display:flex; flex-direction:column; align-items:center; gap:14px; }
@@ -581,7 +583,7 @@
   <div class="timer"></div>
   <div id="rlTrack"></div>
   <div id="rlStatus"></div>
-  <button id="rlZone" disabled><b id="rlBig">기다려요</b><small id="rlSub"></small></button>
+  <div id="rlZone" role="button"><b id="rlBig">기다려요</b><small id="rlSub"></small></div>
 </section>
 
 <section id="bak" class="view">
@@ -803,7 +805,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 function show(id) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
   $('#meTag').classList.toggle('on', !!me && ['countdown', 'shake', 'tap', 'reaction', 'rub', 'colorgame', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'relay', 'bak', 'jump', 'dash', 'rps', 'bomb', 'typing', 'catch', 'three'].includes(id));
-  $('#muteBtn').hidden = !['wait', 'result', 'final', 'intro'].includes(id);   // 게임 중에는 실수로 눌리지 않게 숨김
+  $('#muteBtn').hidden = !['wait', 'result', 'final', 'intro'].includes(id) || (st && (st.state === 'countdown' || st.state === 'playing'));   // 게임 중에는 실수로 눌리지 않게 숨김
   if (id === 'join') refreshTaken();
 }
 function netBanner(on) { $('#net').classList.toggle('on', on); }
@@ -817,6 +819,29 @@ async function post(path, body, timeout = 8000) {
   } finally { clearTimeout(t); }
 }
 const serverNow = () => Date.now() + offset;
+// 서버 시계 맞추기: 안내 메시지에 붙은 서버 시각은 인터넷이 느리면 늦게 도착해서 폰 시계가 뒤처져요 (데이터로 접속하면 1초 넘게도)
+// → 짧은 확인 요청을 여러 번 보내서 가장 빨리 돌아온 것으로 정확히 맞춰요 (왕복 시간의 반만큼 보정)
+let pingOff = null, syncing = false, lastSync = 0;
+async function syncClock(n = 5) {
+  if (syncing) return; syncing = true;
+  try {
+    let best = null;
+    for (let i = 0; i < n; i++) {
+      const t0 = Date.now();
+      const r = await fetch('/api/ping?t=' + t0, { cache:'no-store' }).then(x => x.json()).catch(() => null);
+      const t1 = Date.now();
+      if (r && Number.isFinite(r.serverNow) && (!best || t1 - t0 < best.rtt)) best = { rtt: t1 - t0, off: r.serverNow + (t1 - t0) / 2 - t1 };
+      if (i < n - 1) await new Promise(res => setTimeout(res, 120));
+    }
+    if (best) { pingOff = best.off; offset = best.off; lastSync = Date.now(); }
+  } finally { syncing = false; }
+}
+function stateOffset(so) {                    // 안내 메시지 시각은 '아무리 빨라도 이만큼은 늦다'는 뜻 → 확인 요청 값이 없거나 더 뒤처졌을 때만 써요
+  if (pingOff == null || so > pingOff + 80) { offset = so; if (pingOff != null) pingOff = null; if (Date.now() - lastSync > 3000) syncClock(3); }
+  else offset = pingOff;
+}
+setInterval(() => { if (me && document.visibilityState === 'visible' && Date.now() - lastSync > 20000) syncClock(3); }, 5000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && me) syncClock(3); });
 
 // ---------------- 입장 ----------------
 if (!code) $('#codeIn').hidden = false; else $('#roomInfo').textContent = `방 ${code}에 입장합니다`;
@@ -1000,6 +1025,7 @@ function connect() {
   clearTimeout(reconnectTimer);
   if (es) es.close();
   es = new EventSource(`/api/events?r=${code}&pid=${me.id}`);
+  syncClock();
   lastMsg = Date.now();
   es.onopen = () => { lastMsg = Date.now(); netBanner(false); };
   es.addEventListener('ping', () => { lastMsg = Date.now(); });
@@ -1008,7 +1034,7 @@ function connect() {
     if (es.readyState === EventSource.CLOSED) scheduleReconnect();
   };
   es.addEventListener('you', e => { me = JSON.parse(e.data); applyMe(); });
-  es.addEventListener('state', e => { lastMsg = Date.now(); const s = JSON.parse(e.data); offset = s.serverNow - Date.now(); onState(s); });
+  es.addEventListener('state', e => { lastMsg = Date.now(); const s = JSON.parse(e.data); stateOffset(s.serverNow - Date.now()); onState(s); });
   es.addEventListener('go', onGo);
   es.addEventListener('tug', e => tugUpdate(JSON.parse(e.data)));
   es.addEventListener('nunchi', e => nunchiUpdate(JSON.parse(e.data)));
@@ -1152,7 +1178,7 @@ function onState(s) {
   if (st.state === 'result') {
     const r = (st.results || []).find(x => x.id === me.id);
     $('#resGame').textContent = st.gameName;
-    $('#rank').textContent = r ? `${r.rank}위` : '-';
+    $('#rank').innerHTML = r ? rankHTML(st.results, r.rank) : '-';
     $('#resLabel').textContent = r ? `${r.rank === 1 ? '🏆 ' : ''}${r.label}` : '';
     if (r && r.rank === 1) vibrate([100, 60, 100, 60, 300]);
     const t = st.tour, box = $('#tourBox'), tb = $('#teamBox');
@@ -1208,7 +1234,7 @@ function showIntro() {
           const left = P.a.id === me.id, mate = left ? P.b : P.a;
           return `👫 나는 <b>${k + 1}조 ${left ? '왼쪽' : '오른쪽'}</b> (🎗️ 묶은 발 = <b>${left ? '오른발' : '왼발'}</b>) · 짝꿍 <b>${esc(mate.name)}</b>`; };
         const more = T.order.map((x, j) => j > k && (x.a.id === me.id || x.b.id === me.id) ? line(x, j) : null).filter(Boolean);   // 홀수 팀: 한 번 더 달려요
-        return `<span>${line(T.order[k], k)}</span>` + more.map(x => `<span>${x} (한 번 더!)</span>`).join(''); }
+        return more.map(x => `<span>${x} (한 번 더!)</span>`).join(''); }   // 내 짝·묶은 발은 위 그림에 있어요
       return ''; })() : '') +
     (st.game === 'typing' && st.typing && window.TYPING ? `<span>📚 문장 종류: <b>${TYPING.TYPE_NAMES[st.typing.cat].e} ${TYPING.TYPE_NAMES[st.typing.cat].n}</b></span>` : '');
   relayOrderUi();
@@ -1225,17 +1251,32 @@ function showIntro() {
   const key = st.game + ':' + (t ? t.idx : '-');
   if (introFor !== key) { introFor = key; SND.fx.intro(); vibrate(40); }
   show('intro');
+  fitIntro(); requestAnimationFrame(fitIntro);
+  $('#iPic').querySelectorAll('img').forEach(im => { if (!im.complete) im.onload = fitIntro; });
 }
+// 설명 화면이 한 화면에 다 들어가게: 넘치면 내용 전체를 조금씩 줄여요 (글자·그림·간격 같이)
+function fitIntro() {
+  const v = $('#intro'); if (!v || getComputedStyle(v).display === 'none') return;
+  const kids = [...v.children].filter(e => !e.hidden && getComputedStyle(e).display !== 'none');
+  const cs = getComputedStyle(v), avail = v.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4;
+  const need = () => { const gap = parseFloat(getComputedStyle(v).rowGap) || 0; return kids.reduce((s, e) => s + e.getBoundingClientRect().height, 0) + gap * Math.max(0, kids.length - 1); };
+  let z = 1; v.style.setProperty('--z', 1);
+  while (need() > avail && z > 0.55) { z = Math.round((z - 0.04) * 100) / 100; v.style.setProperty('--z', z); }
+}
+addEventListener('resize', () => requestAnimationFrame(fitIntro));
+
 let introFor = null;
 $('#iSensorBtn').onclick = () => askMotionPermission().then(() => st.state === 'intro' && showIntro());
 
+// 같은 순위가 여러 명이면 '공동'
+const rankHTML = (list, rank) => ((list || []).filter(x => x.rank === rank).length > 1 ? '<small>공동</small>' : '') + rank + '위';
 function showFinal() {
   const t = st.tour || {};
   if (t.teamStandings && me.team != null) {          // 팀전 최종 결과
     const mt = t.teamStandings.find(e => e.i === me.team);
     if (!mt) { $('#waitMsg').textContent = '대회가 끝났어요'; $('#waitSub').textContent = '다음 대회에 함께해요!'; return show('wait'); }
     $('#fMedal').textContent = ({ 1:'🥇', 2:'🥈', 3:'🥉' })[mt.rank] || '🎖️';
-    $('#fRank').textContent = `${mt.rank}위`;
+    $('#fRank').innerHTML = rankHTML(t.teamStandings, mt.rank);
     $('#fTotal').textContent = `${mt.e} ${mt.n} · 총 ${mt.total}점`;
     $('#fPer').innerHTML = (t.order || []).map((g, i) => `${g} <b>${mt.per[i] != null ? mt.per[i] + '점' : '-'}</b>`).join('<br>');
     return finalReveal(mt.rank);
@@ -1244,7 +1285,7 @@ function showFinal() {
   const mine = s.find(e => e.id === me.id);
   if (!mine) { $('#waitMsg').textContent = '대회가 끝났어요'; $('#waitSub').textContent = '다음 대회에 함께해요!'; return show('wait'); }
   $('#fMedal').textContent = ({ 1:'🥇', 2:'🥈', 3:'🥉' })[mine.rank] || '🎖️';
-  $('#fRank').textContent = `${mine.rank}위`;
+  $('#fRank').innerHTML = rankHTML(s, mine.rank);
   $('#fTotal').textContent = `총 ${mine.total}점 · ${s.length}명 중`;
   $('#fPer').innerHTML = (t.order || []).map((g, i) => `${g} <b>${mine.per[i] != null ? mine.per[i] + '점' : '불참'}</b>`).join('<br>');
   finalReveal(mine.rank);
@@ -1516,6 +1557,7 @@ function relayOrderUi() {
       <span class="nm">${esc(x.name)}${x.id === me.id ? ' (나)' : ''} <span class="tag">${k === n - 1 ? '🏁 마지막 200번' : '150번'}</span></span>
       ${lead ? `<button data-up="${k}" ${k === 0 ? 'disabled' : ''}>▲</button><button data-dn="${k}" ${k === n - 1 ? 'disabled' : ''}>▼</button>` : ''}</div>`).join('') +
     (myK >= 0 ? `<p style="margin-top:8px;font-weight:900;color:var(--accent)">나는 ${myK + 1}번째 주자예요${myK === n - 1 ? ' (마지막 · 200번)' : ''}</p>` : '');
+  if (st.state === 'intro') requestAnimationFrame(fitIntro);
 }
 $('#iRelay').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -1546,7 +1588,7 @@ function relayView() {
   if (next && !rl.wasNext) vibrate(120);
   rl.wasMine = mine; rl.wasNext = next;
   const z = $('#rlZone');
-  z.disabled = !mine; z.className = mine ? 'go' : next ? 'next' : doneMe ? 'done' : '';
+  z.className = mine ? 'go' : next ? 'next' : doneMe ? 'done' : '';
   if (fin != null) { $('#rlBig').textContent = '🏁 우리 팀 도착!'; $('#rlSub').textContent = `${(fin / 1000).toFixed(1)}초`; }
   else if (mine) { $('#rlBig').textContent = `${Math.min(rl.taps, need)} / ${need}`; $('#rlSub').textContent = '달려!! 화면을 연타! 🏃💨'; }
   else if (next) { $('#rlBig').textContent = '다음이 내 차례!'; $('#rlSub').textContent = `${esc(cur.name)} → 나에게 바톤이 와요. 준비!`; }
@@ -1555,7 +1597,9 @@ function relayView() {
   $('#rlStatus').innerHTML = `${T.e} <b>${esc(T.n)}</b> · 지금 <b>${Math.min(idx, T.order.length - 1) + 1}번 주자 ${esc(cur.name)}</b>${fin == null && row ? ` (${row[2]} / ${legs[idx] || ''})` : ''}<br>` +
     (myK >= 0 ? `<span class="me">나는 ${myK + 1}번째 주자${myK === T.order.length - 1 ? ' (마지막 200번)' : ''}</span>` : '');
 }
-$('#rlZone').addEventListener('pointerdown', e => {
+// 내 차례에는 화면 어디를 눌러도 달려요 (버튼 밖·트랙 위를 눌러도) · 다른 폰 기능이 끼어들지 않게 기본 동작을 막아요
+$('#relay').addEventListener('contextmenu', e => e.preventDefault());
+$('#relay').addEventListener('pointerdown', e => {
   e.preventDefault();
   if (!playing('relay') || timeLeft() <= 0) return;
   const T = rlMyTeam(); if (!T) return;
@@ -1882,7 +1926,9 @@ $('#catch').addEventListener('pointerdown', e => {
   const msg = $('#ckMsg');
   if (ok) { msg.textContent = '잡았다! 👏'; msg.className = 'ok'; vibrate(40); SND.fx.correct && SND.fx.correct(); }
   else { msg.textContent = sec < t1 ? '너무 빨라요!' : '놓쳤어요 😅'; msg.className = 'bad'; vibrate([60, 40, 60]); SND.fx.wrong && SND.fx.wrong(); }
-  post('/api/input', { r:code, pid:me.id, kind:'catch', k, t: Math.round(t) }, 5000).catch(() => {});
+  post('/api/input', { r:code, pid:me.id, kind:'catch', k, t: Math.round(t) }, 5000).then(r => {
+    if (r && r.ck && ck.taps[k] && r.ck.ok !== ck.taps[k].ok) ck.taps[k] = { ok: r.ck.ok, sec: r.ck.sec };   // 서버 판정으로 맞춰요 (잡은 횟수 = 결과와 같게)
+  }).catch(() => {});
 });
 
 // ---------------- 2인3각: 짝꿍과 같이 눌러야 한 걸음 ----------------

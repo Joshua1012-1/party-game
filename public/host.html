@@ -232,7 +232,8 @@
   .runner .dizzy { position:absolute; top:-2.6vh; left:50%; transform:translateX(-50%) rotate(-90deg); font-size:3vh; }
   .lane.done .lfill { opacity:1; }
   /* 게임 설명 화면 */
-  #intro { flex-direction:column; align-items:center; justify-content:center; gap:2.4vh; }
+  #intro { flex-direction:column; align-items:center; justify-content:center; gap:calc(2.4vh * var(--z, 1)); overflow:hidden; padding-top:2vh; padding-bottom:2vh; }
+  #intro > * { zoom:var(--z, 1); flex:none; }
   #intro .itag { font-size:2.4vh; }
   #intro .iicon { font-size:13vh; line-height:1; }
   #intro h2 { font-size:7vh; }
@@ -260,6 +261,10 @@
   .pod { width:16vw; display:flex; flex-direction:column; align-items:center; gap:1vh; }
   .pod .who { font-size:3vh; font-weight:900; text-align:center; }
   .pod .lab { color:var(--accent); font-size:2.4vh; font-weight:700; }
+  .pod .avs { display:flex; justify-content:center; gap:.3vw; flex-wrap:nowrap; }
+  .pod.tie { width:auto; min-width:16vw; max-width:24vw; }
+  .pod.tie .who { font-size:2.3vh; line-height:1.3; word-break:keep-all; }
+  .pod .co { display:block; font-size:1.8vh; color:var(--accent); }
   .pod .block { transform-origin:bottom; width:100%; border-radius:18px 18px 0 0; display:flex; justify-content:center; padding-top:2vh; font-size:7vh; animation:rise .7s ease-out both; }
   .pod.r1 .block { height:26vh; background:linear-gradient(#ffd23f,#e0a800); }
   .pod.r2 .block { height:19vh; background:linear-gradient(#d9e2ff,#9aa8cf); animation-delay:.2s; }
@@ -721,7 +726,20 @@ function renderIntro() {
   const online = players.filter(p => p.online).length;
   $('#introReady').textContent = `참가자 ${online}명의 폰에도 같은 설명이 나오고 있어요 · 준비되면 시작을 눌러주세요`;
   $('#introBack').textContent = t ? '대회 중단' : '다른 게임 고르기';
+  requestAnimationFrame(fitIntro);
+  $('#introExtra').querySelectorAll('img').forEach(im => { if (!im.complete) im.onload = fitIntro; });
 }
+// 설명 화면이 한 화면에 다 들어가게: 넘치면 내용 전체를 조금씩 줄여요 (글자·그림·간격 같이)
+function fitIntro() {
+  const v = $('#intro'); if (!v || getComputedStyle(v).display === 'none') return;
+  const kids = [...v.children].filter(e => !e.hidden && getComputedStyle(e).display !== 'none');
+  const cs = getComputedStyle(v), avail = v.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4;
+  const need = () => { const gap = parseFloat(getComputedStyle(v).rowGap) || 0; return kids.reduce((s, e) => s + e.getBoundingClientRect().height, 0) + gap * Math.max(0, kids.length - 1); };
+  let z = 1; v.style.setProperty('--z', 1);
+  while (need() > avail && z > 0.55) { z = Math.round((z - 0.04) * 100) / 100; v.style.setProperty('--z', z); }
+}
+addEventListener('resize', () => requestAnimationFrame(fitIntro));
+
 function introExtraHTML() {
   if (window.GAME_PIC && GAME_PIC[st.game]) return `<div class="gpic">${GAME_PIC[st.game]}</div>`;   // 버튼 위치 그림 (허들 등)
   if (st.game === 'typing' && window.TYPING) {                   // 타자왕: 문장 종류 고르기
@@ -1162,15 +1180,21 @@ function renderArena(reset) {
 
 const MEDAL = { 1:'🥇', 2:'🥈', 3:'🥉' };
 // 시상대 (2위-1위-3위 배치) + 나머지 목록
+// 시상대: 같은 점수는 공동 순위 → 한 칸에 여러 명이 같이 올라가요
 function renderPodium(podEl, restEl, list, labelOf, avaOf = av) {
-  const pod = list.filter(x => x.rank <= 3).slice(0, 3);
-  const order = [pod[1], pod[0], pod[2]].filter(Boolean);
-  podEl.innerHTML = order.map(p => `
-    <div class="pod r${Math.min(p.rank, 3)}">${avaOf(p, p.rank === 1 ? 11 : 9)}<div class="who" style="color:${p.hex}">${esc(p.name)}</div>
-      <div class="lab">${labelOf(p)}</div><div class="block">${MEDAL[p.rank] || ''}</div></div>`).join('')
-    || '<div class="empty">참가자가 없었어요</div>';
-  restEl.innerHTML = list.slice(pod.length).map(p =>
-    `<div class="chip">${avaOf(p, list.length > 6 ? 2.6 : 3.6)}${p.rank}위 ${esc(p.name)} · ${labelOf(p)}</div>`).join('');
+  const ranks = [...new Set(list.map(x => x.rank))].filter(r => r <= 3).sort((a, b) => a - b).slice(0, 3);
+  const groups = ranks.map(r => list.filter(x => x.rank === r));
+  const inPod = new Set(groups.flat());
+  const slot = [groups[1], groups[0], groups[2]].filter(Boolean);
+  podEl.innerHTML = slot.map(g => {
+    const r = g[0].rank, many = g.length > 1, show = g.slice(0, 4), big = r === 1 ? 11 : 9, sz = many ? Math.max(4.5, big - 2.5 * (show.length - 1)) : big;
+    return `<div class="pod r${Math.min(r, 3)}${many ? ' tie' : ''}"><div class="avs">${show.map(p => avaOf(p, sz)).join('')}</div>
+      <div class="who">${many ? `<span class="co">공동 ${r}위</span>` : ''}${g.map(p => `<span style="color:${p.hex}">${esc(p.name)}</span>`).join(' · ')}</div>
+      <div class="lab">${labelOf(g[0])}</div><div class="block">${MEDAL[r] || ''}</div></div>`;
+  }).join('') || '<div class="empty">참가자가 없었어요</div>';
+  const rest = list.filter(x => !inPod.has(x)), cnt = {}; list.forEach(x => cnt[x.rank] = (cnt[x.rank] || 0) + 1);
+  restEl.innerHTML = rest.map(p =>
+    `<div class="chip">${avaOf(p, list.length > 6 ? 2.6 : 3.6)}${cnt[p.rank] > 1 ? '공동 ' : ''}${p.rank}위 ${esc(p.name)} · ${labelOf(p)}</div>`).join('');
 }
 
 const asTeam = t => ({ ...t, name: t.n, hex: t.c });
