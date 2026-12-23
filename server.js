@@ -37,6 +37,7 @@ const GAMES = {
   relay:    { name: '이어달리기',      type: 'relay', duration: 0, maxPerSec: 14, leg: 150, lastLeg: 200, teamOnly: true },   // 팀전 전용: 한 명당 150번(마지막 주자 200번) 누르면 바톤터치
   bak:      { name: '박 터트리기',     type: 'bak', duration: 90000, teamOnly: true, per: 10, cool: 260 },                  // 팀전 전용: 팀원 1명당 10번 맞히면 박이 열림 (인원이 달라도 공평)
   three:    { name: '2인3각',          type: 'three', duration: 0, teamOnly: true, per: 24, win: 350, minGap: 160, stun: 700 },   // 팀전 전용: 2명씩 짝 → 왼쪽=오른발, 오른쪽=왼발 같이 눌러야 한 걸음 · 짝끼리 이어달리기
+  kart:     { name: '카트 레이스',     type: 'kart', duration: 120000, teamOnly: true, len: 36, v: 0.6, per: 24, maxPerSec: 14, boostMs: 2500, maxCharge: 2, solo: 5000 },   // 팀전 전용: 팀장은 운전, 팀원은 연타로 부스터 충전
   jump:     { name: '단체줄넘기',      type: 'jump', duration: 60000, teamOnly: true, enterMax: 0 },      // 팀전 전용: 모두 줄 안에서 시작 → 점프! 점점 빨라짐, 많이 넘은 팀 승리
   dash:     { name: '달려달려',        type: 'survive', duration: 60000 },                                  // 다가오는 길을 벗어나지 않고 오래 버티기
   rps:      { name: '가위바위보',      type: 'count', duration: 30000, maxPerSec: 4, unit: '번 성공', tieMiss: true },   // 지시대로 이기기/지기 · 많이 성공한 사람 (같으면 덜 틀린 사람)
@@ -50,7 +51,7 @@ const GAMES = {
   balance:  { name: '균형 잡기',       type: 'hold', duration: 30000 },
 };
 const TEST_SCALE = Math.min(1, Math.max(0.05, Number(process.env.TEST_SCALE) || 1));   // 테스트할 때만 게임 시간을 줄임 (평소엔 1)
-const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'dash', 'rps', 'bomb', 'typing', 'catch', 'relay', 'three', 'bak', 'jump'];
+const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'dash', 'rps', 'bomb', 'typing', 'catch', 'relay', 'three', 'bak', 'jump', 'kart'];
 const { TYPE_CATS, TYPE_ORDER } = require('./public/typing.js');
 // 잡아잡아: 자가 떨어지는 모습 (폰과 서버가 같은 계산) — 거리는 '놀이 상자 높이' 단위, 시간은 초
 const CK = { G: 2.6, GUP: 0.12, Y0: -0.03, YF: 0.66, FT: 0.015, EG: 0.05, SLACK: 0.02, LEN: [0.26, 0.21, 0.17, 0.135, 0.11, 0.09, 0.072, 0.058, 0.047, 0.038] };   // 자는 화면 위 안 보이는 곳에서 떨어져요 · FT = 손가락 굵기의 반
@@ -219,6 +220,69 @@ function relayTick(room) {
   }
   later(room, 220, () => relayTick(room));
 }
+// ---------------- 카트 레이스: 팀장(운전수)은 카트를 몰고, 팀원은 연타로 부스터를 채워요 ----------------
+function kartDriverOf(room, i) {          // 팀장이 운전 (팀장이 없거나 나갔으면 먼저 들어온 사람)
+  const lead = teamLeader(room, i);
+  if (lead && isActive(lead)) return lead.id;
+  const m = relayMembers(room, i)[0]; return m ? m.id : null;
+}
+function kartHelpers(room, T) { return [...room.players.values()].filter(p => p.team === T.i && p.inGame && p.id !== T.driver && !leftGame(p)); }
+function kartAdd(T, amt) {                // 게이지가 꽉 차면 부스터 1개 (최대 2개까지 모아둘 수 있어요)
+  const g = GAMES.kart; T.gauge += amt;
+  while (T.gauge >= 1 && T.charges < g.maxCharge) { T.gauge -= 1; T.charges++; }
+  if (T.charges >= g.maxCharge) T.gauge = Math.min(T.gauge, 1);
+}
+const r3 = v => Math.round(v * 1000) / 1000;
+function kartInfo(room) {                 // [팀, 거리, 좌우 위치, 게이지, 부스터 수, 부스터 끝나는 시각, 도착 시간, 길 밖?, 운전수, 쓴 부스터 수]
+  return { t: room.kart.teams.map(T => [T.i, r3(T.d), r3(T.x), r3(T.gauge), T.charges, T.boostUntil, T.fin, T.off ? 1 : 0, T.driver, T.boosts]) };
+}
+function kartRoster(room) {               // 팀별 운전수 + 팀원 수 (설명 화면·게임 화면)
+  if (room.mode !== 'team') return null;
+  return TEAMS.slice(0, room.teamCount).map((t, i) => {
+    const T = room.kart && room.kart.teams.find(x => x.i === i), drv = room.players.get(T ? T.driver : kartDriverOf(room, i));
+    const mem = [...room.players.values()].filter(p => p.team === i && (room.kart ? p.inGame : isActive(p)));
+    return { i, n: teamName(room, i), c: t.c, e: t.e, driver: drv ? { id: drv.id, name: drv.name, ...look(drv) } : null, members: mem.length };
+  }).filter(x => x.driver);
+}
+function kartTick(room) {
+  if (room.state !== 'playing' || room.game !== 'kart' || !room.kart) return;
+  const now = Date.now(); let roster = false;
+  for (const T of room.kart.teams) {
+    if (T.fin != null) continue;
+    const drv = room.players.get(T.driver);
+    if (!drv || leftGame(drv)) {           // 운전수가 나가면 다른 팀원이 이어서 운전
+      const nd = [...room.players.values()].filter(p => p.team === T.i && p.inGame && !leftGame(p)).sort((a, b) => (a.teamAt || 0) - (b.teamAt || 0))[0];
+      if (nd && nd.id !== T.driver) { T.driver = nd.id; T.posAt = now; roster = true; room.kart.dirty = true; }
+    }
+    if (!kartHelpers(room, T).length && now >= room.startAt) { kartAdd(T, (now - (T.autoAt || now)) / GAMES.kart.solo); room.kart.dirty = true; }   // 혼자인 팀: 저절로 충전
+    T.autoAt = now;
+  }
+  if (roster) toAll(room, 'state', stateMsg(room));
+  if (room.kart.dirty || now - (room.kart.sentAt || 0) > 1000) { room.kart.dirty = false; room.kart.sentAt = now; toAll(room, 'kart', kartInfo(room)); }
+  later(room, 110, () => kartTick(room));
+}
+function kartResults(room, g) {
+  const K = room.kart, teams = K.teams;
+  const val = T => T.fin != null ? T.fin : 1e9 - T.d * 1000;
+  const ranked = withRanks([...teams].sort((a, b) => val(a) - val(b)), val);
+  const trank = new Map(ranked.map(({ x, rank }) => [x.i, rank]));
+  const drivers = new Set(teams.map(T => T.driver)), Tof = p => teams.find(T => T.i === p.team);
+  const pval = p => drivers.has(p.id) ? -1e9 : -p.score;
+  const plabel = p => { const T = Tof(p); return drivers.has(p.id) ? `🏎️ 운전 · 부스터 ${T ? T.boosts : 0}번` : `🔋 ${p.score}번 충전`; };
+  const sorted = [...room.players.values()].filter(p => p.inGame)
+    .sort((a, b) => (trank.get(a.team) ?? 99) - (trank.get(b.team) ?? 99) || pval(a) - pval(b));
+  room.results = withRanks(sorted, p => (trank.get(p.team) ?? 99) * 1e10 + pval(p)).map(({ x: p, rank }) =>
+    ({ id: p.id, name: p.name, ...look(p), rank, score: p.score, label: plabel(p) }));
+  room.teamResults = ranked.map(({ x: T, rank }) => {
+    const mem = sorted.filter(p => p.team === T.i), best = mem.filter(p => !drivers.has(p.id)).sort((a, b) => b.score - a.score)[0] || mem[0];
+    return { i: T.i, n: teamName(room, T.i), c: TEAMS[T.i].c, e: TEAMS[T.i].e, avg: val(T), members: mem.length, rank,
+      label: T.fin != null ? `${(T.fin / 1000).toFixed(1)}초 완주 🏁` : `${Math.round(T.d / g.len * 100)}% 지점`,
+      mvp: best ? { name: best.name, animal: best.animal, hex: best.hex, label: plabel(best) } : null };
+  });
+  if (room.tour) addTourPoints(room, sorted);
+  toHost(room, 'scores', scoreList(room));
+  toAll(room, 'state', stateMsg(room));
+}
 // ---------------- 단체줄넘기 ----------------
 // 줄은 자동으로 돌고 점점 빨라져요. 줄이 바닥을 지나는 순간(g) 바로 전에 모두가 점프해야 1번 성공.
 const jrPeriod = el => Math.max(620, 1500 - el * 0.016);                 // 한 바퀴 (ms): 1.5초 → 0.62초
@@ -326,6 +390,7 @@ function stateMsg(room) {
     startAt: room.startAt, endAt: room.endAt, go: !!room.goAt, serverNow: Date.now(), finalAt: room.state === 'final' ? room.finalAt : null,
     results: room.results, teamResults: room.teamResults,
     flushMs: flushMsFor(room), tour: tourInfo(room), mode: room.mode, teams: teamsInfo(room),
+    kart: room.game === 'kart' && room.mode === 'team' ? { len: GAMES.kart.len, v: GAMES.kart.v, boostMs: GAMES.kart.boostMs, maxCharge: GAMES.kart.maxCharge, roster: kartRoster(room), info: room.kart ? kartInfo(room) : null } : null,
     jr: room.game === 'jump' && room.jr ? { t: room.jr.teams.map(T => jrInfo(room, T, true)) } : null,
     relay: room.game === 'relay' && room.mode === 'team' ? { roster: relayRoster(room), info: room.relay ? relayInfo(room) : null } : null,
     three: room.game === 'three' && room.mode === 'team' ? { roster: threeRoster(room), info: room.three ? threeInfo(room) : null, win: GAMES.three.win } : null,
@@ -397,7 +462,7 @@ function startGame(room, gameId) {
     udSecret: 1 + Math.floor(Math.random() * 100),   // 업다운: 모두 같은 숫자 (서버만 앎)
     game: gameId, state: 'countdown', results: null, teamResults: null, goAt: null, endingSoon: false, zones, hurdles,
     seed: Math.floor(Math.random() * 2 ** 31),       // 색깔 맞추기: 모두 같은 문제를 풀도록 같은 번호를 나눠줌
-    startAt: now + COUNTDOWN_MS, endAt: null, relay: null, bak: null, three: null,
+    startAt: now + COUNTDOWN_MS, endAt: null, relay: null, bak: null, three: null, kart: null,
     typeLines: gameId === 'typing' ? pickTypeLines(room.typeCat || 'proverb', g.lines) : null,
     ckRounds: gameId === 'catch' ? makeCatchRounds(g.rounds) : null,
   });
@@ -426,6 +491,10 @@ function startGame(room, gameId) {
       return { i, pairs, legs, idx: 0, taps: 0, sum: 0, fin: null, legStart: room.startAt, legTimes: {}, pend: { L: null, R: null }, stun: 0, lastStep: 0, trip: null, next: 'in', lastFoot: null };
     }) };
     dur = Math.min(300000, Math.max(60000, Math.ceil(total / 1.5) * 1000 + 20000));   // 1초에 1.5걸음쯤 + 여유
+  }
+  if (gameId === 'kart') {
+    room.kart = { dirty: true, teams: TEAMS.slice(0, room.teamCount).map((_, i) => ({ i, driver: kartDriverOf(room, i), d: 0, x: 0.5, gauge: 0, charges: 0,
+      boostUntil: 0, fin: null, off: false, boosts: 0, posAt: room.startAt, autoAt: 0 })).filter(T => T.driver) };
   }
   if (gameId === 'bak') {
     room.bak = { throws: [],
@@ -456,6 +525,7 @@ function startGame(room, gameId) {
       if (gameId === 'relay') { for (const T of room.relay.teams) T.legStart = Date.now(); relayTick(room); }
       if (gameId === 'three') { for (const T of room.three.teams) T.legStart = Date.now(); threeTick(room); }
       if (gameId === 'bak') bakTick(room);
+      if (gameId === 'kart') { for (const T of room.kart.teams) { T.posAt = Date.now(); T.autoAt = Date.now(); } kartTick(room); }
       if (gameId === 'jump') {
         for (const T of room.jr.teams) {          // 모두 줄 안에 들어간 채로 시작 → 바로 줄을 돌려요
           T.ids = [...room.players.values()].filter(p => p.team === T.i && p.inGame).map(p => p.id);
@@ -570,7 +640,7 @@ function noRecord(g, p) {
     case 'nunchi': return !p.ncall;
     case 'balloon': return p.popped || p.score === 0;
     case 'race': return p.finishedAt == null && p.score === 0;
-    case 'relay': case 'bak': case 'jump': case 'three': return false;          // 팀 게임: 팀 순위대로 점수
+    case 'relay': case 'bak': case 'jump': case 'three': case 'kart': return false;          // 팀 게임: 팀 순위대로 점수
     default: return p.score === 0;
   }
 }
@@ -623,6 +693,7 @@ function endGame(room) {
   const g = GAMES[room.game];
   if (g.type === 'relay' || g.type === 'bak' || g.type === 'jump') { teamGameResults(room, g); return; }
   if (g.type === 'three') { threeResults(room, g); return; }
+  if (g.type === 'kart') { kartResults(room, g); return; }
   const sorted = [...room.players.values()].filter(p => p.inGame).sort((a, b) => rankKey(g, a) - rankKey(g, b));
   room.results = withRanks(sorted, p => tieKey(g, p)).map(({ x: p, rank }) =>
     ({ id: p.id, name: p.name, ...look(p), rank, score: p.score, label: label(g, p) }));
@@ -869,6 +940,30 @@ function handleInput(room, p, body) {
     room.relay.dirty = true;
     return;
   }
+  if (g.type === 'kart') {
+    const K = room.kart, T = K && K.teams.find(x => x.i === p.team), now = Date.now();
+    if (!T || T.fin != null || now < room.startAt) return;
+    if (body.kind === 'kpos' && p.id === T.driver) {                      // 운전수 폰이 보내는 카트 위치
+      const d = Number(body.d), x = Number(body.x); if (!Number.isFinite(d) || !Number.isFinite(x)) return;
+      const el = Math.max(0.05, (now - (T.posAt || room.startAt)) / 1000);
+      T.d = Math.max(T.d, Math.min(d, T.d + g.v * 2 * 1.3 * el + 0.15)); T.posAt = now;   // 부스터 속도보다 빠르게는 못 가요
+      T.x = Math.min(1, Math.max(0, x)); T.off = !!body.off;
+      if (T.d >= g.len) { T.d = g.len; T.fin = now - room.startAt; if (K.teams.every(x => x.fin != null)) endSoon(room, 2500); }
+      K.dirty = true; return;
+    }
+    if (body.kind === 'kboost' && p.id === T.driver) {                    // 부스터 쓰기
+      if (T.charges > 0 && now >= T.boostUntil) { T.charges--; T.boostUntil = now + g.boostMs; T.boosts++; K.dirty = true; K.sentAt = 0; toAll(room, 'kart', kartInfo(room)); }
+      return;
+    }
+    if (body.kind === 'ktap' && p.id !== T.driver) {                      // 팀원 연타 (누적 횟수)
+      const c = Math.floor(Number(body.c)); if (!Number.isFinite(c) || c <= p.score) return;
+      const el = (now - (p.lastTapAt || room.startAt)) / 1000, add = Math.min(c - p.score, Math.ceil(g.maxPerSec * el) + 2);
+      p.score += add; p.lastTapAt = now;
+      kartAdd(T, add / (g.per * Math.max(1, kartHelpers(room, T).length)));   // 팀원이 많든 적든 공평하게: 한 사람당 24번쯤이면 꽉
+      K.dirty = true; room.dirty = true;
+    }
+    return;
+  }
   if (g.type === 'jump') {
     const T = room.jr && room.jr.teams.find(x => x.i === p.team);
     if (!T) return;
@@ -881,7 +976,7 @@ function handleInput(room, p, body) {
     if (body.kind !== 'jump' || T.st !== 'run') return;
     const t = Math.round(Number(body.t));
     const last = p.jt.length ? p.jt[p.jt.length - 1] : 0;
-    if (!Number.isFinite(t) || t < now - 3000 || t > now + 1000 || t - last < 150) return;   // 너무 이상한 시각·연타는 무시 (느린 인터넷은 받아줌)
+    if (!Number.isFinite(t) || t < now - 3000 || t > now + 1000 || t - last < 440) return;   // 이상한 시각은 무시 · 공중에 떠 있는 동안(점프 0.47초) 또 누른 건 무시
     p.jt.push(t); if (p.jt.length > 40) p.jt.splice(0, p.jt.length - 40);
     room.jr.dirty = true;
     // 팀원 폰과 진행자 화면에 바로 알려요 (기다리지 않고) → 다른 사람 점프도 내 화면에서 거의 동시에 보여요
@@ -1351,6 +1446,7 @@ const server = http.createServer(async (req, res) => {
       handleInput(room, pl, b);
       const extra = room.game === 'nunchi' ? { late: pl.late || null, ncall: pl.ncall || null, nout: pl.nout || null }
         : room.game === 'updown' ? { reply: pl.reply || null }
+        : room.game === 'kart' && room.kart ? { kart: (k => k ? { charges: k.charges, boostUntil: k.boostUntil, gauge: r3(k.gauge) } : null)(room.kart.teams.find(x => x.i === pl.team)) }
         : room.game === 'catch' && b.kind === 'catch' && pl.ck ? { ck: pl.ck[Math.floor(Number(b.k))] || null } : {};
       pl.late = null; pl.reply = null;
       return json(res, 200, { ok: true, score: pl.score, finished: pl.finishedAt != null, ...extra });
