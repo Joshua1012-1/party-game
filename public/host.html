@@ -237,9 +237,12 @@
   #intro .itag { font-size:2.4vh; }
   #intro .iicon { font-size:13vh; line-height:1; }
   #intro h2 { font-size:7vh; }
-  .ihow { display:flex; flex-direction:column; gap:1.4vh; width:min(70vw, 1100px); }
-  .ihow div { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:1.6vh 1.6vw; font-size:3vh; font-weight:700; display:flex; gap:1.2vw; align-items:center; }
-  .ihow b { flex:none; width:4.6vh; height:4.6vh; border-radius:50%; background:var(--accent); color:#1a1300; display:flex; align-items:center; justify-content:center; font-size:2.6vh; }
+  .ihow { display:flex; flex-direction:row; align-items:center; justify-content:center; gap:3vw; width:min(80vw, 1200px); }
+  .ihow .hpic img { height:44vh; width:auto; display:block; border-radius:2vh; border:.3vh solid #ffffff22; }
+  .ihow .hlines { display:flex; flex-direction:column; gap:1.6vh; flex:1; max-width:46vw; }
+  #introInfo:empty { display:none; }
+  .ihow .hlines div { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:2vh 1.8vw; font-size:3.6vh; font-weight:700; display:flex; gap:1.2vw; align-items:center; }
+  .ihow .hlines b { flex:none; width:4.6vh; height:4.6vh; border-radius:50%; background:var(--accent); color:#1a1300; display:flex; align-items:center; justify-content:center; font-size:2.6vh; }
   .iinfo { display:flex; gap:1.2vw; flex-wrap:wrap; justify-content:center; }
   .iinfo span { background:#ffffff10; border-radius:999px; padding:1vh 1.6vw; font-size:2.4vh; font-weight:700; }
   #introStart { font-size:3.4vh; padding:2vh 5vw; }
@@ -717,10 +720,10 @@ function renderIntro() {
   $('#introTag').textContent = t ? `🏆 종합 대회 ${t.idx + 1} / ${t.count} 번째 게임` : '이번 게임은';
   $('#introIcon').textContent = g.icon;
   $('#introName').textContent = g.name;
-  $('#introHow').innerHTML = g.how.map((h, i) => `<div><b>${i + 1}</b>${esc(h)}</div>`).join('');
-  const team = room && room.mode === 'team';
-  $('#introInfo').innerHTML = `<span>⏱ ${g.time}</span><span>🏆 ${g.win}</span>` +
-    (team && g.teamNote !== null ? `<span>👥 ${g.teamNote || '팀 점수 = 팀원 기록의 평균' + (g.team ? ' (' + g.team + ')' : '')}</span>` : '');
+  // 설명은 실제 게임 화면 그림 + 3줄 요약 (시간·이기는 조건·점수는 안 보여줘요)
+  const pic = (window.GAME_PIC && GAME_PIC[st.game]) || '';
+  $('#introHow').innerHTML = (pic ? `<div class="hpic">${pic}</div>` : '') + `<div class="hlines">${g.how.map((h, i) => `<div><b>${i + 1}</b>${esc(h)}</div>`).join('')}</div>`;
+  $('#introInfo').innerHTML = '';
   $('#introExtra').innerHTML = introExtraHTML();
   $('#introExtra').onclick = e => { const b = e.target.closest('.tyCat'); if (b) host('typecat', { cat: b.dataset.cat }); };
   const online = players.filter(p => p.online).length;
@@ -741,7 +744,6 @@ function fitIntro() {
 addEventListener('resize', () => requestAnimationFrame(fitIntro));
 
 function introExtraHTML() {
-  if (window.GAME_PIC && GAME_PIC[st.game]) return `<div class="gpic">${GAME_PIC[st.game]}</div>`;   // 버튼 위치 그림 (허들 등)
   if (st.game === 'typing' && window.TYPING) {                   // 타자왕: 문장 종류 고르기
     const cur = (st.typing && st.typing.cat) || 'proverb', N = TYPING.TYPE_NAMES;
     return `<div class="tyPick">${TYPING.TYPE_ORDER.map(k => `<button class="tyCat ${k === cur ? 'on' : ''}" data-cat="${k}">${N[k].e} ${N[k].n}</button>`).join('')}</div>
@@ -750,15 +752,12 @@ function introExtraHTML() {
   if (st.game === 'relay' && st.relay && st.relay.roster) {       // 팀별 달리는 순서 (팀장이 폰에서 바꿔요)
     return `<div class="iro-wrap">${st.relay.roster.filter(T => T.order.length).map(T => `<div class="iro" style="--c:${T.c}"><b>${T.e} ${esc(T.n)}</b>` +
       T.order.map((x, k) => `<div>${k + 1}. ${av(x, 2.6)}${esc(x.name)}${k === T.order.length - 1 ? ' 🏁' : ''}</div>`).join('') + `</div>`).join('')}</div>
-      <div class="dim" style="font-size:1.9vh">👑 팀장이 폰에서 순서를 바꿀 수 있어요 · 한 명당 150번, 마지막 주자(🏁) 200번</div>`;
+      <div class="dim" style="font-size:1.9vh">👑 팀장이 폰에서 순서를 바꿀 수 있어요</div>`;
   }
   if (st.game === 'three' && st.three && st.three.roster) {        // 팀별 짝 (들어온 순서대로 2명씩)
     return `<div class="iro-wrap">${st.three.roster.filter(T => T.order.length).map(T => `<div class="iro" style="--c:${T.c}"><b>${T.e} ${esc(T.n)}</b>` +
       T.order.map((x, k) => `<div>${k + 1}조. ${av(x.a, 2.6)}${esc(x.a.name)}${x.a.id !== x.b.id ? ` 🎗️ ${av(x.b, 2.6)}${esc(x.b.name)}` : ' (혼자)'}</div>`).join('') + `</div>`).join('')}</div>
-      <div class="dim" style="font-size:1.9vh">하나! 🎗️ 묶은 발(왼쪽 사람 오른발 + 오른쪽 사람 왼발) → 둘! 바깥 발 · 둘이 같이 눌러야 한 걸음!</div>`;
-  }
-  if (st.game === 'bak' && st.bak) {                               // 몇 번 맞히면 박이 열릴지
-    return `<div class="iro-wrap">${(st.teams || []).filter(T => T.count > 0).map(T => `<div class="iro" style="--c:${T.c}"><b>${T.e} ${esc(T.n)}</b>팀 전체 <b style="display:inline;color:var(--accent)">${st.bak.targets[T.i]}번</b></div>`).join('')}</div>`;
+`;
   }
   return '';
 }

@@ -129,7 +129,7 @@
   #intro { justify-content:flex-start; overflow-y:auto; padding-top:max(56px, env(safe-area-inset-top)); padding-bottom:max(12px, env(safe-area-inset-bottom)); gap:calc(14px * var(--z, 1)); }
   #intro > * { zoom:var(--z, 1); flex:none; }
   .ihow { display:flex; flex-direction:column; gap:8px; width:100%; max-width:420px; text-align:left; }
-  .ihow div { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; font-size:16px; font-weight:700; display:flex; gap:10px; align-items:center; line-height:1.4; word-break:keep-all; }
+  .ihow div { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 14px; font-size:17px; font-weight:700; display:flex; gap:10px; align-items:center; line-height:1.4; word-break:keep-all; }
   .ihow b { flex:none; width:26px; height:26px; border-radius:50%; background:var(--accent); color:#1a1300; display:flex; align-items:center; justify-content:center; font-size:14px; }
   .iinfo { display:flex; flex-direction:column; gap:6px; width:100%; max-width:420px; }
   .iinfo span { background:#ffffff10; border-radius:12px; padding:8px 12px; font-size:14px; font-weight:700; word-break:keep-all; }
@@ -401,7 +401,8 @@
 
   /* ---------------- 타자왕 ---------------- */
   #typing { justify-content:flex-start; padding-top:max(64px, calc(env(safe-area-inset-top) + 54px)); gap:12px; }
-  #iPic svg, #iPic img { width:min(42vw, 170px); height:auto; display:block; margin:0 auto; border-radius:14px; }
+  #iPic svg, #iPic img { width:min(46vw, 190px); height:auto; display:block; margin:0 auto; border-radius:14px; border:2px solid #ffffff22; }
+  #iInfo:empty { display:none; }
   #iPic:empty { display:none; }
   /* 2인3각 설명: 실제 게임 화면처럼 '나는 왼쪽/오른쪽 · 어느 발이 묶였는지' 보여줘요 */
   .thMock { width:min(86vw, 330px); margin:0 auto; background:#141228; border:2px solid #ffffff22; border-radius:20px; padding:10px; display:flex; flex-direction:column; gap:8px; }
@@ -1225,10 +1226,8 @@ function showIntro() {
   $('#iIcon').textContent = g.icon; $('#iName').textContent = g.name;
   $('#iHow').innerHTML = g.how.map((h, i) => `<div><b>${i + 1}</b><span>${h}</span></div>`).join('');
   $('#iPic').innerHTML = st.game === 'three' ? thIntroPic() : (window.GAME_PIC && GAME_PIC[st.game]) || '';   // 버튼 위치 그림 (허들 등 · 2인3각은 내 발)
-  $('#iInfo').innerHTML = `<span>⏱ ${g.time}</span><span>🏆 ${g.win}</span>` +
-    (me && me.team != null && g.teamNote !== null ? `<span>👥 ${g.teamNote || '팀 점수 = 팀원 기록의 평균' + (g.team ? ' (' + g.team + ')' : '')}</span>` : '') +
-    (st.game === 'bak' && st.bak && me && me.team != null ? `<span>🎯 우리 팀이 다 같이 <b>${st.bak.targets[me.team]}번</b> 맞히면 박이 열려요</span>` : '') +
-    (st.game === 'three' && st.three && st.three.roster && me ? (() => {          // 2인3각: 내 짝과 버튼
+  // 설명은 그림 + 3줄만 (시간·이기는 조건·점수는 안 보여줘요) · 꼭 필요한 내 정보만 아래에
+  $('#iInfo').innerHTML = (st.game === 'three' && st.three && st.three.roster && me ? (() => {          // 2인3각: 내 짝과 버튼
       for (const T of st.three.roster) { const k = T.order.findIndex(x => x.a.id === me.id || x.b.id === me.id); if (k < 0) continue;
         const line = (P, k) => { if (P.a.id === P.b.id) return `👫 나는 <b>${k + 1}조</b> · 혼자라서 왼발·오른발을 번갈아 눌러요`;
           const left = P.a.id === me.id, mate = left ? P.b : P.a;
