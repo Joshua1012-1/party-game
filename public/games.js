@@ -30,6 +30,9 @@
     kart: { icon: '🏎️', name: '카트 레이스', time: '최대 2분', win: '먼저 결승선에 들어온 팀이 승리',
       how: ['운전수는 🏎️ 카트를 몰아요 (◀ ▶)', '팀원은 연타! 100번마다 부스터 1개', '서킷 2바퀴! 🚀 부스터로 슝~'],
       teamNote: '팀 기록 = 카트가 결승선에 들어온 시간' },
+    pk: { icon: '⚽', name: '승부차기', time: '번갈아 5번씩', win: '골을 더 많이 넣은 팀이 승리',
+      how: ['⚽ 키커는 찰 곳 1~6을 눌러요', '🧤 골키퍼는 막을 곳 1~6을 눌러요', '번갈아 차서 골이 많은 팀이 이겨요'],
+      teamNote: '짝수 팀 = 토너먼트 · 홀수 팀 = 모두 컴퓨터와' },
     dash: { icon: '🏃‍♂️', name: '달려달려', time: '60초', win: '길을 벗어나지 않고 가장 오래 달린 사람이 1등',
       how: ['왼쪽·오른쪽을 눌러 방향을 바꿔요', '다가오는 길을 따라가요', '길 밖으로 나가면 끝!'] },
     bak: { icon: '🎊', name: '박 터트리기', time: '90초', win: '박을 먼저 여는 팀이 승리',
@@ -59,6 +62,7 @@
   const GAME_PIC = {};
   for (const g of Object.keys(GAME_TEXT)) GAME_PIC[g] = `<img src="/howto/${g}.jpg" alt="${GAME_TEXT[g].name} 게임 화면">`;   // 실제 게임 화면 + 누르는 곳
   GAME_PIC.kart = `<img class="wide" src="/howto/kart.jpg" alt="카트 레이스: 왼쪽 팀장 폰은 운전, 오른쪽 팀원 폰은 연타">`;
+  GAME_PIC.pk = `<img class="wide" src="/howto/pk.jpg" alt="승부차기: 왼쪽 키커 폰은 찰 곳, 오른쪽 골키퍼 폰은 막을 곳을 눌러요">`;
   GAME_PIC.hurdle = `<img src="/hurdle_howto.jpg" alt="허들 달리기 화면: 왼쪽 파란 버튼 = 점프 (허들이 오면), 오른쪽 초록 버튼 = 달려 (평지에서)">`;
   root.GAME_PIC = GAME_PIC;
   root.GAME_TEXT = GAME_TEXT;
