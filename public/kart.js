@@ -146,7 +146,7 @@
     const [x0, y0, x1, y1] = view || T.box;
     g.fillStyle = '#3f8f3a'; g.fillRect(x0, y0, x1 - x0, y1 - y0);
     g.fillStyle = '#47a042';
-    for (let y = Math.floor(y0 / 12) * 12; y < y1; y += 24) g.fillRect(x0, y, x1 - x0, 12);
+    for (let y = Math.floor(y0 / 24) * 24; y < y1; y += 24) g.fillRect(x0, y, x1 - x0, 12);   // 띠는 땅에 고정 (24m마다) → 움직여도 띠가 왔다갔다 하지 않아요
     // 관중석
     for (const s of T.stands) {
       if (view && (s.x < view[0] - 20 || s.x > view[2] + 20 || s.y < view[1] - 20 || s.y > view[3] + 20)) continue;
