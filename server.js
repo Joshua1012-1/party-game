@@ -37,7 +37,7 @@ const GAMES = {
   relay:    { name: '이어달리기',      type: 'relay', duration: 0, maxPerSec: 14, leg: 150, lastLeg: 200, teamOnly: true },   // 팀전 전용: 한 명당 150번(마지막 주자 200번) 누르면 바톤터치
   bak:      { name: '박 터트리기',     type: 'bak', duration: 90000, teamOnly: true, per: 10, cool: 260 },                  // 팀전 전용: 팀원 1명당 10번 맞히면 박이 열림 (인원이 달라도 공평)
   three:    { name: '2인3각',          type: 'three', duration: 0, teamOnly: true, per: 24, win: 350, minGap: 160, stun: 700 },   // 팀전 전용: 2명씩 짝 → 왼쪽=오른발, 오른쪽=왼발 같이 눌러야 한 걸음 · 짝끼리 이어달리기
-  kart:     { name: '카트 레이스',     type: 'kart', duration: 120000, teamOnly: true, len: 36, v: 0.6, per: 24, maxPerSec: 14, boostMs: 2500, maxCharge: 2, solo: 5000 },   // 팀전 전용: 팀장은 운전, 팀원은 연타로 부스터 충전
+  kart:     { name: '카트 레이스',     type: 'kart', duration: 150000, teamOnly: true, per: 24, maxPerSec: 14, boostMs: 2500, maxCharge: 2, solo: 5000 },   // 팀전 전용: 팀장은 운전, 팀원은 연타로 부스터 충전
   jump:     { name: '단체줄넘기',      type: 'jump', duration: 60000, teamOnly: true, enterMax: 0 },      // 팀전 전용: 모두 줄 안에서 시작 → 점프! 점점 빨라짐, 많이 넘은 팀 승리
   dash:     { name: '달려달려',        type: 'survive', duration: 60000 },                                  // 다가오는 길을 벗어나지 않고 오래 버티기
   rps:      { name: '가위바위보',      type: 'count', duration: 30000, maxPerSec: 4, unit: '번 성공', tieMiss: true },   // 지시대로 이기기/지기 · 많이 성공한 사람 (같으면 덜 틀린 사람)
@@ -53,6 +53,7 @@ const GAMES = {
 const TEST_SCALE = Math.min(1, Math.max(0.05, Number(process.env.TEST_SCALE) || 1));   // 테스트할 때만 게임 시간을 줄임 (평소엔 1)
 const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'dash', 'rps', 'bomb', 'typing', 'catch', 'relay', 'three', 'bak', 'jump', 'kart'];
 const { TYPE_CATS, TYPE_ORDER } = require('./public/typing.js');
+const KART = require('./public/kart.js');   // 카트 레이스 서킷 (폰·진행자와 같은 트랙)
 // 잡아잡아: 자가 떨어지는 모습 (폰과 서버가 같은 계산) — 거리는 '놀이 상자 높이' 단위, 시간은 초
 const CK = { G: 2.6, GUP: 0.12, Y0: -0.03, YF: 0.66, FT: 0.015, EG: 0.05, SLACK: 0.02, LEN: [0.26, 0.21, 0.17, 0.135, 0.11, 0.09, 0.072, 0.058, 0.047, 0.038] };   // 자는 화면 위 안 보이는 곳에서 떨어져요 · FT = 손가락 굵기의 반
 // 잡는 때: [자 끝이 손가락에 닿는 때 − 여유 EG, 자 위쪽이 손가락을 지나가는 때 + 여유 SLACK]
@@ -233,8 +234,18 @@ function kartAdd(T, amt) {                // 게이지가 꽉 차면 부스터 1
   if (T.charges >= g.maxCharge) T.gauge = Math.min(T.gauge, 1);
 }
 const r3 = v => Math.round(v * 1000) / 1000;
-function kartInfo(room) {                 // [팀, 거리, 좌우 위치, 게이지, 부스터 수, 부스터 끝나는 시각, 도착 시간, 길 밖?, 운전수, 쓴 부스터 수]
-  return { t: room.kart.teams.map(T => [T.i, r3(T.d), r3(T.x), r3(T.gauge), T.charges, T.boostUntil, T.fin, T.off ? 1 : 0, T.driver, T.boosts]) };
+function kartInfo(room) {                 // [팀, 달린 거리(m), x, y, 방향, 게이지, 부스터 수, 부스터 끝 시각, 도착 시간, 길 밖?, 운전수, 쓴 부스터 수]
+  return { t: room.kart.teams.map(T => [T.i, Math.round(T.d * 10) / 10, Math.round(T.x * 100) / 100, Math.round(T.y * 100) / 100, Math.round(T.a * 1000) / 1000,
+    r3(T.gauge), T.charges, T.boostUntil, T.fin, T.off ? 1 : 0, T.driver, T.boosts]) };
+}
+const kartLayout = room => (room.seed >>> 0) % KART.LAYOUTS.length;   // 판마다 서킷이 바뀌어요
+function kartGrid(track, n) {             // 출발 자리: 출발선 뒤에 2줄로
+  const out = [], d0 = track.dir[0], n0 = track.nor[0], p0 = track.pts[0];
+  for (let k = 0; k < n; k++) {
+    const back = 7 + Math.floor(k / 2) * 8, side = (k % 2 ? 1 : -1) * 3.6;
+    out.push({ x: p0[0] - d0[0] * back + n0[0] * side, y: p0[1] - d0[1] * back + n0[1] * side, a: Math.atan2(d0[1], d0[0]) });
+  }
+  return out;
 }
 function kartRoster(room) {               // 팀별 운전수 + 팀원 수 (설명 화면·게임 화면)
   if (room.mode !== 'team') return null;
@@ -276,7 +287,7 @@ function kartResults(room, g) {
   room.teamResults = ranked.map(({ x: T, rank }) => {
     const mem = sorted.filter(p => p.team === T.i), best = mem.filter(p => !drivers.has(p.id)).sort((a, b) => b.score - a.score)[0] || mem[0];
     return { i: T.i, n: teamName(room, T.i), c: TEAMS[T.i].c, e: TEAMS[T.i].e, avg: val(T), members: mem.length, rank,
-      label: T.fin != null ? `${(T.fin / 1000).toFixed(1)}초 완주 🏁` : `${Math.round(T.d / g.len * 100)}% 지점`,
+      label: T.fin != null ? `${(T.fin / 1000).toFixed(1)}초 완주 🏁` : `${Math.min(K.laps, Math.floor(T.d / K.L) + 1)}바퀴째 · ${Math.round(T.d / K.total * 100)}%`,
       mvp: best ? { name: best.name, animal: best.animal, hex: best.hex, label: plabel(best) } : null };
   });
   if (room.tour) addTourPoints(room, sorted);
@@ -390,7 +401,8 @@ function stateMsg(room) {
     startAt: room.startAt, endAt: room.endAt, go: !!room.goAt, serverNow: Date.now(), finalAt: room.state === 'final' ? room.finalAt : null,
     results: room.results, teamResults: room.teamResults,
     flushMs: flushMsFor(room), tour: tourInfo(room), mode: room.mode, teams: teamsInfo(room),
-    kart: room.game === 'kart' && room.mode === 'team' ? { len: GAMES.kart.len, v: GAMES.kart.v, boostMs: GAMES.kart.boostMs, maxCharge: GAMES.kart.maxCharge, roster: kartRoster(room), info: room.kart ? kartInfo(room) : null } : null,
+    kart: room.game === 'kart' && room.mode === 'team' ? { layout: kartLayout(room), laps: KART.LAPS, boostMs: GAMES.kart.boostMs, maxCharge: GAMES.kart.maxCharge,
+      roster: kartRoster(room), grid: room.kart ? room.kart.grid : null, info: room.kart ? kartInfo(room) : null } : null,
     jr: room.game === 'jump' && room.jr ? { t: room.jr.teams.map(T => jrInfo(room, T, true)) } : null,
     relay: room.game === 'relay' && room.mode === 'team' ? { roster: relayRoster(room), info: room.relay ? relayInfo(room) : null } : null,
     three: room.game === 'three' && room.mode === 'team' ? { roster: threeRoster(room), info: room.three ? threeInfo(room) : null, win: GAMES.three.win } : null,
@@ -493,8 +505,12 @@ function startGame(room, gameId) {
     dur = Math.min(300000, Math.max(60000, Math.ceil(total / 1.5) * 1000 + 20000));   // 1초에 1.5걸음쯤 + 여유
   }
   if (gameId === 'kart') {
-    room.kart = { dirty: true, teams: TEAMS.slice(0, room.teamCount).map((_, i) => ({ i, driver: kartDriverOf(room, i), d: 0, x: 0.5, gauge: 0, charges: 0,
-      boostUntil: 0, fin: null, off: false, boosts: 0, posAt: room.startAt, autoAt: 0 })).filter(T => T.driver) };
+    const track = KART.build(kartLayout(room));
+    const teams = TEAMS.slice(0, room.teamCount).map((_, i) => ({ i, driver: kartDriverOf(room, i), d: 0, x: 0, y: 0, a: 0, gauge: 0, charges: 0,
+      boostUntil: 0, fin: null, off: false, boosts: 0, posAt: room.startAt, autoAt: 0 })).filter(T => T.driver);
+    const grid = kartGrid(track, teams.length);
+    teams.forEach((T, k) => Object.assign(T, grid[k]));
+    room.kart = { dirty: true, teams, grid: teams.map((T, k) => ({ i: T.i, ...grid[k] })), L: track.L, laps: KART.LAPS, total: track.L * KART.LAPS };
   }
   if (gameId === 'bak') {
     room.bak = { throws: [],
@@ -944,11 +960,12 @@ function handleInput(room, p, body) {
     const K = room.kart, T = K && K.teams.find(x => x.i === p.team), now = Date.now();
     if (!T || T.fin != null || now < room.startAt) return;
     if (body.kind === 'kpos' && p.id === T.driver) {                      // 운전수 폰이 보내는 카트 위치
-      const d = Number(body.d), x = Number(body.x); if (!Number.isFinite(d) || !Number.isFinite(x)) return;
+      const d = Number(body.d), x = Number(body.x), y = Number(body.y), a = Number(body.a);
+      if (![d, x, y, a].every(Number.isFinite)) return;
       const el = Math.max(0.05, (now - (T.posAt || room.startAt)) / 1000);
-      T.d = Math.max(T.d, Math.min(d, T.d + g.v * 2 * 1.3 * el + 0.15)); T.posAt = now;   // 부스터 속도보다 빠르게는 못 가요
-      T.x = Math.min(1, Math.max(0, x)); T.off = !!body.off;
-      if (T.d >= g.len) { T.d = g.len; T.fin = now - room.startAt; if (K.teams.every(x => x.fin != null)) endSoon(room, 2500); }
+      T.d = Math.max(T.d, Math.min(d, T.d + KART.CAR.vboost * 1.3 * el + 4)); T.posAt = now;   // 부스터 속도보다 빠르게는 못 가요
+      T.x = x; T.y = y; T.a = a; T.off = !!body.off;
+      if (T.d >= K.total) { T.d = K.total; T.fin = now - room.startAt; if (K.teams.every(x => x.fin != null)) endSoon(room, 2500); }
       K.dirty = true; return;
     }
     if (body.kind === 'kboost' && p.id === T.driver) {                    // 부스터 쓰기
