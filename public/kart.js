@@ -83,7 +83,7 @@
     return out.slice(0, 9);
   }
   // ---------- 자동차 움직임 (운전수 폰에서) ----------
-  const CAR = { acc: 10, vmax: 24, vboost: 36, vacc: 20, voff: 9, turn: 2.7, gripOn: 7, gripOff: 2.6, len: 4.6, wid: 2.2 };
+  const CAR = { acc: 17, vmax: 24, vboost: 36, vacc: 32, voff: 9, turn: 2.7, gripOn: 7, gripOff: 2.6, len: 4.6, wid: 2.2 };
   // s = { x, y, a(방향), vx, vy }, steer -1 ~ 1, boost, off → 새 상태
   function step(s, dt, steer, boost, off) {
     const hx = Math.cos(s.a), hy = Math.sin(s.a), nx = -hy, ny = hx;

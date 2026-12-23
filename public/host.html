@@ -414,7 +414,8 @@
   .hkmain { flex:1; display:flex; flex-direction:column; gap:.3vh; min-width:0; }
   .hkmain b { font-size:2.4vh; color:var(--c); } .hkmain small { font-size:1.7vh; color:var(--dim); display:flex; align-items:center; gap:.3vw; }
   .hkst { font-size:2vh; font-weight:900; }
-  .hkg { display:block; height:1.4vh; border-radius:1vh; background:#ffffff1a; overflow:hidden; } .hkg i { display:block; height:100%; background:linear-gradient(90deg, #ff9f1c, #ff4d6d); transition:width .12s linear; }
+  .hkg { position:relative; display:block; height:2.6vh; border-radius:1.4vh; background:#ffffff1a; overflow:hidden; } .hkg i { display:block; height:100%; background:linear-gradient(90deg, #ff9f1c, #ff4d6d); transition:width .12s linear; }
+  .hkg em { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-style:normal; font-size:1.8vh; font-weight:900; color:#fff; text-shadow:0 1px 3px #000; }
   .hkch { font-size:1.9vh; }
   #pmModal { position:fixed; inset:0; background:#000a; display:none; align-items:center; justify-content:center; z-index:21; }
   #pmModal.on { display:flex; }
@@ -789,7 +790,8 @@ function introExtraHTML() {
       <div class="dim" style="font-size:1.9vh">👑 팀장이 폰에서 순서를 바꿀 수 있어요</div>`;
   }
   if (st.game === 'kart' && st.kart && st.kart.roster) {          // 팀별 운전수 (팀장)
-    return `<div class="iro-wrap">${st.kart.roster.map(T => `<div class="iro" style="--c:${T.c}"><b>${T.e} ${esc(T.n)}</b><div>🏎️ 운전 ${av(T.driver, 2.6)}${esc(T.driver.name)}</div><div>🔋 충전 ${Math.max(0, T.members - 1)}명</div></div>`).join('')}</div>`;
+    return `<div class="iro-wrap">${st.kart.roster.map(T => `<div class="iro" style="--c:${T.c}"><b>${T.e} ${esc(T.n)}</b><div>🏎️ 운전 ${av(T.driver, 2.6)}${esc(T.driver.name)}</div><div>🔋 충전 ${Math.max(0, T.members - 1)}명</div></div>`).join('')}</div>
+      <div class="dim" style="font-size:1.9vh">👑 팀장이 폰에서 운전할 사람을 고를 수 있어요</div>`;
   }
   if (st.game === 'three' && st.three && st.three.roster) {        // 팀별 짝 (들어온 순서대로 2명씩)
     return `<div class="iro-wrap">${st.three.roster.filter(T => T.order.length).map(T => `<div class="iro" style="--c:${T.c}"><b>${T.e} ${esc(T.n)}</b>` +
@@ -1040,7 +1042,7 @@ function kartHost() {
     return `<div class="hkrow" style="--c:${R.c}"><div class="hkk">${k + 1}</div><div class="hkmain"><b>${R.e} ${esc(R.n)}</b>
       <small>${drv ? `🏎️ ${av(drv, 2)}${esc(drv.name)}` : ''}</small>
       <span class="hkst">${r[HKI.fin] != null ? `🏁 ${(r[HKI.fin] / 1000).toFixed(1)}초` : `${lap}/${K.laps}바퀴${boost ? ' · 🔥 부스터!' : r[HKI.off] ? ' · 💨 길 밖' : ''}`}</span>
-      <i class="hkg"><i style="width:${r[HKI.ch] >= K.maxCharge ? 100 : r[HKI.g] * 100}%"></i></i><span class="hkch">${r[HKI.ch] ? '🚀'.repeat(r[HKI.ch]) : '🔋 충전 중'}</span></div></div>`;
+      <i class="hkg"><i style="width:${r[HKI.ch] >= K.maxCharge ? 100 : r[HKI.g] * 100}%"></i><em>${r[HKI.ch] >= K.maxCharge ? '꽉!' : Math.round(r[HKI.g] * 100) + '%'}</em></i><span class="hkch">${r[HKI.ch] ? '🚀'.repeat(r[HKI.ch]) : '🔋 충전 중'}</span></div></div>`;
   }).join('');
   if (!hK.raf) hK.raf = requestAnimationFrame(kartHostFrame);
 }

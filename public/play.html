@@ -407,6 +407,11 @@
   #iInfo:empty { display:none; }
   #iPic:empty { display:none; }
   /* 2인3각 설명: 실제 게임 화면처럼 '나는 왼쪽/오른쪽 · 어느 발이 묶였는지' 보여줘요 */
+  .kPick { display:flex; flex-direction:column; gap:6px; align-items:center; }
+  .kPick > b { font-size:15px; color:var(--accent); }
+  .kPick > div { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
+  .kPick button { background:var(--card); border:2px solid var(--line); color:var(--text); border-radius:999px; padding:7px 12px; font-size:15px; font-weight:800; }
+  .kPick button.on { background:var(--accent); color:#1a1300; border-color:var(--accent); }
   .thMock { width:min(86vw, 330px); margin:0 auto; background:#141228; border:2px solid #ffffff22; border-radius:20px; padding:10px; display:flex; flex-direction:column; gap:8px; }
   .thMock .mkTitle { font-size:13px; color:var(--dim); font-weight:700; }
   .thMock .mkPair { display:flex; align-items:center; justify-content:center; gap:8px; font-weight:900; font-size:14px; }
@@ -465,6 +470,10 @@
   #kHud .bar { flex:1; height:12px; border-radius:8px; background:#0008; overflow:hidden; border:1px solid #fff4; }
   #kHud .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg, #4cc9f0, #ffd23f); }
   #kHud .ch { background:#000a; border-radius:12px; padding:3px 8px; font-size:16px; }
+  #kDG { position:absolute; top:max(94px, calc(env(safe-area-inset-top) + 86px)); left:10px; width:58%; height:24px; border-radius:13px; background:#000a; border:1px solid #fff4; overflow:hidden; z-index:2; }
+  #kart.help #kDG { display:none; }
+  #kDG i { position:absolute; left:0; top:0; bottom:0; width:0; background:linear-gradient(90deg, #ff9f1c, #ff4d6d); transition:width .12s linear; }
+  #kDG b { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:900; color:#fff; text-shadow:0 1px 3px #000; }
   #kMsg { position:absolute; left:0; right:0; top:30%; text-align:center; font-size:32px; font-weight:900; color:#fff; text-shadow:0 3px 8px #000c; pointer-events:none; z-index:2; }
   #kart.help #kMsg { top:14%; font-size:26px; }
   #kDrive { position:absolute; left:0; right:0; bottom:0; height:150px; display:flex; gap:8px; padding:10px 10px max(12px, env(safe-area-inset-bottom)); background:#0d0b1f; }
@@ -748,6 +757,7 @@
 <section id="kart" class="view">
   <canvas id="kCv"></canvas>
   <div id="kHud"><span class="rk" id="kRank">-</span><span class="bar"><i id="kProg"></i></span><span class="ch" id="kCh">🚀 0</span></div>
+  <div id="kDG"><i id="kDGf"></i><b id="kDGt">부스터 0%</b></div>
   <div id="kMsg"></div>
   <div id="kDrive"><button id="kL" data-s="-1">◀</button><button id="kBoost">🚀<small id="kBn">부스터 0</small></button><button id="kR" data-s="1">▶</button></div>
   <div id="kHelp"><div id="kWho"></div><div id="kGauge"><i id="kGfill"></i><b id="kGtxt">부스터 0%</b></div><div id="kTapZ"><b>연타!</b><small id="kTapSub">눌러서 부스터 충전 🔋</small></div></div>
@@ -1273,7 +1283,9 @@ function showIntro() {
   $('#iPic').innerHTML = st.game === 'three' ? thIntroPic() : (window.GAME_PIC && GAME_PIC[st.game]) || '';   // 버튼 위치 그림 (허들 등 · 2인3각은 내 발)
   // 설명은 그림 + 3줄만 (시간·이기는 조건·점수는 안 보여줘요) · 꼭 필요한 내 정보만 아래에
   const kR = st.game === 'kart' && st.kart && st.kart.roster && me ? st.kart.roster.find(x => x.i === me.team) : null;
-  $('#iInfo').innerHTML = (kR && kR.driver ? (kR.driver.id === me.id ? '<span>🏎️ <b>내가 운전수예요!</b> ◀ ▶ 로 운전하고 🚀 부스터를 눌러요</span>' : `<span>🔋 나는 <b>부스터 충전</b> 담당 · 운전수는 ${esc(kR.driver.name)}님</span>`) : '') + (st.game === 'three' && st.three && st.three.roster && me ? (() => {          // 2인3각: 내 짝과 버튼
+  const kPick = kR && kR.leader === me.id && kR.mem && kR.mem.length > 1
+    ? `<div class="kPick"><b>👑 팀장님, 운전할 사람을 골라주세요</b><div>${kR.mem.map(p => `<button data-kd="${p.id}" class="${kR.driver && kR.driver.id === p.id ? 'on' : ''}">${kR.driver && kR.driver.id === p.id ? '🏎️ ' : ''}${esc(p.id === me.id ? '나' : p.name)}</button>`).join('')}</div></div>` : '';
+  $('#iInfo').innerHTML = (kR && kR.driver ? (kR.driver.id === me.id ? '<span>🏎️ <b>내가 운전수예요!</b> ◀ ▶ 로 운전하고 🚀 부스터를 눌러요</span>' : `<span>🔋 나는 <b>부스터 충전</b> 담당 · 운전수는 ${esc(kR.driver.name)}님</span>`) : '') + kPick + (st.game === 'three' && st.three && st.three.roster && me ? (() => {          // 2인3각: 내 짝과 버튼
       for (const T of st.three.roster) { const k = T.order.findIndex(x => x.a.id === me.id || x.b.id === me.id); if (k < 0) continue;
         const line = (P, k) => { if (P.a.id === P.b.id) return `👫 나는 <b>${k + 1}조</b> · 혼자라서 왼발·오른발을 번갈아 눌러요`;
           const left = P.a.id === me.id, mate = left ? P.b : P.a;
@@ -2167,9 +2179,11 @@ function kartHud() {
   setTxt($('#kCh'), `🚀 ${ch}`);
   const b = $('#kBoost'); b.classList.toggle('ready', ch > 0 && !using); b.classList.toggle('using', using);
   setTxt($('#kBn'), using ? '슝~!' : ch > 0 ? `부스터 ${ch}개` : `충전 ${Math.round(row[KI.g] * 100)}%`);
+  const full = ch >= K.maxCharge, gp = full ? 100 : Math.round(row[KI.g] * 100);
+  $('#kDGf').style.width = gp + '%'; setTxt($('#kDGt'), full ? `🚀 ${ch}개 꽉 찼어요!` : `부스터 충전 ${gp}% · 🚀 ${ch}개`);
   const R = (K.roster || []).find(x => x.i === row[0]);
   if (!drv) {
-    const pend = Math.max(0, kt.taps - kt.tapSent), helpers = Math.max(1, (R ? R.members : 2) - 1), g = Math.min(1, row[KI.g] + pend / (24 * helpers));
+    const pend = Math.max(0, kt.taps - kt.tapSent), g = Math.min(1, row[KI.g] + pend / 100);   // 팀원 모두 합쳐 100번 = 부스터 1개
     $('#kGfill').style.width = (ch >= K.maxCharge ? 100 : g * 100) + '%';
     setTxt($('#kGtxt'), ch >= K.maxCharge ? `🚀 부스터 ${ch}개 꽉 찼어요!` : `부스터 충전 ${Math.round(g * 100)}% · 🚀 ${ch}개`);
     $('#kWho').innerHTML = R && R.driver ? `🏎️ 운전: <b>${esc(R.driver.name)}</b>님 · 🚀를 누르면 슝!` : '';
@@ -2230,8 +2244,11 @@ function kartFrame(ts) {
     const P = kPose(row, dt); me_ = { x: P.x, y: P.y, a: P.a, off: !!row[KI.off] };
   }
   // 카메라: 내 차가 화면 아래쪽, 가는 방향을 더 많이 보이게 (북쪽이 위 · 지도처럼)
-  const viewW = 62, sc = W / viewW, look = 14;
-  const cx = me_.x + Math.cos(me_.a) * look, cy = me_.y + Math.sin(me_.a) * look;
+  const viewW = 88, sc = W / viewW, look = 10;   // 조금 멀리서 봐요 (코너에서 화면이 덜 출렁이게)
+  const lx = Math.cos(me_.a) * look, ly = Math.sin(me_.a) * look, kc = Math.min(1, dt * 1.6);
+  if (!kt.cam || kt.camFor !== row[0]) { kt.cam = { x: lx, y: ly }; kt.camFor = row[0]; }
+  kt.cam.x += (lx - kt.cam.x) * kc; kt.cam.y += (ly - kt.cam.y) * kc;   // 가는 방향으로 천천히 따라가요
+  const cx = me_.x + kt.cam.x, cy = me_.y + kt.cam.y;
   g.save(); g.translate(W / 2, H * 0.5); g.scale(sc, sc); g.translate(-cx, -cy);
   const vh = H / sc, view = [cx - viewW, cy - vh, cx + viewW, cy + vh];
   KART.drawTrack(g, T, sc, view);
@@ -2239,10 +2256,10 @@ function kartFrame(ts) {
   for (const r of K.info.t) {                           // 다른 팀 차
     if (r[0] === row[0]) continue;
     const P = kPose(r, dt), col = teams[r[0]] ? teams[r[0]].c : '#888';
-    KART.drawCar(g, P.x, P.y, P.a, col, { boost: r[KI.bu] > now, off: !!r[KI.off] });
+    KART.drawCar(g, P.x, P.y, P.a, col, { len: 7.4, boost: r[KI.bu] > now, off: !!r[KI.off] });
   }
   const myCol = teams[row[0]] ? teams[row[0]].c : (me.hex || '#4cc9f0');
-  KART.drawCar(g, me_.x, me_.y, me_.a, myCol, { boost, off: me_.off });
+  KART.drawCar(g, me_.x, me_.y, me_.a, myCol, { len: 7.4, boost, off: me_.off });
   g.restore();
   // 작은 지도 (오른쪽 위)
   const m = kMini(T, Math.round(W * (drv ? 0.3 : 0.24)));
@@ -2260,6 +2277,12 @@ function kartFrame(ts) {
   const msg = !playing('kart') ? '' : serverNow() < st.startAt ? '준비…' : fin ? '🏁 도착!' : (kt.lapFlash && performance.now() - kt.lapFlash < 1500) ? '🔁 마지막 바퀴!' : boost ? '🚀 부스터!' : me_.off ? '💨 길 밖! 느려져요' : timeLeft() <= 0 ? '⏱ 끝!' : '';
   if ($('#kMsg').innerHTML !== msg) $('#kMsg').innerHTML = msg;
 }
+$('#iInfo').addEventListener('click', async e => {       // 팀장: 운전수 고르기
+  const b = e.target.closest('[data-kd]'); if (!b || st.game !== 'kart' || st.state !== 'intro') return;
+  b.disabled = true;
+  try { await post('/api/kartdriver', { r:code, pid:me.id, driver: b.dataset.kd }, 5000); vibrate(20); } catch (err) { alert(err.message || '운전수를 바꾸지 못했어요'); }
+  b.disabled = false;
+});
 // 운전: ◀ ▶ 누르고 있는 동안 핸들을 그쪽으로 (손을 떼면 핸들이 가운데로)
 ['#kL', '#kR'].forEach(sel => {
   const b = $(sel), dir = +b.dataset.s;
