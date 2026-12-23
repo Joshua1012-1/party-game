@@ -391,7 +391,7 @@
 
   /* ---------------- 타자왕 ---------------- */
   #typing { justify-content:flex-start; padding-top:max(64px, calc(env(safe-area-inset-top) + 54px)); gap:12px; }
-  #iPic svg { width:min(62vw, 240px); height:auto; }
+  #iPic svg, #iPic img { width:min(42vw, 170px); height:auto; display:block; margin:0 auto; border-radius:14px; }
   #iPic:empty { display:none; }
   #tyProg { display:flex; gap:8px; }
   #tyProg i { width:34px; height:8px; border-radius:99px; background:#ffffff22; } #tyProg i.done { background:#2ee59d; } #tyProg i.now { background:var(--accent); }
@@ -416,10 +416,10 @@
   #ckRuler { position:absolute; left:50%; width:46px; margin-left:-23px; border-radius:6px; background:#ffd23f;
              background-image:repeating-linear-gradient(#0000 0 9px, #6b4a00 9px 11px), linear-gradient(90deg, #f4b400, #ffe27a 45%, #f4b400);
              background-size:40% 100%, 100% 100%; background-repeat:repeat-y, no-repeat; box-shadow:0 4px 12px #0008; }
-  .ckF { position:absolute; width:34%; height:26px; border-radius:14px; background:linear-gradient(#ffd7b5, #e8a87c); box-shadow:inset 0 -5px 0 #0002, 0 3px 8px #0006;
-         transition:transform .07s; z-index:2; }
-  #ckFL { left:-4%; } #ckFR { right:-4%; }
-  #ckBox.shut #ckFL { transform:translateX(40%); } #ckBox.shut #ckFR { transform:translateX(-40%); }
+  /* 손: 엄지(왼쪽)와 검지(오른쪽) 사이로 자가 지나가요 · 누르면 두 손가락이 오므려져요 */
+  #ckHandW { position:absolute; z-index:2; pointer-events:none; filter:drop-shadow(0 4px 6px #0007); }
+  #ckHandW .chThumb, #ckHandW .chIndex { transition:transform .07s ease-out; }
+  #ckBox.shut .chThumb { transform:rotate(21deg); } #ckBox.shut .chIndex { transform:rotate(-18deg); }
   #ckHand { position:absolute; left:6%; font-size:40px; transform:translateY(-50%); z-index:3; font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
   #ckLine { position:absolute; left:0; right:0; height:0; border-top:2px dashed #ffffff22; }
   #ckMsg { position:absolute; left:0; right:0; top:8%; text-align:center; font-size:30px; font-weight:900; z-index:4; text-shadow:0 2px 8px #000; }
@@ -443,8 +443,10 @@
                    background:#2a2646; color:#ffffff66; touch-action:manipulation; }
   #thBtns button i { font-style:normal; font-size:54px; font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
   #thBtns button small { font-size:14px; font-weight:700; }
-  #thBtns.go button { background:var(--accent); color:#1a1300; box-shadow:0 8px 0 #0007; }
-  #thBtns.go button.wait { background:#2ee59d; }
+  #thBtns button i.lf { transform:scaleX(-1); display:inline-block; }
+  #thBtns.go button { background:#3a3560; color:#fff; box-shadow:0 8px 0 #0007; }
+  #thBtns.go button.next { background:var(--accent); color:#1a1300; outline:4px solid #fff6; }   /* 지금 눌러야 할 발 */
+  #thBtns.go button.wait { background:#2ee59d; color:#062b1c; }                                   /* 짝꿍이 눌렀어요 → 지금! */
   #thBtns.go button:active, #thBtns button.press { transform:translateY(4px); box-shadow:0 3px 0 #0007; }
   #thBtns.stun button { background:#6b1f2e !important; color:#fff; }
 </style>
@@ -493,8 +495,8 @@
   <div class="dim" id="iTag" style="font-size:15px"></div>
   <div id="iIcon" style="font-size:64px;line-height:1"></div>
   <h1 class="title" id="iName"></h1>
-  <div class="ihow" id="iHow"></div>
   <div id="iPic"></div>
+  <div class="ihow" id="iHow"></div>
   <div class="iinfo" id="iInfo"></div>
   <div id="iRelay" hidden></div>
   <div class="sensor" id="iSensor" hidden></div>
@@ -679,7 +681,7 @@
 <section id="catch" class="view">
   <div class="timer"></div>
   <div id="ckTop"><span id="ckStage">1단계</span><span id="ckScore">잡은 횟수 0</span></div>
-  <div id="ckBox"><div id="ckLine"></div><div id="ckRuler"></div><i class="ckF" id="ckFL"></i><i class="ckF" id="ckFR"></i><div id="ckMsg"></div></div>
+  <div id="ckBox"><div id="ckLine"></div><div id="ckRuler"></div><div id="ckHandW"></div><div id="ckMsg"></div></div>
   <div id="ckTip">화면 아무 데나 눌러서 잡아요!</div>
 </section>
 
@@ -1160,9 +1162,9 @@ function showIntro() {
     (st.game === 'bak' && st.bak && me && me.team != null ? `<span>🎯 우리 팀이 다 같이 <b>${st.bak.targets[me.team]}번</b> 맞히면 박이 열려요</span>` : '') +
     (st.game === 'three' && st.three && st.three.roster && me ? (() => {          // 2인3각: 내 짝과 버튼
       for (const T of st.three.roster) { const k = T.order.findIndex(x => x.a.id === me.id || x.b.id === me.id); if (k < 0) continue;
-        const line = (P, k) => { if (P.a.id === P.b.id) return `👫 나는 <b>${k + 1}조</b> · 혼자라서 왼발·오른발 둘 다 눌러요`;
+        const line = (P, k) => { if (P.a.id === P.b.id) return `👫 나는 <b>${k + 1}조</b> · 혼자라서 왼발·오른발을 번갈아 눌러요`;
           const left = P.a.id === me.id, mate = left ? P.b : P.a;
-          return `👫 나는 <b>${k + 1}조 ${left ? '왼쪽 → 👣 오른발' : '오른쪽 → 👣 왼발'}</b> · 짝꿍 <b>${esc(mate.name)}</b>`; };
+          return `👫 나는 <b>${k + 1}조 ${left ? '왼쪽' : '오른쪽'}</b> (🎗️ 묶은 발 = <b>${left ? '오른발' : '왼발'}</b>) · 짝꿍 <b>${esc(mate.name)}</b>`; };
         const more = T.order.map((x, j) => j > k && (x.a.id === me.id || x.b.id === me.id) ? line(x, j) : null).filter(Boolean);   // 홀수 팀: 한 번 더 달려요
         return `<span>${line(T.order[k], k)}</span>` + more.map(x => `<span>${x} (한 번 더!)</span>`).join(''); }
       return ''; })() : '') +
@@ -1792,12 +1794,16 @@ function ckFrame() {
   $('#ckStage').textContent = `${k + 1}단계 / ${C.rounds.length}`;
   $('#ckScore').textContent = `잡은 횟수 ${Object.values(ck.taps).filter(x => x.ok).length}`;
   $('#ckLine').style.top = (C.YF * H) + 'px';
-  $('#ckFL').style.top = $('#ckFR').style.top = (C.YF * H - 13) + 'px';
+  // 손 그림: 손가락 끝(그림의 y=22)이 잡는 선에 오게, 자 굵기도 손에 맞춰요
+  const hw = $('#ckHandW'), W = box.clientWidth, sc = Math.min(W * 0.72 / 240, (1 - C.YF) * H * 0.92 / 130), sw = 240 * sc;   // 손바닥까지 다 보이게
+  if (!hw.firstChild && window.CATCH_HAND) hw.innerHTML = CATCH_HAND;
+  hw.style.width = sw + 'px'; hw.style.left = (W - sw) / 2 + 'px'; hw.style.top = (C.YF * H - 22 * sc) + 'px';
   // 자 위치: 떨어지기 전엔 매달려 있고, 떨어지면 점점 빨라져요 (중력 가속도)
   let s = rel < 0 ? -1 : (rel - R.drop) / 1000;
   if (tap && tap.ok) s = tap.sec;                           // 잡았으면 그 자리에서 멈춤
   const bottom = C.Y0 + (s > 0 ? 0.5 * C.G * s * s : 0);
   const rl = $('#ckRuler'); rl.style.height = (R.L * H) + 'px'; rl.style.top = ((bottom - R.L) * H) + 'px';
+  rl.style.width = (30 * sc) + 'px'; rl.style.marginLeft = (-15 * sc) + 'px';
   rl.style.visibility = bottom - R.L > 1.05 ? 'hidden' : 'visible';
   const tip = $('#ckTip');
   if (rel < 0) tip.textContent = '준비…';
@@ -1850,19 +1856,23 @@ function threeView() {
   // 짝 표시: 왼쪽 사람(오른발) 🤝 오른쪽 사람(왼발)
   const now = serverNow(), win = R.win || 350;
   const pendL = row && row[5] && now - row[5] < win, pendR = row && row[6] && now - row[6] < win;
-  if (P) $('#thPair').innerHTML = solo ? `<div class="pp on">${PG.avatar(P.a, 34)}<span>나 혼자</span><small>왼발 + 오른발 같이!</small></div>` :
-    `<div class="pp ${mine && pendL ? 'on' : ''}">${PG.avatar(P.a, 34)}<span>${P.a.id === me.id ? '나' : esc(P.a.name)}</span><small>왼쪽 · 오른발</small></div><span class="tie">🎗️</span>` +
-    `<div class="pp ${mine && pendR ? 'on' : ''}">${PG.avatar(P.b, 34)}<span>${P.b.id === me.id ? '나' : esc(P.b.name)}</span><small>오른쪽 · 왼발</small></div>`;
-  // 버튼: 왼쪽 사람은 오른발, 오른쪽 사람은 왼발 (혼자면 둘 다)
+  if (P) $('#thPair').innerHTML = solo ? `<div class="pp on">${PG.avatar(P.a, 34)}<span>나 혼자</span><small>왼발 · 오른발 번갈아!</small></div>` :
+    `<div class="pp ${mine && pendL ? 'on' : ''}">${PG.avatar(P.a, 34)}<span>${P.a.id === me.id ? '나' : esc(P.a.name)}</span><small>왼쪽 사람</small></div><span class="tie">🎗️</span>` +
+    `<div class="pp ${mine && pendR ? 'on' : ''}">${PG.avatar(P.b, 34)}<span>${P.b.id === me.id ? '나' : esc(P.b.name)}</span><small>오른쪽 사람</small></div>`;
+  // 버튼: 둘 다 왼발·오른발 · 묶은 발(왼쪽 사람 오른발 + 오른쪽 사람 왼발) → 바깥 발 순서로 같이!
   const btnKey = (solo ? 'solo' : iLeft ? 'L' : 'R');
+  const tied = solo ? null : iLeft ? 'R' : 'L';             // 내 묶은 발
   if (th.btnKey !== btnKey) {
     th.btnKey = btnKey;
-    $('#thBtns').innerHTML = solo ? `<button data-s="R"><i>👣</i>왼발<small>오른쪽 발</small></button><button data-s="L"><i>👣</i>오른발<small>왼쪽 발</small></button>`
-      : iLeft ? `<button data-s="L"><i>👣</i>오른발<small>짝꿍과 같이 눌러요!</small></button>` : `<button data-s="R"><i>👣</i>왼발<small>짝꿍과 같이 눌러요!</small></button>`;
+    const lab = f => solo ? '' : f === tied ? '🎗️ 묶은 발' : '바깥 발';
+    $('#thBtns').innerHTML = `<button data-f="L"><i class="lf">🦶</i>왼발<small>${lab('L')}</small></button><button data-f="R"><i>🦶</i>오른발<small>${lab('R')}</small></button>`;
   }
   const stun = row && row[7] && now < row[7];
+  const nextGrp = row ? row[9] || 'in' : 'in';
+  const want = solo ? (row && row[10] === 'L' ? 'R' : 'L') : nextGrp === 'in' ? tied : (tied === 'L' ? 'R' : 'L');   // 지금 눌러야 할 내 발
+  const matePend = !solo && (iLeft ? pendR : pendL);
   const bt = $('#thBtns'); bt.className = mine ? (stun ? 'go stun' : 'go') : '';
-  bt.querySelectorAll('button').forEach(b => b.classList.toggle('wait', mine && !stun && !solo && (b.dataset.s === 'L' ? pendR : pendL)));   // 짝꿍이 눌렀어요 → 지금!
+  bt.querySelectorAll('button').forEach(b => { b.classList.toggle('next', mine && !stun && b.dataset.f === want); b.classList.toggle('wait', mine && !stun && b.dataset.f === want && matePend); });
   if (mine && !th.wasMine) { vibrate([200, 80, 200]); SND.fx.go && SND.fx.go(); }
   th.wasMine = mine;
   const sum = row ? row[3] : 0;
@@ -1873,7 +1883,7 @@ function threeView() {
   else if (mine) {
     $('#thBig').textContent = `${row ? row[2] : 0} / ${legs[idx] || ''}걸음`;
     if (stun) { sub.textContent = '💥 엇박자! 넘어졌어요 · 짝꿍이랑 같이!'; sub.className = 'bad'; }
-    else sub.textContent = solo ? '왼발·오른발을 동시에 눌러요!' : (iLeft ? pendR : pendL) ? '짝꿍이 발을 내밀었어요! 지금!' : '하나, 둘! 짝꿍과 같이 눌러요';
+    else sub.textContent = solo ? '왼발·오른발 번갈아 눌러요!' : matePend ? `짝꿍이 ${nextGrp === 'in' ? '묶은 발' : '바깥 발'}을 내밀었어요! 지금!` : `${nextGrp === 'in' ? '하나! 🎗️ 묶은 발' : '둘! 바깥 발'} · 짝꿍과 같이 눌러요`;
   } else if (myK > idx) { $('#thBig').textContent = myK === idx + 1 ? '다음이 우리 차례!' : `우리 차례까지 ${myK - idx}조`; sub.textContent = `지금 달리는 조: ${esc(cur.name)}`; }
   else if (myK >= 0) { $('#thBig').textContent = '수고했어요! 👏'; sub.textContent = '팀원을 응원해요'; }
   $('#thStatus').innerHTML = `${T.e} <b>${esc(T.n)}</b> · 지금 <b>${Math.min(idx, T.order.length - 1) + 1}조 ${esc(cur.name)}</b>` +
@@ -1889,7 +1899,7 @@ $('#thBtns').addEventListener('pointerdown', e => {
   const now = performance.now(); if (now - th.last < 60) return; th.last = now;
   b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 90);
   vibrate(12);
-  post('/api/input', { r:code, pid:me.id, kind:'leg', side: b.dataset.s, t: Math.round(serverNow()) }, 5000).catch(() => {});
+  post('/api/input', { r:code, pid:me.id, kind:'leg', foot: b.dataset.f, t: Math.round(serverNow()) }, 5000).catch(() => {});
 });
 setInterval(() => { if (playing('three') && $('#three').classList.contains('on')) threeView(); }, 120);   // 짝꿍이 누른 표시가 0.35초 뒤에 꺼지게
 

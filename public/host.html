@@ -136,15 +136,14 @@
   #hJr { flex:1; display:grid; gap:1.4vw; align-content:center; min-height:0; } .hjr { border-radius:2vh; overflow:hidden; } .hjr svg { max-height:var(--jh, 38vh); margin:0 auto; }
   #hBak { flex:1; display:grid; gap:1.6vw; min-height:0; align-content:stretch; }
   .hbk { min-height:28vh; }
-  .gpic svg { height:30vh; width:auto; }
+  .gpic svg, .gpic img { height:34vh; width:auto; display:block; margin:0 auto; border-radius:2vh; }
   #hCk { display:flex; gap:3vw; flex:1; min-height:0; align-items:stretch; }
   #hckBox { position:relative; width:26vw; border-radius:2vh; background:linear-gradient(#1e1a3d, #141228); overflow:hidden; }
   #hckRuler { position:absolute; left:50%; width:3.4vw; margin-left:-1.7vw; border-radius:.6vh; background-color:#ffd23f;
               background-image:repeating-linear-gradient(#0000 0 1.2vh, #6b4a00 1.2vh 1.45vh), linear-gradient(90deg, #f4b400, #ffe27a 45%, #f4b400);
               background-size:40% 100%, 100% 100%; background-repeat:repeat-y, no-repeat; }
   #hckLine { position:absolute; left:0; right:0; border-top:.3vh dashed #ffffff33; }
-  .hckF { position:absolute; width:36%; height:5%; border-radius:2vh; background:linear-gradient(#ffd7b5, #e8a87c); }
-  .hckF.l { left:-4%; } .hckF.r { right:-4%; }
+  #hckHand { position:absolute; z-index:2; filter:drop-shadow(0 .5vh .8vh #0007); }
   #hckSide { flex:1; display:flex; flex-direction:column; gap:2vh; min-width:0; }
   #hckStage { font-size:6vh; font-weight:900; color:var(--accent); } #hckCount { font-size:3vh; font-weight:900; } #hckCount b { color:#2ee59d; font-size:4vh; }
   #hckChips { display:flex; flex-wrap:wrap; gap:1vh; align-content:flex-start; overflow:hidden; }
@@ -724,7 +723,7 @@ function introExtraHTML() {
   if (st.game === 'three' && st.three && st.three.roster) {        // 팀별 짝 (들어온 순서대로 2명씩)
     return `<div class="iro-wrap">${st.three.roster.filter(T => T.order.length).map(T => `<div class="iro" style="--c:${T.c}"><b>${T.e} ${esc(T.n)}</b>` +
       T.order.map((x, k) => `<div>${k + 1}조. ${av(x.a, 2.6)}${esc(x.a.name)}${x.a.id !== x.b.id ? ` 🎗️ ${av(x.b, 2.6)}${esc(x.b.name)}` : ' (혼자)'}</div>`).join('') + `</div>`).join('')}</div>
-      <div class="dim" style="font-size:1.9vh">왼쪽 사람 = 오른발 · 오른쪽 사람 = 왼발 · 둘이 같이 눌러야 한 걸음!</div>`;
+      <div class="dim" style="font-size:1.9vh">하나! 🎗️ 묶은 발(왼쪽 사람 오른발 + 오른쪽 사람 왼발) → 둘! 바깥 발 · 둘이 같이 눌러야 한 걸음!</div>`;
   }
   if (st.game === 'bak' && st.bak) {                               // 몇 번 맞히면 박이 열릴지
     return `<div class="iro-wrap">${(st.teams || []).filter(T => T.count > 0).map(T => `<div class="iro" style="--c:${T.c}"><b>${T.e} ${esc(T.n)}</b>팀 전체 <b style="display:inline;color:var(--accent)">${st.bak.targets[T.i]}번</b></div>`).join('')}</div>`;
@@ -1032,7 +1031,7 @@ function typingRows(list) {
 function hckK(rel) { const C = st.catch; let k = 0; for (let i = 0; i < C.rounds.length; i++) if (rel >= C.rounds[i].at - 200) k = i; return k; }
 function catchHost(list) {
   const C = st.catch; if (!C) return;
-  if (!$('#hCk')) $('#arena').innerHTML = `<div id="hCk"><div id="hckBox"><div id="hckLine"></div><div id="hckRuler"></div><i class="hckF l"></i><i class="hckF r"></i></div>
+  if (!$('#hCk')) $('#arena').innerHTML = `<div id="hCk"><div id="hckBox"><div id="hckLine"></div><div id="hckRuler"></div><div id="hckHand">${window.CATCH_HAND || ''}</div></div>
     <div id="hckSide"><div id="hckStage"></div><div id="hckCount"></div><div id="hckChips"></div><div id="hckTeam"></div></div></div>`;
   const k = Math.max(0, hckK(Date.now() + offset - st.startAt));
   const rows = list.map(p => { const v = p.ck ? p.ck[k] : null; return { p, v }; });
@@ -1048,7 +1047,10 @@ function catchTick(now) {                                   // 진행자 화면�
   if (k !== catchTick.k) { catchTick.k = k; renderArena(); }
   const s = rel < 0 ? -1 : (rel - R.drop) / 1000, bottom = C.Y0 + (s > 0 ? 0.5 * C.G * s * s : 0);
   const rl = $('#hckRuler'); rl.style.height = (R.L * H) + 'px'; rl.style.top = ((bottom - R.L) * H) + 'px';
-  $('#hckLine').style.top = (C.YF * H) + 'px'; document.querySelectorAll('.hckF').forEach(f => f.style.top = (C.YF * H - H * 0.025) + 'px');
+  $('#hckLine').style.top = (C.YF * H) + 'px';
+  const W = box.clientWidth, sc = Math.min(W * 0.72 / 240, (1 - C.YF) * H * 0.92 / 130), sw = 240 * sc, hh = $('#hckHand');
+  hh.style.width = sw + 'px'; hh.style.left = (W - sw) / 2 + 'px'; hh.style.top = (C.YF * H - 22 * sc) + 'px';
+  rl.style.width = (30 * sc) + 'px'; rl.style.marginLeft = (-15 * sc) + 'px';
 }
 
 // ---------------- 박 터트리기 (팀별 박) ----------------

@@ -49,28 +49,35 @@
     catch: { icon: '🖐️', name: '잡아잡아', time: '10단계', win: '자를 가장 많이 잡은 사람이 1등 (같으면 더 빨리 잡은 사람)',
       how: ['위에 매달린 자가 갑자기 떨어져요 · 손가락 사이를 지나갈 때 화면을 눌러 잡아요 🖐️', '모두 같은 단계를 같이 해요 · 단계마다 한 번만! 갈수록 자가 짧아져요'] },
     three: { icon: '👫', name: '2인3각', time: '최대 3분', win: '마지막 짝이 결승선에 먼저 들어온 팀이 승리',
-      how: ['팀원끼리 2명씩 짝이 돼요 · 왼쪽 사람은 👣 오른발, 오른쪽 사람은 👣 왼발 버튼', '둘이 같이 눌러야 한 걸음! 짝을 안 기다리고 혼자 또 누르면 엇박자로 넘어져요', '짝끼리 이어달리기처럼 바통을 넘겨요 · 동그란 트랙에서 모든 팀이 같이 달려요'],
+      how: ['팀원끼리 2명씩 짝 · 둘 다 🦶 왼발 · 오른발 버튼이 있어요', '하나! 🎗️ 묶은 발(왼쪽 사람 오른발 + 오른쪽 사람 왼발) → 둘! 바깥 발 · 짝꿍과 같이 눌러야 한 걸음', '순서가 틀린 발이나 혼자 먼저 또 누르면 엇박자로 넘어져요 · 짝끼리 트랙 이어달리기'],
       teamNote: '팀 기록 = 마지막 짝이 결승선에 들어온 시간' },
   };
   // 설명 화면 그림: 시작하기 전에 버튼이 어디 있는지 미리 보여줘요
   const GAME_PIC = {
-    hurdle: `<svg viewBox="-20 0 340 250" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 auto">
-      <defs><radialGradient id="gpJ" cx=".35" cy=".3"><stop offset="0" stop-color="#6fd6ff"/><stop offset="1" stop-color="#2563eb"/></radialGradient>
-        <radialGradient id="gpR" cx=".35" cy=".3"><stop offset="0" stop-color="#4ff0b0"/><stop offset="1" stop-color="#12a86a"/></radialGradient></defs>
-      <rect x="60" y="4" width="180" height="200" rx="22" fill="#15132a" stroke="#ffffff44" stroke-width="3"/>
-      <rect x="74" y="28" width="152" height="74" rx="8" fill="#1f3b5a"/>
-      <rect x="74" y="88" width="152" height="14" fill="#3c6e3a"/>
-      <rect x="168" y="70" width="6" height="20" fill="#f1f5f9"/><rect x="160" y="68" width="22" height="5" rx="2" fill="#ff4d4d"/>
-      <text x="112" y="86" font-size="22" text-anchor="middle">🏃</text>
-      <circle cx="100" cy="158" r="27" fill="url(#gpJ)" stroke="#ffffff66" stroke-width="3"/>
-      <text x="100" y="157" font-size="18" text-anchor="middle">⤴️</text><text x="100" y="175" font-size="11" font-weight="900" fill="#fff" text-anchor="middle">점프</text>
-      <circle cx="200" cy="158" r="27" fill="url(#gpR)" stroke="#ffffff66" stroke-width="3"/>
-      <text x="200" y="157" font-size="18" text-anchor="middle">🏃</text><text x="200" y="175" font-size="11" font-weight="900" fill="#fff" text-anchor="middle">달려</text>
-      <text x="68" y="228" font-size="15" font-weight="900" fill="#6fd6ff" text-anchor="middle">◀ 왼쪽: 점프</text>
-      <text x="68" y="246" font-size="12" fill="#cbd5e1" text-anchor="middle">허들이 오면</text>
-      <text x="232" y="228" font-size="15" font-weight="900" fill="#4ff0b0" text-anchor="middle">오른쪽: 달려 ▶</text>
-      <text x="232" y="246" font-size="12" fill="#cbd5e1" text-anchor="middle">평지에서</text></svg>`,
+    hurdle: `<img src="/hurdle_howto.jpg" alt="허들 달리기 화면: 왼쪽 파란 버튼 = 점프 (허들이 오면), 오른쪽 초록 버튼 = 달려 (평지에서)">`,   // 실제 게임 화면 그대로
   };
+  // 잡아잡아: 엄지와 검지로 집는 손 (손가락 끝 = 잡는 선, 가운데로 자가 지나가요). 폰·진행자 화면이 같이 써요
+  const CATCH_HAND = `<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto;overflow:visible">
+    <defs><linearGradient id="chSkin" x1="0" x2="1"><stop offset="0" stop-color="#ffdcbd"/><stop offset=".55" stop-color="#f6c39b"/><stop offset="1" stop-color="#e3a479"/></linearGradient>
+      <linearGradient id="chSkin2" x1="0" x2="1"><stop offset="0" stop-color="#f3bb92"/><stop offset="1" stop-color="#d9976d"/></linearGradient></defs>
+    <g stroke="#b97b55" stroke-width="2.2" stroke-linejoin="round">
+      <circle cx="171" cy="104" r="14" fill="url(#chSkin2)"/><circle cx="175" cy="124" r="14" fill="url(#chSkin2)"/><circle cx="174" cy="143" r="13" fill="url(#chSkin2)"/>
+      <path d="M88 138 L164 138 L170 230 L84 230 Z" fill="url(#chSkin2)"/>
+      <path d="M78 96 Q76 84 92 82 L150 76 Q170 76 172 96 L176 128 Q172 150 150 152 L100 152 Q76 150 74 128 Z" fill="url(#chSkin)"/>
+      <path d="M100 118 Q118 124 140 116" fill="none" stroke="#c98a62" stroke-width="2" opacity=".6"/>
+    </g>
+    <g class="chThumb" style="transform-origin:90px 105px;transform-box:view-box">
+      <g transform="translate(90 105) rotate(-18)" stroke="#b97b55" stroke-width="2.2">
+        <rect x="-15" y="-82" width="30" height="96" rx="15" fill="url(#chSkin)"/>
+        <rect x="-9" y="-79" width="18" height="17" rx="8" fill="#ffe9e0" stroke="#e0b4a0" stroke-width="1.5"/>
+        <path d="M-10 -44 Q0 -40 10 -44" fill="none" stroke="#c98a62" stroke-width="1.8"/></g></g>
+    <g class="chIndex" style="transform-origin:150px 100px;transform-box:view-box">
+      <g transform="translate(150 100) rotate(16)" stroke="#b97b55" stroke-width="2.2">
+        <rect x="-13" y="-86" width="26" height="100" rx="13" fill="url(#chSkin)"/>
+        <rect x="-8" y="-83" width="16" height="15" rx="7" fill="#ffe9e0" stroke="#e0b4a0" stroke-width="1.5"/>
+        <path d="M-9 -52 Q0 -48 9 -52 M-9 -24 Q0 -20 9 -24" fill="none" stroke="#c98a62" stroke-width="1.8"/></g></g>
+  </svg>`;
+  root.CATCH_HAND = CATCH_HAND;
   root.GAME_PIC = GAME_PIC;
   root.GAME_TEXT = GAME_TEXT;
 })(window);
