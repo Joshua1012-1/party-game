@@ -53,7 +53,7 @@ const TEST_SCALE = Math.min(1, Math.max(0.05, Number(process.env.TEST_SCALE) || 
 const GAME_ORDER = ['shake', 'tap', 'reaction', 'rub', 'color', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'dash', 'rps', 'bomb', 'typing', 'catch', 'relay', 'three', 'bak', 'jump'];
 const { TYPE_CATS, TYPE_ORDER } = require('./public/typing.js');
 // 잡아잡아: 자가 떨어지는 모습 (폰과 서버가 같은 계산) — 거리는 '놀이 상자 높이' 단위, 시간은 초
-const CK = { G: 2.2, Y0: 0.32, YF: 0.82, SLACK: 0.03, LEN: [0.30, 0.24, 0.19, 0.15, 0.12, 0.095, 0.075, 0.06, 0.048, 0.038] };
+const CK = { G: 2.2, Y0: 0.27, YF: 0.66, SLACK: 0.03, LEN: [0.26, 0.21, 0.17, 0.135, 0.11, 0.09, 0.072, 0.058, 0.047, 0.038] };   // 잡는 선 아래에 손 전체가 보이게
 const ckWin = L => { const D = CK.YF - CK.Y0; return [Math.sqrt(2 * D / CK.G), Math.sqrt(2 * (D + L) / CK.G) + CK.SLACK]; };   // [자 끝이 손가락에 닿는 때, 자 위쪽이 지나가는 때(+화면 지연 여유)]
 function makeCatchRounds(n) {           // 모두 같은 순서: 단계 시작 → (매달려 있다가) 떨어짐 → 결과 → 다음 단계
   const out = []; let t = 0;
@@ -143,7 +143,7 @@ function threeRoster(room) {             // 화면에 그릴 팀별 짝 명단 (
       return { id: pairKey(pr), name: pr[0] === pr[1] ? a.name : `${a.name}·${b.name}`, animal: a.animal, hex: a.hex, a, b }; }) }));
 }
 function threeInfo(room) {               // 자주 보내는 것: [팀, 몇번째 짝, 이번 구간 걸음, 합계, 도착, 왼쪽 누른 시각, 오른쪽 누른 시각, 넘어짐 끝나는 시각, 넘어진 사람]
-  return { t: room.three.teams.map(T => [T.i, T.idx, T.taps, T.sum, T.fin, T.pend.L, T.pend.R, T.stun, T.trip || null]) };
+  return { t: room.three.teams.map(T => [T.i, T.idx, T.taps, T.sum, T.fin, T.pend.L, T.pend.R, T.stun, T.trip || null, T.next || 'in', T.lastFoot || null]) };   // …, 다음 발(묶은 발 in / 바깥 발 out), 혼자일 때 마지막 발
 }
 function threeTick(room) {
   if (room.state !== 'playing' || room.game !== 'three' || !room.three) return;
@@ -165,7 +165,7 @@ function threeTick(room) {
       }
       T.taps = 0; T.legStart = now;
     }
-    T.pend = { L: null, R: null }; rosterChanged = true; H.dirty = true;
+    T.pend = { L: null, R: null }; T.next = 'in'; T.lastFoot = null; rosterChanged = true; H.dirty = true;
   }
   if (rosterChanged) toAll(room, 'state', stateMsg(room));
   if ((H.dirty && now - (H.sentAt || 0) >= 100) || now - (H.sentAt || 0) > 1500) { H.dirty = false; H.sentAt = now; toAll(room, 'three', threeInfo(room)); }
@@ -420,7 +420,7 @@ function startGame(room, gameId) {
     const total = g.per * Math.max(1, ...pairsBy.map(x => x.pairs.length));
     room.three = { dirty: true, teams: pairsBy.map(({ i, pairs }) => {
       const n = pairs.length, legs = pairs.map((_, k) => Math.floor(total / n) + (k < total % n ? 1 : 0));
-      return { i, pairs, legs, idx: 0, taps: 0, sum: 0, fin: null, legStart: room.startAt, legTimes: {}, pend: { L: null, R: null }, stun: 0, lastStep: 0, trip: null };
+      return { i, pairs, legs, idx: 0, taps: 0, sum: 0, fin: null, legStart: room.startAt, legTimes: {}, pend: { L: null, R: null }, stun: 0, lastStep: 0, trip: null, next: 'in', lastFoot: null };
     }) };
     dur = Math.min(300000, Math.max(60000, Math.ceil(total / 1.5) * 1000 + 20000));   // 1초에 1.5걸음쯤 + 여유
   }
@@ -813,25 +813,34 @@ function handleInput(room, p, body) {
   const now = Date.now();
   const g = GAMES[room.game];
 
-  if (g.type === 'three') {               // 2인3각: 짝 두 사람이 0.35초 안에 같이 눌러야 한 걸음 · 혼자 연달아 누르면 엇박자로 넘어짐
+  if (g.type === 'three') {               // 2인3각: 둘 다 왼발·오른발 버튼 · 묶은 발 → 바깥 발 순서로 둘이 같이 (0.35초 안에) 눌러야 한 걸음
     const H = room.three, T = H && H.teams.find(x => x.i === p.team);
     if (!T || T.fin != null || body.kind !== 'leg' || now < room.startAt) return;
     const pr = T.pairs[T.idx]; if (!pr.includes(p.id)) return;
-    const side = pr[0] === pr[1] ? (body.side === 'R' ? 'R' : 'L') : pr[0] === p.id ? 'L' : 'R', other = side === 'L' ? 'R' : 'L';
+    const foot = body.foot === 'R' ? 'R' : 'L', solo = pr[0] === pr[1];
     const t = Math.max(now - 800, Math.min(now + 150, Number(body.t) || now));   // 폰에서 누른 시각 (인터넷 지연 차이를 줄여요)
     if (now < T.stun) return;
-    if (T.pend[side] != null && t - T.pend[side] < g.win && T.pend[other] == null) {   // 짝을 안 기다리고 또 누름 → 엇박자! 넘어짐
-      T.stun = now + g.stun; T.pend = { L: null, R: null }; T.trip = { id: p.id, at: now }; p.trips = (p.trips || 0) + 1; H.dirty = true; return;
-    }
-    if (T.pend[other] != null && Math.abs(t - T.pend[other]) <= g.win && now - T.lastStep >= g.minGap) {   // 같이 눌렀다 → 한 걸음!
-      T.taps++; T.sum++; T.lastStep = now; T.pend = { L: null, R: null };
+    const trip = () => { T.stun = now + g.stun; T.pend = { L: null, R: null }; T.trip = { id: p.id, at: now }; p.trips = (p.trips || 0) + 1; H.dirty = true; };
+    const step = () => {
+      T.taps++; T.sum++; T.lastStep = now; T.pend = { L: null, R: null }; T.next = T.next === 'in' ? 'out' : 'in';
       for (const id of new Set(pr)) { const q = room.players.get(id); if (q) q.score++; }
       if (T.taps >= T.legs[T.idx]) {        // 다음 짝에게 바통
-        T.legTimes[T.idx] = now - T.legStart; T.idx++; T.taps = 0; T.legStart = now;
+        T.legTimes[T.idx] = now - T.legStart; T.idx++; T.taps = 0; T.legStart = now; T.next = 'in';
         if (T.idx >= T.pairs.length) { T.fin = now - room.startAt; if (H.teams.every(x => x.fin != null)) endSoon(room, 2000); }
       }
-    } else T.pend[side] = t;
-    H.dirty = true;
+      H.dirty = true;
+    };
+    if (solo) {                             // 혼자: 왼발·오른발을 번갈아 (같은 발 두 번 = 넘어짐)
+      if (T.lastFoot === foot && now - T.lastStep < 1500) return trip();
+      if (now - T.lastStep < 240) return;
+      T.lastFoot = foot; return step();
+    }
+    const side = pr[0] === p.id ? 'L' : 'R', other = side === 'L' ? 'R' : 'L';
+    const grp = (side === 'L') === (foot === 'R') ? 'in' : 'out';          // 왼쪽 사람 오른발·오른쪽 사람 왼발 = 묶은 발
+    if (grp !== (T.next || 'in')) return trip();                          // 순서가 틀린 발 → 엇박자! 넘어짐
+    if (T.pend[side] != null && t - T.pend[side] < g.win && T.pend[other] == null) return trip();   // 짝을 안 기다리고 또 누름
+    if (T.pend[other] != null && Math.abs(t - T.pend[other]) <= g.win && now - T.lastStep >= g.minGap) return step();   // 같이 눌렀다 → 한 걸음!
+    T.pend[side] = t; H.dirty = true;
     return;
   }
   if (g.type === 'relay') {               // 지금 달리는 주자만 셀 수 있음
@@ -1079,7 +1088,7 @@ function readBody(req) {
   });
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json' };
 function serveStatic(req, res, pathname) {
   if (pathname === '/') pathname = '/host.html';
   if (pathname === '/p' || pathname === '/p/') pathname = '/play.html';
