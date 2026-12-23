@@ -37,7 +37,7 @@ const GAMES = {
   relay:    { name: '이어달리기',      type: 'relay', duration: 0, maxPerSec: 14, leg: 150, lastLeg: 200, teamOnly: true },   // 팀전 전용: 한 명당 150번(마지막 주자 200번) 누르면 바톤터치
   bak:      { name: '박 터트리기',     type: 'bak', duration: 90000, teamOnly: true, per: 10, cool: 260 },                  // 팀전 전용: 팀원 1명당 10번 맞히면 박이 열림 (인원이 달라도 공평)
   three:    { name: '2인3각',          type: 'three', duration: 0, teamOnly: true, per: 24, win: 350, minGap: 160, stun: 700 },   // 팀전 전용: 2명씩 짝 → 왼쪽=오른발, 오른쪽=왼발 같이 눌러야 한 걸음 · 짝끼리 이어달리기
-  kart:     { name: '카트 레이스',     type: 'kart', duration: 150000, teamOnly: true, per: 24, maxPerSec: 14, boostMs: 2500, maxCharge: 2, solo: 5000 },   // 팀전 전용: 팀장은 운전, 팀원은 연타로 부스터 충전
+  kart:     { name: '카트 레이스',     type: 'kart', duration: 150000, teamOnly: true, per: 100, maxPerSec: 14, boostMs: 2500, maxCharge: 2 },   // 팀원들이 모두 합쳐 100번 누르면 부스터 1개   // 팀전 전용: 팀장은 운전, 팀원은 연타로 부스터 충전
   jump:     { name: '단체줄넘기',      type: 'jump', duration: 60000, teamOnly: true, enterMax: 0 },      // 팀전 전용: 모두 줄 안에서 시작 → 점프! 점점 빨라짐, 많이 넘은 팀 승리
   dash:     { name: '달려달려',        type: 'survive', duration: 60000 },                                  // 다가오는 길을 벗어나지 않고 오래 버티기
   rps:      { name: '가위바위보',      type: 'count', duration: 30000, maxPerSec: 4, unit: '번 성공', tieMiss: true },   // 지시대로 이기기/지기 · 많이 성공한 사람 (같으면 덜 틀린 사람)
@@ -222,7 +222,9 @@ function relayTick(room) {
   later(room, 220, () => relayTick(room));
 }
 // ---------------- 카트 레이스: 팀장(운전수)은 카트를 몰고, 팀원은 연타로 부스터를 채워요 ----------------
-function kartDriverOf(room, i) {          // 팀장이 운전 (팀장이 없거나 나갔으면 먼저 들어온 사람)
+function kartDriverOf(room, i) {          // 팀장이 정한 사람이 운전 (안 정했으면 팀장 · 나갔으면 먼저 들어온 사람)
+  const pick = room.players.get((room.kartDrivers || {})[i]);
+  if (pick && pick.team === i && isActive(pick)) return pick.id;
   const lead = teamLeader(room, i);
   if (lead && isActive(lead)) return lead.id;
   const m = relayMembers(room, i)[0]; return m ? m.id : null;
@@ -252,7 +254,9 @@ function kartRoster(room) {               // 팀별 운전수 + 팀원 수 (설�
   return TEAMS.slice(0, room.teamCount).map((t, i) => {
     const T = room.kart && room.kart.teams.find(x => x.i === i), drv = room.players.get(T ? T.driver : kartDriverOf(room, i));
     const mem = [...room.players.values()].filter(p => p.team === i && (room.kart ? p.inGame : isActive(p)));
-    return { i, n: teamName(room, i), c: t.c, e: t.e, driver: drv ? { id: drv.id, name: drv.name, ...look(drv) } : null, members: mem.length };
+    const lead = teamLeader(room, i);
+    return { i, n: teamName(room, i), c: t.c, e: t.e, driver: drv ? { id: drv.id, name: drv.name, ...look(drv) } : null, members: mem.length,
+      leader: lead ? lead.id : null, mem: mem.sort((a, b) => (a.teamAt || 0) - (b.teamAt || 0)).map(p => ({ id: p.id, name: p.name, ...look(p) })) };
   }).filter(x => x.driver);
 }
 function kartTick(room) {
@@ -265,7 +269,6 @@ function kartTick(room) {
       const nd = [...room.players.values()].filter(p => p.team === T.i && p.inGame && !leftGame(p)).sort((a, b) => (a.teamAt || 0) - (b.teamAt || 0))[0];
       if (nd && nd.id !== T.driver) { T.driver = nd.id; T.posAt = now; roster = true; room.kart.dirty = true; }
     }
-    if (!kartHelpers(room, T).length && now >= room.startAt) { kartAdd(T, (now - (T.autoAt || now)) / GAMES.kart.solo); room.kart.dirty = true; }   // 혼자인 팀: 저절로 충전
     T.autoAt = now;
   }
   if (roster) toAll(room, 'state', stateMsg(room));
@@ -965,7 +968,8 @@ function handleInput(room, p, body) {
       const el = Math.max(0.05, (now - (T.posAt || room.startAt)) / 1000);
       T.d = Math.max(T.d, Math.min(d, T.d + KART.CAR.vboost * 1.3 * el + 4)); T.posAt = now;   // 부스터 속도보다 빠르게는 못 가요
       T.x = x; T.y = y; T.a = a; T.off = !!body.off;
-      if (T.d >= K.total) { T.d = K.total; T.fin = now - room.startAt; if (K.teams.every(x => x.fin != null)) endSoon(room, 2500); }
+      if (T.d >= K.total - 1.5) { T.d = K.total;   // 반올림 오차까지 (도착했는데 안 끝나는 일 없게)
+        T.fin = now - room.startAt; if (K.teams.every(x => x.fin != null)) endSoon(room, 2500); }
       K.dirty = true; return;
     }
     if (body.kind === 'kboost' && p.id === T.driver) {                    // 부스터 쓰기
@@ -976,7 +980,7 @@ function handleInput(room, p, body) {
       const c = Math.floor(Number(body.c)); if (!Number.isFinite(c) || c <= p.score) return;
       const el = (now - (p.lastTapAt || room.startAt)) / 1000, add = Math.min(c - p.score, Math.ceil(g.maxPerSec * el) + 2);
       p.score += add; p.lastTapAt = now;
-      kartAdd(T, add / (g.per * Math.max(1, kartHelpers(room, T).length)));   // 팀원이 많든 적든 공평하게: 한 사람당 24번쯤이면 꽉
+      kartAdd(T, add / g.per);                                         // 팀원들이 모두 합쳐 100번 = 부스터 1개
       K.dirty = true; room.dirty = true;
     }
     return;
@@ -1422,6 +1426,17 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, youMsg(pl));
     }
 
+    if (p === '/api/kartdriver') {        // 카트 레이스 운전수 정하기 (팀장만, 게임 설명 화면에서)
+      const b = await readBody(req), room = rooms.get(String(b.r)), pl = room && room.players.get(b.pid);
+      if (!room || !pl) return json(res, 404, { error: '방이나 참가자를 찾을 수 없어요.' });
+      if (room.game !== 'kart' || room.state !== 'intro') return json(res, 409, { error: '지금은 운전수를 바꿀 수 없어요.' });
+      const lead = teamLeader(room, pl.team), want = room.players.get(String(b.driver));
+      if (!lead || lead.id !== pl.id) return json(res, 403, { error: '팀장만 정할 수 있어요.' });
+      if (!want || want.team !== pl.team) return json(res, 400, { error: '우리 팀원만 고를 수 있어요.' });
+      room.kartDrivers = room.kartDrivers || {}; room.kartDrivers[pl.team] = want.id;
+      toAll(room, 'state', stateMsg(room));
+      return json(res, 200, { ok: true });
+    }
     if (p === '/api/relayorder') {        // 이어달리기 순서 정하기 (팀장만, 게임 설명 화면에서)
       const b = await readBody(req);
       const room = rooms.get(String(b.r));
