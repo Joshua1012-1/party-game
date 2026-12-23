@@ -350,6 +350,14 @@
   #rpCard { width:100%; max-width:420px; flex:0 0 30%; min-height:170px; border-radius:22px; background:#173a31; border:3px solid #ffffff14;
             display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; transition:background .15s; }
   #rpCard.ok { background:#1f6b4f; } #rpCard.bad { background:#6b1f2e; animation:rpShake .3s; }
+  #rpCard { position:relative; overflow:hidden; }
+  /* 틀리면 1초 동안 못 눌러요: 카드 위에 남은 시간을 크게 보여줘요 */
+  #rpLock { position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:4px; background:#6b1f2ef2; z-index:2; }
+  #rpCard.lock #rpLock { display:flex; }
+  #rpLock b { font-size:22px; font-weight:900; color:#ffd0d8; }
+  #rpLock span { font-size:min(20vw, 84px); font-weight:900; line-height:1; color:#fff; font-variant-numeric:tabular-nums; }
+  #rpLock i { display:block; width:70%; height:10px; border-radius:6px; background:#ffffff26; overflow:hidden; }
+  #rpLock i::after { content:''; display:block; height:100%; width:var(--left, 100%); background:#ff6b8a; border-radius:6px; }
   @keyframes rpShake { 25% { transform:translateX(-10px); } 75% { transform:translateX(10px); } }
   #rpHand { font-size:min(22vw, 96px); line-height:1; font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
   #rpHand.pop { animation:rpPop .22s; } @keyframes rpPop { from { transform:scale(.6); opacity:.3; } }
@@ -360,7 +368,7 @@
                    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; touch-action:manipulation; }
   #rpBtns button i { font-style:normal; font-size:min(12vw, 52px); font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
   #rpBtns button:active { transform:scale(.96); background:#34305a; }
-  #rpBtns.locked button { opacity:.4; }
+  #rpBtns.locked button { opacity:.25; filter:grayscale(1); }
 
   /* ---------------- 폭탄 해체 ---------------- */
   #bomb { justify-content:flex-start; padding-top:max(60px, calc(env(safe-area-inset-top) + 50px)); gap:10px; touch-action:none; }
@@ -393,6 +401,21 @@
   #typing { justify-content:flex-start; padding-top:max(64px, calc(env(safe-area-inset-top) + 54px)); gap:12px; }
   #iPic svg, #iPic img { width:min(42vw, 170px); height:auto; display:block; margin:0 auto; border-radius:14px; }
   #iPic:empty { display:none; }
+  /* 2인3각 설명: 실제 게임 화면처럼 '나는 왼쪽/오른쪽 · 어느 발이 묶였는지' 보여줘요 */
+  .thMock { width:min(86vw, 330px); margin:0 auto; background:#141228; border:2px solid #ffffff22; border-radius:20px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+  .thMock .mkTitle { font-size:13px; color:var(--dim); font-weight:700; }
+  .thMock .mkPair { display:flex; align-items:center; justify-content:center; gap:8px; font-weight:900; font-size:14px; }
+  .thMock .pp { display:flex; flex-direction:column; align-items:center; gap:1px; padding:4px 8px; border-radius:12px; border:2px solid transparent; }
+  .thMock .pp.me { border-color:var(--accent); background:#ffd23f1a; }
+  .thMock .pp small { font-size:11px; color:var(--dim); }
+  .thMock .mkBtns { display:flex; gap:8px; }
+  .thMock .mkBtns div { flex:1; border-radius:16px; padding:6px 4px; display:flex; flex-direction:column; align-items:center; gap:2px; font-weight:900; font-size:17px; background:#3a3560; color:#fff; box-shadow:0 5px 0 #0007; }
+  .thMock .mkBtns div.tied { background:var(--accent); color:#1a1300; outline:3px solid #fff6; }
+  .thMock .mkBtns i { font-style:normal; font-size:26px; font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
+  .thMock .mkBtns i.lf { transform:scaleX(-1); display:inline-block; }
+  .thMock .mkBtns small { font-size:11.5px; font-weight:700; }
+  .thMock .mkSay { font-size:15px; font-weight:900; line-height:1.4; }
+  .thMock .mkSay b { color:var(--accent); }
   #tyProg { display:flex; gap:8px; }
   #tyProg i { width:34px; height:8px; border-radius:99px; background:#ffffff22; } #tyProg i.done { background:#2ee59d; } #tyProg i.now { background:var(--accent); }
   #tyCard { width:100%; max-width:440px; background:var(--card); border:2px solid var(--line); border-radius:18px; padding:16px 14px; }
@@ -653,7 +676,7 @@
 <section id="rps" class="view">
   <div class="timer"></div>
   <div id="rpTop">성공 <b id="rpScore">0</b>개</div>
-  <div id="rpCard"><div id="rpHand">✊</div><div id="rpCmd">준비…</div></div>
+  <div id="rpCard"><div id="rpHand">✊</div><div id="rpCmd">준비…</div><div id="rpLock"><b>❌ 틀렸어요! 잠깐 쉬어요</b><span id="rpLockN">1.0</span><i></i></div></div>
   <div id="rpBtns">
     <button data-c="s"><i>✌️</i>가위</button>
     <button data-c="r"><i>✊</i>바위</button>
@@ -1151,13 +1174,31 @@ function onState(s) {
   }
 }
 
+// 2인3각 설명 그림: 내 게임 화면 미리보기 (나는 왼쪽/오른쪽 사람 · 묶은 발이 왼발인지 오른발인지)
+function thIntroPic() {
+  const R = st.three; if (!R || !R.roster || !me) return '';
+  let P = null, k = -1;
+  for (const T of R.roster) { k = T.order.findIndex(x => x.a.id === me.id || x.b.id === me.id); if (k >= 0) { P = T.order[k]; break; } }
+  if (!P) return '';
+  const foot = (f, cls, sub) => `<div class="${cls}"><i class="${f === 'L' ? 'lf' : ''}">🦶</i>${f === 'L' ? '왼발' : '오른발'}<small>${sub}</small></div>`;
+  if (P.a.id === P.b.id) return `<div class="thMock"><div class="mkTitle">📱 내 게임 화면</div>
+    <div class="mkPair"><div class="pp me">${PG.avatar(P.a, 30)}<span>나 혼자</span><small>${k + 1}조</small></div></div>
+    <div class="mkBtns">${foot('L', 'tied', '① 먼저')}${foot('R', '', '② 그다음')}</div>
+    <div class="mkSay">짝꿍이 없어서 <b>왼발 → 오른발</b>을 번갈아 눌러요</div></div>`;
+  const left = P.a.id === me.id, tied = left ? 'R' : 'L', mate = left ? P.b : P.a;
+  const pp = (Q, side) => `<div class="pp ${Q.id === me.id ? 'me' : ''}">${PG.avatar(Q, 30)}<span>${Q.id === me.id ? '나' : esc(Q.name)}</span><small>${side}</small></div>`;
+  return `<div class="thMock"><div class="mkTitle">📱 내 게임 화면 (${k + 1}조)</div>
+    <div class="mkPair">${pp(P.a, '왼쪽 사람')}<span style="font-size:20px">🎗️</span>${pp(P.b, '오른쪽 사람')}</div>
+    <div class="mkBtns">${foot('L', tied === 'L' ? 'tied' : '', tied === 'L' ? '🎗️ 묶은 발 · 하나!' : '바깥 발 · 둘!')}${foot('R', tied === 'R' ? 'tied' : '', tied === 'R' ? '🎗️ 묶은 발 · 하나!' : '바깥 발 · 둘!')}</div>
+    <div class="mkSay">나는 <b>${left ? '왼쪽' : '오른쪽'} 사람</b> → 내 <b>${tied === 'R' ? '오른발' : '왼발'}</b>이 ${esc(mate.name)}님 ${tied === 'R' ? '왼발' : '오른발'}과 묶여 있어요</div></div>`;
+}
 function showIntro() {
   const g = GAME_TEXT[st.game]; if (!g) return;
   const t = st.tour;
   $('#iTag').textContent = t ? `🏆 종합 대회 ${t.idx + 1} / ${t.count} 번째 게임` : '이번 게임은';
   $('#iIcon').textContent = g.icon; $('#iName').textContent = g.name;
   $('#iHow').innerHTML = g.how.map((h, i) => `<div><b>${i + 1}</b><span>${h}</span></div>`).join('');
-  $('#iPic').innerHTML = (window.GAME_PIC && GAME_PIC[st.game]) || '';             // 버튼 위치 그림 (허들 등)
+  $('#iPic').innerHTML = st.game === 'three' ? thIntroPic() : (window.GAME_PIC && GAME_PIC[st.game]) || '';   // 버튼 위치 그림 (허들 등 · 2인3각은 내 발)
   $('#iInfo').innerHTML = `<span>⏱ ${g.time}</span><span>🏆 ${g.win}</span>` +
     (me && me.team != null && g.teamNote !== null ? `<span>👥 ${g.teamNote || '팀 점수 = 팀원 기록의 평균' + (g.team ? ' (' + g.team + ')' : '')}</span>` : '') +
     (st.game === 'bak' && st.bak && me && me.team != null ? `<span>🎯 우리 팀이 다 같이 <b>${st.bak.targets[me.team]}번</b> 맞히면 박이 열려요</span>` : '') +
@@ -1366,7 +1407,7 @@ function resetNewGames(s) {
   Object.assign(jr, { view: null, team: null, last: 0, mine: [], results: [] });
   Object.assign(ds, { dir: 1, x: 0.5, dead: false, ms: 0, sent: -1, sentDead: false, lastT: null, road: null });
   Object.assign(bk, { scene: null, team: null, lastThrow: 0, gone: 0, phase: Math.random(), opened: false, hits: 0, frames: [] });
-  Object.assign(rp, { list: null, seed: null, idx: 0, lockUntil: 0, last: 0 }); $('#rpBtns').classList.remove('locked');
+  Object.assign(rp, { list: null, seed: null, idx: 0, lockUntil: 0, last: 0 }); $('#rpBtns').classList.remove('locked'); $('#rpCard').classList.remove('bad', 'lock');
   Object.assign(bm, { seed: null, dead: false, done: false, busy: false });
   Object.assign(ck, { key: null, taps: {}, lastK: -1 });
   if (th.view) th.view.stop(); Object.assign(th, { view: null, key: '', last: 0, sum: -1, wasMine: false, btnKey: '' }); $('#bmBoom').classList.remove('on');
@@ -1617,13 +1658,21 @@ $('#rpBtns').addEventListener('pointerdown', e => {
   if (ok) {
     addCount(); rp.idx++; card.classList.add('ok'); vibrate(20); SND.fx.correct && SND.fx.correct();
     setTimeout(() => card.classList.remove('ok'), 160); rpUi(true);
-  } else {                                                    // 틀리면 0.7초 동안 못 눌러요
-    card.classList.add('bad'); rp.lockUntil = now + 700; $('#rpBtns').classList.add('locked');
+  } else {                                                    // 틀리면 1초 동안 아무 버튼도 못 눌러요 (카드에 1.0 → 0.0 카운트다운)
+    card.classList.add('bad', 'lock'); rp.lockUntil = now + RP_LOCK; $('#rpBtns').classList.add('locked');
     vibrate([60, 40, 60]); SND.fx.wrong && SND.fx.wrong();
     post('/api/input', { r:code, pid:me.id, kind:'miss' }, 5000).catch(() => {});
-    setTimeout(() => { card.classList.remove('bad'); $('#rpBtns').classList.remove('locked'); }, 700);   // 같은 문제 그대로 · 맞힐 때까지 넘어가지 않아요
+    rpLockTick();                                             // 같은 문제 그대로 · 맞힐 때까지 넘어가지 않아요
   }
 });
+const RP_LOCK = 1000;
+function rpLockTick() {
+  const card = $('#rpCard'), left = rp.lockUntil - performance.now();
+  if (left <= 0 || !playing('rps')) { card.classList.remove('bad', 'lock'); $('#rpBtns').classList.remove('locked'); return; }
+  $('#rpLockN').textContent = (Math.ceil(left / 100) / 10).toFixed(1);
+  $('#rpLock').style.setProperty('--left', (left / RP_LOCK * 100) + '%');
+  requestAnimationFrame(rpLockTick);
+}
 
 // ---------------- 폭탄 해체: 지시한 선을 끊어서 시간 벌기 ----------------
 const BM_COLORS = [['빨간', '#ff4d4d'], ['파란', '#3b82f6'], ['초록', '#22c55e'], ['노란', '#facc15'], ['흰', '#f1f5f9'], ['보라', '#a855f7']];
@@ -1774,7 +1823,7 @@ $('#tyIn').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDe
 
 // ---------------- 잡아잡아: 떨어지는 자를 잡아라 (모두 같은 단계를 동시에) ----------------
 const ck = { key: null, taps: {}, raf: 0, lastK: -1 };
-const ckWinP = (C, L) => { const D = C.YF - C.Y0; return [Math.sqrt(2 * D / C.G), Math.sqrt(2 * (D + L) / C.G) + C.SLACK]; };   // 서버와 같은 계산
+const ckWinP = (C, L) => { const D = C.YF - C.Y0, F = C.FT || 0; return [Math.sqrt(2 * (D - F) / C.G) - (C.EG || 0), Math.sqrt(2 * (D + L + F) / C.G) + C.SLACK]; };   // 서버와 같은 계산
 function ckRound(C, rel) {                                 // 지금 몇 단계인지 (rel = 시작 후 ms)
   let k = 0; for (let i = 0; i < C.rounds.length; i++) if (rel >= C.rounds[i].at - 200) k = i;
   return k;
@@ -1795,25 +1844,25 @@ function ckFrame() {
   $('#ckStage').textContent = `${k + 1}단계 / ${C.rounds.length}`;
   $('#ckScore').textContent = `잡은 횟수 ${Object.values(ck.taps).filter(x => x.ok).length}`;
   $('#ckLine').style.top = (C.YF * H) + 'px';
-  // 손 그림: 두 검지(그림의 y=33)가 잡는 선 높이에, 검지 끝은 자 양옆에 (눌러서 오므리면 자에 닿아요)
-  // 손 그림 (242×198, 검지 끝: 왼손은 오른쪽 끝·높이 41%, 오른손은 왼쪽 끝)
-  const hw = $('#ckHandW'), W = box.clientWidth, hwid = Math.min(W * 0.38, 160), hh = hwid * 198 / 242, rw = 34;
+  // 손 그림 (👉🏻 👈🏻 · 360×278, 검지 끝: 왼손은 오른쪽 끝·높이 39%, 오른손은 왼쪽 끝) · 두 검지 끝 사이로 자가 지나가요
+  const hw = $('#ckHandW'), W = box.clientWidth, hwid = Math.min(W * 0.36, 150), hh = hwid * 278 / 360, rw = 34;
   if (!hw.firstChild) hw.innerHTML = `<div class="chH l"><img src="/hand_l.png" alt=""></div><div class="chH r"><img src="/hand_r.png" alt=""></div>`;
-  const gap = 18, topY = C.YF * H - hh * 0.415;
+  const gap = 16, topY = C.YF * H - hh * 0.39;
   hw.style.setProperty('--gap', gap + 'px');
   hw.querySelectorAll('.chH').forEach(h => { h.style.width = hwid + 'px'; h.style.top = topY + 'px'; });
   const L = hw.querySelector('.l'), Rh = hw.querySelector('.r');
   if (L) { L.style.left = (W / 2 - rw / 2 - gap - hwid) + 'px'; Rh.style.left = (W / 2 + rw / 2 + gap) + 'px'; }
-  // 자 위치: 떨어지기 전엔 매달려 있고, 떨어지면 점점 빨라져요 (중력 가속도)
+  // 자 위치: 화면 위 안 보이는 곳에서 갑자기 떨어져요 (점점 빨라짐 · 중력 가속도)
   let s = rel < 0 ? -1 : (rel - R.drop) / 1000;
   if (tap && tap.ok) s = tap.sec;                           // 잡았으면 그 자리에서 멈춤
-  const bottom = C.Y0 + (s > 0 ? 0.5 * C.G * s * s : 0);
+  let bottom = C.Y0 + (s > 0 ? 0.5 * C.G * s * s : 0);
+  if (tap && tap.ok) bottom = Math.min(Math.max(bottom, C.YF + 0.012), C.YF + R.L - 0.012);   // 잡은 자는 꼭 두 손가락 사이에 보이게
   const rl = $('#ckRuler'); rl.style.height = (R.L * H) + 'px'; rl.style.top = ((bottom - R.L) * H) + 'px';
   rl.style.width = rw + 'px'; rl.style.marginLeft = (-rw / 2) + 'px';
-  rl.style.visibility = bottom - R.L > 1.05 ? 'hidden' : 'visible';
+  rl.style.visibility = bottom - R.L > 1.05 || bottom < 0 ? 'hidden' : 'visible';
   const tip = $('#ckTip');
   if (rel < 0) tip.textContent = '준비…';
-  else if (!tap) tip.textContent = s < 0 ? '자가 떨어지면 손가락으로 잡아요! 👀' : '지금!? 잡아요!';
+  else if (!tap) tip.textContent = s < 0 ? '위에서 자가 떨어져요… 👀' : '지금!? 잡아요!';
   else tip.textContent = k + 1 < C.rounds.length ? '다음 단계를 기다려요…' : '끝! 결과를 기다려요';
   if (!tap && s > ckWinP(C, R.L)[1] + 0.05 && !$('#ckMsg').textContent) { $('#ckMsg').textContent = '놓쳤어요 😅'; $('#ckMsg').className = 'bad'; }
 }
@@ -1824,7 +1873,8 @@ $('#catch').addEventListener('pointerdown', e => {
   const k = ckRound(C, rel), R = C.rounds[k];
   if (ck.taps[k]) return;                                   // 한 단계에 한 번만
   // 손가락이 닿은 순간 (이벤트 시각) 기준
-  const lag = Number.isFinite(e.timeStamp) && e.timeStamp > 0 ? Math.max(0, Math.min(120, performance.now() - e.timeStamp)) : 0;
+  const tp = Number.isFinite(e.timeStamp) && e.timeStamp > 0 && e.timeStamp <= performance.now() + 5 ? e.timeStamp : performance.now();
+  const lag = Math.max(0, Math.min(120, performance.now() - tp));
   const t = serverNow() - lag, sec = (t - st.startAt - R.drop) / 1000, [t1, t2] = ckWinP(C, R.L);
   const ok = sec >= t1 && sec <= t2;
   ck.taps[k] = { ok, sec };

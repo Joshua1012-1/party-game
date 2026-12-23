@@ -72,7 +72,17 @@
   .chip .x { background:none; color:var(--dim); font-size:1.8vh; margin-left:2px; visibility:hidden; }   /* 자리는 항상 차지 → 마우스 올려도 크기 안 바뀜(떨림 방지) */
   .chip:hover .x { visibility:visible; }
   .empty { color:var(--dim); font-size:2.2vh; }
-  .games { display:grid; grid-template-columns:repeat(8, minmax(0, 1fr)); gap:.5vw; }   /* 카드가 화면 밖으로 안 나가게 */
+  /* 게임 목록: 👥 팀 게임 / 🙋 개인 게임으로 나눠서 (지금 방식의 게임이 위에) */
+  #gameSecs { display:flex; flex-direction:column; gap:.8vh; }
+  #gameSecs #gsTeam { order:2; } #gameSecs #gsSolo { order:1; } #gameSecs.teamFirst #gsTeam { order:0; }
+  .gsec { display:flex; flex-direction:column; gap:.4vh; }
+  .glabel { font-size:1.9vh; font-weight:900; color:var(--dim); display:flex; align-items:center; gap:.5vw; }
+  .glabel::after { content:''; flex:1; border-top:1px dashed var(--line); }
+  .glabel b { font-weight:900; }
+  #gsTeam .glabel { color:var(--accent); }
+  .games { min-width:0; display:grid; grid-template-columns:repeat(9, minmax(0, 1fr)); gap:.5vw; }   /* 카드가 화면 밖으로 안 나가게 */
+  #gameSecs:not(.teamFirst) #gsTeam .game[data-game] span { display:none; }   /* 개인전에선 못 하는 팀 게임 줄은 작게 → 참가자 자리를 더 넓게 */
+  #gsTeam .game.tour { grid-column:span 4; display:flex !important; align-items:center; gap:.8vw; }
   .game { position:relative; min-width:0; overflow:hidden; }
   .game .teamonly { display:none; position:absolute; top:.6vh; right:.5vw; font-style:normal; font-size:1.2vh; font-weight:900; background:var(--accent); color:#1a1300; border-radius:999px; padding:.2vh .6vw; }
   .game.off { opacity:.45; }
@@ -81,8 +91,8 @@
   .game:hover:not(:disabled) { transform:translateY(-4px); border-color:var(--accent); }
   .game:disabled { opacity:.4; cursor:not-allowed; }
   .game .ic { font-size:3.2vh; }
-  .game b { display:block; font-size:min(2vh, 1.2vw); margin:.3vh 0 .2vh; word-break:keep-all; line-height:1.2; }
-  .game b.long { font-size:min(1.8vh, 1.0vw); }
+  .game b { display:block; font-size:min(2vh, 1.1vw); margin:.3vh 0 .2vh; word-break:keep-all; line-height:1.2; }
+  .game b.long { font-size:min(1.8vh, .82vw); }
   .game span { color:var(--dim); font-size:1.25vh; line-height:1.3; display:block; }
   @keyframes pop { from { transform:scale(.6); opacity:0 } }
 
@@ -430,31 +440,35 @@
       <button class="smallbtn" id="shuffleBtn" hidden>🎲 팀 랜덤 배정</button>
       <button class="smallbtn" id="modeBtn">방식 바꾸기</button></div>
     <div id="players"></div>
-    <div class="games">
-      <button class="game" data-game="shake"><div class="ic">📳</div><b>흔들기 대결</b><span>20초 동안 폰을 가장 많이 흔든 사람이 승리</span></button>
-      <button class="game" data-game="tap"><div class="ic">🏃</div><b>연타 달리기</b><span>화면을 연타해서 가장 먼저 결승선에 도착하세요</span></button>
-      <button class="game" data-game="reaction"><div class="ic">⚡</div><b>순발력 테스트</b><span>화면이 초록색으로 바뀌는 순간 터치!</span></button>
-      <button class="game" data-game="rub"><div class="ic">👉👈</div><b>문질문질</b><span>좌우로 문질러 방향이 바뀐 횟수로 대결 (15초)</span></button>
-      <button class="game" data-game="color"><div class="ic">🎨</div><b>색깔 맞추기</b><span>글자에 속지 말고 네모 색깔 고르기 (30초)</span></button>
-      <button class="game" data-game="tensec"><div class="ic">⏱️</div><b>10초 맞추기</b><span>3초 뒤 숨겨지는 시계, 10.00초에 멈추기</span></button>
-      <button class="game" data-game="gauge"><div class="ic">📊</div><b>게이지 유지하기</b><span>꾹 눌러 게이지를 구역 안에 (30초)</span></button>
-      <button class="game" data-game="numbers"><div class="ic">🔢</div><b>숫자 순서</b><span>1→16 다음 16→1, 숫자 카드를 순서대로 빨리!</span></button>
-      <button class="game" data-game="hurdle"><div class="ic">🏃‍♂️</div><b>허들 달리기</b><span>평지는 달려, 허들은 점프! 50칸 먼저 도착</span></button>
-      <button class="game" data-game="dash"><div class="ic">🏃‍♂️</div><b>달려달려</b><span>다가오는 길을 따라 좌우로! 오래 버티기</span></button>
-      <button class="game" data-game="rps"><div class="ic">✌️</div><b>가위바위보</b><span>이기세요! 지세요! 지시대로 빨리 내기</span></button>
-      <button class="game" data-game="bomb"><div class="ic">💣</div><b>폭탄 해체</b><span>지시한 선을 끊어라! 터지면 끝</span></button>
-      <button class="game" data-game="typing"><div class="ic">⌨️</div><b>타자왕</b><span>성경 구절·속담·격언 3문장 빨리 치기</span></button>
-      <button class="game" data-game="catch"><div class="ic">🖐️</div><b>잡아잡아</b><span>떨어지는 자를 잡아라! 갈수록 짧아져요</span></button>
-      <button class="game" data-game="jump"><div class="ic">🪢</div><b class="long">단체줄넘기</b><span>줄이 발밑에 오면 점프! 점점 빨라져요</span><i class="teamonly">팀전 전용</i></button>
-      <button class="game" data-game="relay"><div class="ic">🏃</div><b class="long">이어달리기</b><span>150번 연타하면 바톤터치! 타원 트랙 경주</span><i class="teamonly">팀전 전용</i></button>
-      <button class="game" data-game="three"><div class="ic">👫</div><b>2인3각</b><span>짝꿍과 같이 눌러야 한 걸음! 트랙 계주</span><i class="teamonly">팀전 전용</i></button>
-      <button class="game" data-game="bak"><div class="ic">🎊</div><b>박 터트리기</b><span>타이밍 맞춰 콩주머니! 박을 먼저 열어라</span><i class="teamonly">팀전 전용</i></button>
-      <button class="game" data-game="tug"><div class="ic">🪢</div><b>줄다리기</b><span>팀원 모두 연타! 밧줄을 끝선까지</span><i class="teamonly">팀전 전용</i></button>
-      <button class="game" data-game="balloon"><div class="ic">🎈</div><b>풍선 불기</b><span>터치로 불기! 터지면 탈락</span></button>
-      <button class="game" data-game="nunchi"><div class="ic">👀</div><b>눈치 게임</b><span>번호를 혼자 외치면 세이프, 겹치면 탈락</span></button>
-      <button class="game" data-game="balance"><div class="ic">⚖️</div><b>균형 잡기</b><span>폰을 기울여 구슬을 가운데에</span></button>
-      <button class="game" data-game="updown"><div class="ic">🔼</div><b>업다운</b><span>1~100 숫자를 업·다운 힌트로!</span></button>
-      <button class="game tour" id="tourBtn"><div class="ic">🏆</div><div><b>종합 대회</b><span>여러 종목을 이어서! 점수 합산으로 최종 우승</span></div></button>
+    <div id="gameSecs">
+      <div class="gsec" id="gsTeam"><div class="glabel">👥 <b>팀 게임</b></div><div class="games">
+        <button class="game" data-game="tug"><div class="ic">🪢</div><b>줄다리기</b><span>팀원 모두 연타! 밧줄을 끝선까지</span><i class="teamonly">팀전 전용</i></button>
+        <button class="game" data-game="relay"><div class="ic">🏃</div><b class="long">이어달리기</b><span>150번 연타하면 바톤터치! 타원 트랙 경주</span><i class="teamonly">팀전 전용</i></button>
+        <button class="game" data-game="three"><div class="ic">👫</div><b>2인3각</b><span>짝꿍과 같이 눌러야 한 걸음! 트랙 계주</span><i class="teamonly">팀전 전용</i></button>
+        <button class="game" data-game="bak"><div class="ic">🎊</div><b>박 터트리기</b><span>타이밍 맞춰 콩주머니! 박을 먼저 열어라</span><i class="teamonly">팀전 전용</i></button>
+        <button class="game" data-game="jump"><div class="ic">🪢</div><b class="long">단체줄넘기</b><span>줄이 발밑에 오면 점프! 점점 빨라져요</span><i class="teamonly">팀전 전용</i></button>
+        <button class="game tour" id="tourBtn"><div class="ic">🏆</div><div><b>종합 대회</b><span>여러 종목을 이어서! 점수 합산으로 최종 우승</span></div></button>
+      </div></div>
+      <div class="gsec" id="gsSolo"><div class="glabel">🙋 <b>개인 게임</b></div><div class="games">
+        <button class="game" data-game="shake"><div class="ic">📳</div><b>흔들기 대결</b><span>20초 동안 폰을 가장 많이 흔든 사람이 승리</span></button>
+        <button class="game" data-game="tap"><div class="ic">🏃</div><b>연타 달리기</b><span>화면을 연타해서 가장 먼저 결승선에 도착하세요</span></button>
+        <button class="game" data-game="reaction"><div class="ic">⚡</div><b>순발력 테스트</b><span>화면이 초록색으로 바뀌는 순간 터치!</span></button>
+        <button class="game" data-game="rub"><div class="ic">👉👈</div><b>문질문질</b><span>좌우로 문질러 방향이 바뀐 횟수로 대결 (15초)</span></button>
+        <button class="game" data-game="color"><div class="ic">🎨</div><b>색깔 맞추기</b><span>글자에 속지 말고 네모 색깔 고르기 (30초)</span></button>
+        <button class="game" data-game="tensec"><div class="ic">⏱️</div><b>10초 맞추기</b><span>3초 뒤 숨겨지는 시계, 10.00초에 멈추기</span></button>
+        <button class="game" data-game="gauge"><div class="ic">📊</div><b>게이지 유지하기</b><span>꾹 눌러 게이지를 구역 안에 (30초)</span></button>
+        <button class="game" data-game="numbers"><div class="ic">🔢</div><b>숫자 순서</b><span>1→16 다음 16→1, 숫자 카드를 순서대로 빨리!</span></button>
+        <button class="game" data-game="hurdle"><div class="ic">🏃‍♂️</div><b>허들 달리기</b><span>평지는 달려, 허들은 점프! 50칸 먼저 도착</span></button>
+        <button class="game" data-game="dash"><div class="ic">🏃‍♂️</div><b>달려달려</b><span>다가오는 길을 따라 좌우로! 오래 버티기</span></button>
+        <button class="game" data-game="rps"><div class="ic">✌️</div><b class="long">가위바위보</b><span>이기세요! 지세요! 지시대로 빨리 내기</span></button>
+        <button class="game" data-game="bomb"><div class="ic">💣</div><b>폭탄 해체</b><span>지시한 선을 끊어라! 터지면 끝</span></button>
+        <button class="game" data-game="typing"><div class="ic">⌨️</div><b>타자왕</b><span>성경 구절·속담·격언 3문장 빨리 치기</span></button>
+        <button class="game" data-game="catch"><div class="ic">🖐️</div><b>잡아잡아</b><span>떨어지는 자를 잡아라! 갈수록 짧아져요</span></button>
+        <button class="game" data-game="balloon"><div class="ic">🎈</div><b>풍선 불기</b><span>터치로 불기! 터지면 탈락</span></button>
+        <button class="game" data-game="nunchi"><div class="ic">👀</div><b>눈치 게임</b><span>번호를 혼자 외치면 세이프, 겹치면 탈락</span></button>
+        <button class="game" data-game="balance"><div class="ic">⚖️</div><b>균형 잡기</b><span>폰을 기울여 구슬을 가운데에</span></button>
+        <button class="game" data-game="updown"><div class="ic">🔼</div><b>업다운</b><span>1~100 숫자를 업·다운 힌트로!</span></button>
+      </div></div>
     </div>
   </div>
 </section>
@@ -742,6 +756,7 @@ function renderLobbyPlayers() {
   const team = room && room.mode === 'team';
   $('#modeTag').textContent = team ? `👥 팀전 · ${room.teamCount}팀` : '🦁 개인전';
   $('#shuffleBtn').hidden = !team;
+  $('#gameSecs').classList.toggle('teamFirst', team);
   box.classList.toggle('teamcols', team);
   if (team) {
     const n = room.teamCount, cols = n <= 5 ? n : Math.ceil(n / 2);
@@ -1048,8 +1063,8 @@ function catchTick(now) {                                   // 진행자 화면�
   const s = rel < 0 ? -1 : (rel - R.drop) / 1000, bottom = C.Y0 + (s > 0 ? 0.5 * C.G * s * s : 0);
   const rl = $('#hckRuler'); rl.style.height = (R.L * H) + 'px'; rl.style.top = ((bottom - R.L) * H) + 'px';
   $('#hckLine').style.top = (C.YF * H) + 'px';
-  const W = box.clientWidth, hwid = W * 0.38, hgt = hwid * 198 / 242, rw = W * 0.11, gap = W * 0.05, hh = $('#hckHand');
-  hh.querySelectorAll('.chH').forEach(h => { h.style.width = hwid + 'px'; h.style.top = (C.YF * H - hgt * 0.415) + 'px'; });
+  const W = box.clientWidth, hwid = W * 0.36, hgt = hwid * 278 / 360, rw = W * 0.11, gap = W * 0.05, hh = $('#hckHand');
+  hh.querySelectorAll('.chH').forEach(h => { h.style.width = hwid + 'px'; h.style.top = (C.YF * H - hgt * 0.39) + 'px'; });
   hh.querySelector('.l').style.left = (W / 2 - rw / 2 - gap - hwid) + 'px'; hh.querySelector('.r').style.left = (W / 2 + rw / 2 + gap) + 'px';
   rl.style.width = rw + 'px'; rl.style.marginLeft = (-rw / 2) + 'px';
 }
