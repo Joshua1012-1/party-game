@@ -12,6 +12,7 @@
 <script src="/fx.js"></script>
 <script src="/teamgames.js"></script>
 <script src="/typing.js"></script>
+<script src="/kart.js"></script>
 <!-- 글꼴은 없어도 화면이 바로 뜨도록 비동기로 불러옴 -->
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -402,20 +403,19 @@
   #result.many .podium { height:34vh; }
   /* 대회 종목 선택 */
   /* 참가자 관리 (게임 사이에 내보내기) */
-  /* 카트 레이스 */
-  #hKart { flex:1; display:flex; flex-direction:column; justify-content:center; gap:1.6vh; width:100%; padding:0 2vw; }
-  .hkrow { display:flex; align-items:center; gap:1.2vw; background:var(--card); border:2px solid var(--c); border-radius:2vh; padding:1vh 1vw; }
-  .hkname { width:13vw; display:flex; flex-direction:column; gap:.4vh; } .hkname b { font-size:2.6vh; color:var(--c); } .hkname small { font-size:1.8vh; color:var(--dim); display:flex; align-items:center; gap:.3vw; }
-  .hktrack { position:relative; flex:1; height:10vh; border-radius:1.4vh; background:repeating-linear-gradient(90deg, #4a4a55 0 6vh, #52525e 6vh 12vh); border-top:.6vh dashed #e63946; border-bottom:.6vh dashed #fff; }
-  .hkfin { position:absolute; right:.4vw; top:50%; transform:translateY(-50%); font-size:4.4vh; font-style:normal; }
-  .hkcar { position:absolute; top:50%; transform:translateY(-50%); width:9vh; transition:left .14s linear; }
-  .hkcar.boost { filter:drop-shadow(0 0 1.2vh #ff9f1c); }
-  .hkSvg { width:100%; display:block; }
-  .hkfx { position:absolute; right:100%; top:50%; transform:translateY(-50%); font-size:3.6vh; }
-  .hkside { width:13vw; display:flex; flex-direction:column; gap:.6vh; }
-  .hkk { font-size:2.4vh; font-weight:900; color:var(--accent); }
-  .hkg { height:1.8vh; border-radius:1vh; background:#ffffff1a; overflow:hidden; } .hkg i { display:block; height:100%; width:0; background:linear-gradient(90deg, #ff9f1c, #ff4d6d); transition:width .12s linear; }
-  .hkch { font-size:2.2vh; }
+  /* 카트 레이스: 서킷 전체 + 오른쪽 순위 */
+  #hKart { flex:1; display:flex; gap:1.5vw; width:100%; min-height:0; align-items:stretch; }
+  .hkMap { flex:1; min-width:0; position:relative; border-radius:2vh; overflow:hidden; background:#3f8f3a; }
+  .hkMap canvas { position:absolute; inset:0; width:100%; height:100%; }
+  #hkList { width:24vw; display:flex; flex-direction:column; gap:1vh; overflow:hidden; }
+  .hkTitle { font-size:2.4vh; font-weight:900; color:var(--accent); }
+  .hkrow { display:flex; align-items:center; gap:.8vw; background:var(--card); border:2px solid var(--c); border-radius:1.6vh; padding:.8vh .8vw; }
+  .hkk { font-size:3.6vh; font-weight:900; width:3vw; text-align:center; color:var(--c); }
+  .hkmain { flex:1; display:flex; flex-direction:column; gap:.3vh; min-width:0; }
+  .hkmain b { font-size:2.4vh; color:var(--c); } .hkmain small { font-size:1.7vh; color:var(--dim); display:flex; align-items:center; gap:.3vw; }
+  .hkst { font-size:2vh; font-weight:900; }
+  .hkg { display:block; height:1.4vh; border-radius:1vh; background:#ffffff1a; overflow:hidden; } .hkg i { display:block; height:100%; background:linear-gradient(90deg, #ff9f1c, #ff4d6d); transition:width .12s linear; }
+  .hkch { font-size:1.9vh; }
   #pmModal { position:fixed; inset:0; background:#000a; display:none; align-items:center; justify-content:center; z-index:21; }
   #pmModal.on { display:flex; }
   .pmBox { background:var(--bg); border:2px solid var(--accent); border-radius:24px; padding:3vh 2.5vw; display:flex; flex-direction:column; gap:2vh; align-items:center; width:70vw; max-height:90vh; }
@@ -1025,36 +1025,60 @@ function relayHost() {
       `</div></div>`;
   }).join('');
 }
-// ---------------- 카트 레이스 (팀별 줄: 카트 위치 · 부스터 게이지) ----------------
+// ---------------- 카트 레이스: 서킷 전체를 위에서 + 팀별 순위·부스터 ----------------
 let hKartAt = 0;
-const kartSvg = c => `<svg viewBox="0 0 64 36" class="hkSvg"><circle cx="15" cy="29" r="6" fill="#111"/><circle cx="50" cy="29" r="6" fill="#111"/><path d="M6 24 L12 12 L44 12 L58 20 L60 26 L4 26 Z" fill="${c}" stroke="#fff" stroke-width="2.4"/><circle cx="30" cy="10" r="7" fill="#fff"/><rect x="31" y="7" width="7" height="4" rx="2" fill="#222"/></svg>`;
+const hK = { raf: 0, poses: {}, lastT: null };
+const HKI = { d: 1, x: 2, y: 3, a: 4, g: 5, ch: 6, bu: 7, fin: 8, off: 9, drv: 10, used: 11 };
 function kartHost() {
   const K = st.kart; if (!K || !K.info || !K.roster) return;
-  const arena = $('#arena'), now = Date.now() + offset;
-  if (!$('#hKart')) arena.innerHTML = `<div id="hKart"></div>`;
-  const box = $('#hKart'), rows = K.info.t;
-  const order = [...rows].sort((a, b) => (a[6] ?? 9e12) - (b[6] ?? 9e12) || b[1] - a[1]).map(r => r[0]);
-  const key = rows.map(r => r[0]).join(',');
-  if (box.dataset.key !== key) {
-    box.dataset.key = key;
-    box.innerHTML = rows.map(r => { const T = K.roster.find(x => x.i === r[0]) || { c: '#888', e: '', n: '' };
-      return `<div class="hkrow" id="hk${r[0]}" style="--c:${T.c}"><div class="hkname"><b>${T.e} ${esc(T.n)}</b><small class="hkdrv"></small></div>
-        <div class="hktrack"><i class="hkfin">🏁</i><div class="hkcar">${kartSvg(T.c)}<span class="hkfx"></span></div></div>
-        <div class="hkside"><div class="hkk"></div><div class="hkg"><i></i></div><div class="hkch"></div></div></div>`; }).join('');
+  if (!$('#hKart')) { $('#arena').innerHTML = `<div id="hKart"><div class="hkMap"><canvas id="hkCv"></canvas></div><div id="hkList"></div></div>`; hK.poses = {}; }
+  const T = KART.build(K.layout), now = Date.now() + offset;
+  const order = [...K.info.t].sort((a, b) => (a[HKI.fin] ?? 9e12) - (b[HKI.fin] ?? 9e12) || b[HKI.d] - a[HKI.d]);
+  $('#hkList').innerHTML = `<div class="hkTitle">🏁 ${esc(T.name)} · ${K.laps}바퀴</div>` + order.map((r, k) => {
+    const R = K.roster.find(x => x.i === r[0]) || { c: '#888', e: '', n: '' }, drv = R.driver && R.driver.id === r[HKI.drv] ? R.driver : players.find(p => p.id === r[HKI.drv]);
+    const lap = Math.min(K.laps, Math.floor(r[HKI.d] / T.L) + 1), boost = r[HKI.bu] > now;
+    return `<div class="hkrow" style="--c:${R.c}"><div class="hkk">${k + 1}</div><div class="hkmain"><b>${R.e} ${esc(R.n)}</b>
+      <small>${drv ? `🏎️ ${av(drv, 2)}${esc(drv.name)}` : ''}</small>
+      <span class="hkst">${r[HKI.fin] != null ? `🏁 ${(r[HKI.fin] / 1000).toFixed(1)}초` : `${lap}/${K.laps}바퀴${boost ? ' · 🔥 부스터!' : r[HKI.off] ? ' · 💨 길 밖' : ''}`}</span>
+      <i class="hkg"><i style="width:${r[HKI.ch] >= K.maxCharge ? 100 : r[HKI.g] * 100}%"></i></i><span class="hkch">${r[HKI.ch] ? '🚀'.repeat(r[HKI.ch]) : '🔋 충전 중'}</span></div></div>`;
+  }).join('');
+  if (!hK.raf) hK.raf = requestAnimationFrame(kartHostFrame);
+}
+function kartHostFrame(ts) {
+  const cv = $('#hkCv');
+  if (!cv || st.game !== 'kart' || st.state !== 'playing') { hK.raf = 0; return; }
+  hK.raf = requestAnimationFrame(kartHostFrame);
+  const K = st.kart, T = KART.build(K.layout), box = cv.parentElement;
+  const dpr = Math.min(2, devicePixelRatio || 1), Wc = Math.round(box.clientWidth * dpr), Hc = Math.round(box.clientHeight * dpr);
+  if (!Wc || !Hc) return;
+  if (cv.width !== Wc || cv.height !== Hc) { cv.width = Wc; cv.height = Hc; }
+  const dt = hK.lastT == null ? 0 : Math.min(0.05, (ts - hK.lastT) / 1000); hK.lastT = ts;
+  const g = cv.getContext('2d'), [x0, y0, x1, y1] = T.box, sc = Math.min(Wc / (x1 - x0), Hc / (y1 - y0));
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const bgKey = T.k + ':' + Wc + 'x' + Hc;              // 트랙은 한 번만 그려 두고 차만 매번 그려요
+  if (!hK.bg || hK.bgKey !== bgKey) {
+    const c = document.createElement('canvas'); c.width = Wc; c.height = Hc; const b = c.getContext('2d');
+    b.fillStyle = '#3f8f3a'; b.fillRect(0, 0, Wc, Hc);
+    b.translate((Wc - (x1 - x0) * sc) / 2, (Hc - (y1 - y0) * sc) / 2); b.scale(sc, sc); b.translate(-x0, -y0);
+    KART.drawTrack(b, T, sc); hK.bg = c; hK.bgKey = bgKey;
   }
-  for (const r of rows) {
-    const el = $('#hk' + r[0]); if (!el) continue;
-    const T = K.roster.find(x => x.i === r[0]), drv = T && T.driver && T.driver.id === r[8] ? T.driver : (players.find(p => p.id === r[8]) || null);
-    const boost = r[5] > now, frac = Math.min(1, r[1] / K.len), rank = order.indexOf(r[0]) + 1;
-    el.querySelector('.hkcar').style.left = `calc(${frac * 100}% - ${frac * 9}vh)`;
-    el.querySelector('.hkcar').classList.toggle('boost', boost);
-    el.querySelector('.hkfx').textContent = r[6] != null ? '🏁' : boost ? '🔥' : r[7] ? '💨' : '';
-    el.querySelector('.hkdrv').innerHTML = drv ? `🏎️ ${av(drv, 2.2)}${esc(drv.name)}` : '';
-    el.querySelector('.hkk').textContent = r[6] != null ? `${rank}위 · ${(r[6] / 1000).toFixed(1)}초` : `${rank}위 · ${Math.round(frac * 100)}%`;
-    el.querySelector('.hkg i').style.width = (r[4] >= K.maxCharge ? 100 : r[3] * 100) + '%';
-    el.querySelector('.hkch').textContent = r[4] ? '🚀'.repeat(r[4]) : '충전 중…';
-    el.style.order = rank;
+  g.drawImage(hK.bg, 0, 0);
+  g.save(); g.translate((Wc - (x1 - x0) * sc) / 2, (Hc - (y1 - y0) * sc) / 2); g.scale(sc, sc); g.translate(-x0, -y0);
+  const now = Date.now() + offset, pnow = performance.now();
+  for (const r of K.info.t) {                           // 서버 위치를 부드럽게 따라가며 그리기
+    let P = hK.poses[r[0]]; const tgt = { x: r[HKI.x], y: r[HKI.y], a: r[HKI.a] };
+    if (!P) P = hK.poses[r[0]] = { ...tgt, src: tgt, lt: pnow, vx: 0, vy: 0 };
+    if (P.src.x !== tgt.x || P.src.y !== tgt.y) { const el = Math.max(0.05, (pnow - P.lt) / 1000); P.vx = (tgt.x - P.src.x) / el; P.vy = (tgt.y - P.src.y) / el; P.lt = pnow; P.src = tgt; }
+    const age = Math.min(0.35, (pnow - P.lt) / 1000), k = Math.min(1, dt * 10);
+    P.x += (tgt.x + P.vx * age - P.x) * k; P.y += (tgt.y + P.vy * age - P.y) * k;
+    let da = tgt.a - P.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; P.a += da * k;
+    const R = K.roster.find(x => x.i === r[0]), col = R ? R.c : '#888';
+    KART.drawCar(g, P.x, P.y, P.a, col, { len: 13, boost: r[HKI.bu] > now, off: !!r[HKI.off] });
+    g.font = `900 ${Math.max(5, 22 / sc)}px sans-serif`; g.textAlign = 'center'; g.lineWidth = 4 / sc; g.strokeStyle = '#000a'; g.fillStyle = '#fff';
+    const lab = R ? `${R.e} ${R.n}` : '';
+    g.strokeText(lab, P.x, P.y - 11); g.fillText(lab, P.x, P.y - 11);
   }
+  g.restore();
 }
 // ---------------- 2인3각 (짝끼리 이어달리기, 같은 트랙) ----------------
 let hThree = null, hThreeKey = '';

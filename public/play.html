@@ -14,6 +14,7 @@
 <script src="/fx.js"></script>
 <script src="/teamgames.js"></script>
 <script src="/typing.js"></script>
+<script src="/kart.js"></script>
 <style>
   :root { --bg:#12101f; --card:#1e1a33; --line:#2e2850; --text:#f4f1ff; --dim:#9a93c0; --accent:#ffd23f; --me:#ffd23f; }
   * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }   /* 두 번 톡 확대 막기 (게임 영역은 아래에서 none) */
@@ -457,8 +458,8 @@
   /* ---------------- 2인3각 ---------------- */
   /* ---------- 카트 레이스 ---------- */
   #kart { padding:0; justify-content:flex-start; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
-  #kCv { position:absolute; left:0; right:0; top:0; width:100%; height:calc(100% - 150px); display:block; }
-  #kart.help #kCv { height:38%; }
+  #kCv { position:absolute; left:0; right:0; top:0; width:100%; height:calc(100% - 150px); display:block; background:#3f8f3a; }
+  #kart.help #kCv { height:44%; }
   #kHud { position:absolute; top:max(58px, calc(env(safe-area-inset-top) + 50px)); left:10px; right:10px; display:flex; align-items:center; gap:8px; font-weight:900; font-size:18px; color:#fff; text-shadow:0 2px 4px #000a; z-index:2; }
   #kHud .rk { background:#000a; border-radius:12px; padding:3px 10px; color:var(--accent); }
   #kHud .bar { flex:1; height:12px; border-radius:8px; background:#0008; overflow:hidden; border:1px solid #fff4; }
@@ -475,7 +476,7 @@
   #kDrive #kBoost.ready { background:linear-gradient(180deg, #ff9f1c, #ff4d6d); animation:kGlow .8s ease-in-out infinite alternate; }
   #kDrive #kBoost.using { background:#ffd23f; color:#1a1300; }
   @keyframes kGlow { to { box-shadow:0 6px 0 #0008, 0 0 24px #ff9f1c; } }
-  #kHelp { position:absolute; left:0; right:0; top:38%; bottom:0; display:none; flex-direction:column; gap:10px; padding:10px 14px max(12px, env(safe-area-inset-bottom)); background:#0d0b1f; }
+  #kHelp { position:absolute; left:0; right:0; top:44%; bottom:0; display:none; flex-direction:column; gap:10px; padding:10px 14px max(12px, env(safe-area-inset-bottom)); background:#0d0b1f; }
   #kart.help #kHelp { display:flex; }
   #kWho { font-size:15px; font-weight:700; color:var(--dim); text-align:center; }
   #kWho b { color:var(--accent); }
@@ -1082,7 +1083,7 @@ function connect() {
   es.addEventListener('nunchi', e => nunchiUpdate(JSON.parse(e.data)));
   es.addEventListener('relay', e => { const m = JSON.parse(e.data); if (st.relay) st.relay.info = m; if (st.state === 'playing' && st.game === 'relay') relayView(); });
   es.addEventListener('three', e => { const m = JSON.parse(e.data); if (st.three) st.three.info = m; if (st.state === 'playing' && st.game === 'three') threeView(); });
-  es.addEventListener('kart', e => { const m = JSON.parse(e.data); if (st.kart) st.kart.info = m; kt.infoAt = performance.now(); if (st.state === 'playing' && st.game === 'kart') kartHud(); });
+  es.addEventListener('kart', e => { const m = JSON.parse(e.data); if (st.kart) st.kart.info = m; if (st.state === 'playing' && st.game === 'kart') kartHud(); });
   es.addEventListener('jj', e => { const m = JSON.parse(e.data); if (jr.view && jr.view.other) jr.view.other(m.i, m.t); });
   es.addEventListener('jr', e => { st.jr = JSON.parse(e.data); if (st.state === 'playing' && st.game === 'jump') jumpView(); });
   es.addEventListener('bak', e => { const m = JSON.parse(e.data); if (st.bak) st.bak.info = m; if (st.state === 'playing' && st.game === 'bak') bakUpdate(m); });
@@ -1491,7 +1492,7 @@ function resetNewGames(s) {
   Object.assign(rl, { view: null, key: '', leg: -1, taps: 0, pending: 0, last: 0, wasNext: false, wasMine: false });
   Object.assign(jr, { view: null, team: null, last: 0, mine: [], results: [] });
   Object.assign(ds, { dir: 1, x: 0.5, dead: false, ms: 0, sent: -1, sentDead: false, lastT: null, road: null });
-  Object.assign(kt, { d: 0, x: 0.5, v: 0, steer: 0, boostLocal: 0, sentD: -1, sentAt: 0, lastT: null, road: null, taps: 0, tapSent: 0, od: null, ox: 0.5, infoAt: 0, wasDriver: null, finAt: 0 });
+  Object.assign(kt, { car: null, idx: 0, lap: 0, d: 0, steer: 0, want: 0, boostLocal: 0, sentD: -1, sentAt: 0, lastT: null, taps: 0, tapSent: 0, wasDriver: null, finAt: 0, off: false, poses: {}, key: '', lastLap: null, lapFlash: 0 });
   Object.assign(bk, { scene: null, team: null, lastThrow: 0, gone: 0, phase: Math.random(), opened: false, hits: 0, frames: [] });
   Object.assign(rp, { list: null, seed: null, idx: 0, lockUntil: 0, last: 0 }); $('#rpBtns').classList.remove('locked'); $('#rpCard').classList.remove('bad', 'lock');
   Object.assign(bm, { seed: null, dead: false, done: false, busy: false });
@@ -2128,65 +2129,77 @@ $('#dash').addEventListener('pointerdown', e => {
   vibrate(10);
 });
 
-// ---------------- 카트 레이스: 팀장은 운전 (◀ ▶ 누르고 있기 + 🚀 부스터), 팀원은 연타로 부스터 충전 ----------------
-const kt = { d: 0, x: 0.5, v: 0, steer: 0, boostLocal: 0, sentD: -1, sentAt: 0, lastT: null, road: null, raf: 0, taps: 0, tapSent: 0, od: null, ox: 0.5, infoAt: 0, wasDriver: null, finAt: 0, grass: null };
+// ---------------- 카트 레이스: 위에서 본 서킷 · 팀장은 운전 (◀ ▶ 핸들 + 🚀 부스터), 팀원은 연타로 부스터 충전 ----------------
+// 정보 한 줄: [팀, 달린 거리(m), x, y, 방향, 게이지, 부스터 수, 부스터 끝 시각, 도착 시간, 길 밖?, 운전수, 쓴 부스터 수]
+const KI = { d: 1, x: 2, y: 3, a: 4, g: 5, ch: 6, bu: 7, fin: 8, off: 9, drv: 10, used: 11 };
+const kt = { car: null, idx: 0, lap: 0, d: 0, steer: 0, want: 0, boostLocal: 0, sentD: -1, sentAt: 0, lastT: null, raf: 0, taps: 0, tapSent: 0, wasDriver: null, finAt: 0, off: false, poses: {}, mini: null, key: '' };
 const kRow = (i = me && me.team) => { const K = st.kart; return K && K.info ? K.info.t.find(r => r[0] === i) : null; };
-function kRoad() {                                       // 모든 팀이 같은 길 (판마다 바뀜)
-  if (kt.road && kt.road.seed === st.seed) return kt.road;
-  const r = seededRandom((st.seed ^ 0x6a09e667) >>> 0), p1 = r() * 6.28, p2 = r() * 6.28, L = (st.kart && st.kart.len) || 36;
-  const w = d => 0.5 - 0.14 * Math.min(1, Math.max(0, d) / L);    // 처음엔 넓게 → 끝으로 갈수록 좁게
-  const c = d => { const k = Math.min(1, Math.max(0, d) / 2), ww = w(d), v = 0.5 + k * (0.24 * Math.sin(1.45 * d + p1) + 0.08 * Math.sin(3.1 * d + p2)); return Math.min(1 - ww / 2 - 0.02, Math.max(ww / 2 + 0.02, v)); };
-  return kt.road = { seed: st.seed, c, w, L };
+const kTrack = () => KART.build(st.kart ? st.kart.layout : 0);
+const kBoosting = row => Math.max(row ? row[KI.bu] : 0, kt.boostLocal) > serverNow();
+function kInit(row) {                                   // 운전 시작 (또는 운전수가 바뀌어서 이어받기)
+  const T = kTrack();
+  kt.car = { x: row[KI.x], y: row[KI.y], a: row[KI.a], vx: 0, vy: 0, f: 0 };
+  const r = KART.nearest(T, kt.car.x, kt.car.y, null);
+  kt.idx = r.i; kt.d = row[KI.d];
+  kt.lap = Math.round((kt.d - kt.idx * T.step) / T.L);  // 지금까지 달린 거리에 맞게 바퀴 수
 }
-const kBoosting = row => Math.max(row ? row[5] : 0, kt.boostLocal) > serverNow();
 function kartStart() {
-  kRoad();
-  const row = kRow(), drv = !!row && row[8] === me.id;
+  const row = kRow(); if (!row) return;
+  const drv = row[KI.drv] === me.id;
   $('#kart').classList.toggle('help', !drv); $('#kart').classList.toggle('drv', drv);
-  if (row && (kt.wasDriver === null || drv !== kt.wasDriver)) { kt.d = Math.max(kt.d, row[1]); kt.x = row[2]; kt.od = row[1]; kt.ox = row[2]; }   // 운전수가 바뀌면 이어서
-  kt.wasDriver = drv;
+  const key = st.seed + ':' + row[KI.drv];
+  if (drv && (kt.key !== key || !kt.car)) kInit(row);
+  kt.key = key; kt.wasDriver = drv;
   if (!kt.raf) kt.raf = requestAnimationFrame(kartFrame);
   kartHud();
+}
+function kRanks() {
+  const K = st.kart; return [...K.info.t].sort((a, b) => (a[KI.fin] ?? 9e12) - (b[KI.fin] ?? 9e12) || b[KI.d] - a[KI.d]).map(r => r[0]);
 }
 function kartHud() {
   const K = st.kart; if (!K || !K.info || !me) return;
   const row = kRow(); if (!row) return;
-  const drv = row[8] === me.id;
+  const drv = row[KI.drv] === me.id;
   if (drv !== kt.wasDriver) kartStart();
-  const rank = [...K.info.t].sort((a, b) => (a[6] ?? 9e12) - (b[6] ?? 9e12) || b[1] - a[1]).findIndex(r => r[0] === row[0]) + 1;
-  setTxt($('#kRank'), `${rank}위`);
-  const using = kBoosting(row), ch = row[4];
+  const T = kTrack(), rank = kRanks().indexOf(row[0]) + 1, d = drv ? kt.d : row[KI.d];
+  setTxt($('#kRank'), `${rank}위 · ${Math.min(K.laps, Math.max(1, Math.floor(Math.max(0, d) / T.L) + 1))}/${K.laps}바퀴`);
+  const using = kBoosting(row), ch = row[KI.ch];
   setTxt($('#kCh'), `🚀 ${ch}`);
   const b = $('#kBoost'); b.classList.toggle('ready', ch > 0 && !using); b.classList.toggle('using', using);
-  setTxt($('#kBn'), using ? '슝~!' : ch > 0 ? `부스터 ${ch}개` : `충전 ${Math.round(row[3] * 100)}%`);
+  setTxt($('#kBn'), using ? '슝~!' : ch > 0 ? `부스터 ${ch}개` : `충전 ${Math.round(row[KI.g] * 100)}%`);
   const R = (K.roster || []).find(x => x.i === row[0]);
   if (!drv) {
-    const pend = Math.max(0, kt.taps - kt.tapSent), helpers = Math.max(1, (R ? R.members : 2) - 1), g = Math.min(1, row[3] + pend / (24 * helpers));
+    const pend = Math.max(0, kt.taps - kt.tapSent), helpers = Math.max(1, (R ? R.members : 2) - 1), g = Math.min(1, row[KI.g] + pend / (24 * helpers));
     $('#kGfill').style.width = (ch >= K.maxCharge ? 100 : g * 100) + '%';
     setTxt($('#kGtxt'), ch >= K.maxCharge ? `🚀 부스터 ${ch}개 꽉 찼어요!` : `부스터 충전 ${Math.round(g * 100)}% · 🚀 ${ch}개`);
     $('#kWho').innerHTML = R && R.driver ? `🏎️ 운전: <b>${esc(R.driver.name)}</b>님 · 🚀를 누르면 슝!` : '';
   }
 }
-function kGrass(W, H) {
-  if (kt.grass && kt.grass.width === W && kt.grass.height === H) return kt.grass;
-  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-  g.fillStyle = '#2f7d3a'; g.fillRect(0, 0, W, H); return kt.grass = c;
-}
-function kCar(g, x, y, s, col, boost, off, ghost) {      // 위에서 본 카트 (팀 색)
-  g.save(); g.translate(x, y); g.globalAlpha = ghost ? 0.55 : 1;
-  if (boost) {                                          // 부스터 불꽃
-    const f = 0.8 + Math.random() * 0.5; g.fillStyle = '#ffd23f';
-    g.beginPath(); g.moveTo(-s * 0.32, s * 0.55); g.lineTo(0, s * (0.55 + 0.9 * f)); g.lineTo(s * 0.32, s * 0.55); g.fill();
-    g.fillStyle = '#ff6b2b'; g.beginPath(); g.moveTo(-s * 0.18, s * 0.55); g.lineTo(0, s * (0.55 + 0.55 * f)); g.lineTo(s * 0.18, s * 0.55); g.fill();
+// 다른 차(와 팀원 화면의 우리 차): 서버가 알려준 위치를 부드럽게 따라가기
+function kPose(row, dt) {
+  const id = row[0], now = performance.now();
+  let P = kt.poses[id];
+  const tgt = { x: row[KI.x], y: row[KI.y], a: row[KI.a] };
+  if (!P) P = kt.poses[id] = { x: tgt.x, y: tgt.y, a: tgt.a, lx: tgt.x, ly: tgt.y, lt: now, vx: 0, vy: 0, src: tgt };
+  if (P.src.x !== tgt.x || P.src.y !== tgt.y) {          // 새 위치가 왔어요 → 빠르기 추정
+    const el = Math.max(0.05, (now - P.lt) / 1000);
+    P.vx = (tgt.x - P.src.x) / el; P.vy = (tgt.y - P.src.y) / el; P.lt = now; P.src = tgt;
   }
-  if (off) { g.fillStyle = '#d9c9a066'; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc((Math.random() - 0.5) * s, s * (0.6 + Math.random() * 0.4), s * (0.12 + Math.random() * 0.12), 0, 7); g.fill(); } }
-  g.fillStyle = '#111';                                 // 바퀴 4개
-  for (const [dx, dy] of [[-0.42, -0.32], [0.42, -0.32], [-0.42, 0.34], [0.42, 0.34]]) { g.beginPath(); g.roundRect(dx * s - s * 0.11, dy * s - s * 0.15, s * 0.22, s * 0.3, s * 0.06); g.fill(); }
-  g.fillStyle = col; g.strokeStyle = '#fff'; g.lineWidth = Math.max(2, s * 0.06);
-  g.beginPath(); g.roundRect(-s * 0.32, -s * 0.55, s * 0.64, s * 1.1, s * 0.22); g.fill(); g.stroke();
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(0, s * 0.08, s * 0.2, 0, 7); g.fill();   // 운전수 헬멧
-  g.fillStyle = '#222'; g.beginPath(); g.ellipse(0, s * 0.0, s * 0.15, s * 0.07, 0, 0, 7); g.fill();
-  g.restore();
+  const age = Math.min(0.35, (now - P.lt) / 1000), gx = tgt.x + P.vx * age, gy = tgt.y + P.vy * age;
+  const k = Math.min(1, dt * 10);
+  P.x += (gx - P.x) * k; P.y += (gy - P.y) * k;
+  let da = tgt.a - P.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+  P.a += da * k;
+  return P;
+}
+function kMini(T, size) {                               // 작은 지도 (한 번만 그려 둠)
+  if (kt.mini && kt.mini.k === T.k && kt.mini.size === size) return kt.mini;
+  const c = document.createElement('canvas'), [x0, y0, x1, y1] = T.box, sc = size / Math.max(x1 - x0, y1 - y0);
+  c.width = Math.ceil((x1 - x0) * sc); c.height = Math.ceil((y1 - y0) * sc);
+  const g = c.getContext('2d'); g.fillStyle = '#0009'; g.beginPath(); g.roundRect(0, 0, c.width, c.height, 10); g.fill();
+  g.save(); g.scale(sc, sc); g.translate(-x0, -y0); g.lineJoin = 'round';
+  g.strokeStyle = '#d9d9d9'; g.lineWidth = T.W * 0.9; g.stroke(KART.paths(T).mid); g.restore();
+  return kt.mini = { k: T.k, size, c, sc, x0, y0 };
 }
 function kartFrame(ts) {
   if (!$('#kart').classList.contains('on')) { kt.raf = 0; return; }
@@ -2194,82 +2207,78 @@ function kartFrame(ts) {
   const cv = $('#kCv'), dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
   if (!W || !H) return;
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-  const K = st.kart, R = kRoad(), row = kRow(), g = cv.getContext('2d');
-  if (!K || !row) return;
-  const dt = kt.lastT == null ? 0 : Math.min(0.05, (ts - kt.lastT) / 1000); kt.lastT = ts;
-  const drv = row[8] === me.id, run = playing('kart') && serverNow() >= st.startAt && timeLeft() > 0 && row[6] == null;
-  let dMe, xMe, boost = kBoosting(row), off;
-  if (drv) {
-    if (run && kt.d < R.L) {
-      kt.x = Math.min(0.97, Math.max(0.03, kt.x + kt.steer * 0.95 * dt));
-      kt.off = Math.abs(kt.x - R.c(kt.d)) > R.w(kt.d) / 2;
-      const target = K.v * (boost ? 2 : 1) * (kt.off ? 0.45 : 1);
-      kt.v += (target - kt.v) * Math.min(1, dt * (target > kt.v ? 2.2 : 4));
-      kt.d = Math.min(R.L, kt.d + kt.v * dt);
-      if (kt.d >= R.L && !kt.finAt) { kt.finAt = performance.now(); vibrate([80, 40, 200]); SND.fx.finish && SND.fx.finish(); flush(); }
-    }
-    dMe = kt.d; xMe = kt.x; off = kt.off;
-  } else {                                              // 팀원 화면: 서버가 알려준 우리 카트를 부드럽게 따라가기
-    if (kt.od == null) { kt.od = row[1]; kt.ox = row[2]; }
-    const age = Math.min(0.4, (performance.now() - (kt.infoAt || performance.now())) / 1000);
-    const goal = row[6] != null ? row[1] : row[1] + K.v * (boost ? 2 : 1) * (row[7] ? 0.45 : 1) * age;
-    kt.od += (goal - kt.od) * Math.min(1, dt * 8); kt.ox += (row[2] - kt.ox) * Math.min(1, dt * 10);
-    dMe = kt.od; xMe = kt.ox; off = !!row[7];
+  const K = st.kart, row = kRow(); if (!K || !row || !K.info) return;
+  const T = kTrack(), g = cv.getContext('2d');
+  const dt = kt.lastT == null ? 0 : Math.min(0.25, (ts - kt.lastT) / 1000); kt.lastT = ts;
+  const drv = row[KI.drv] === me.id, boost = kBoosting(row);
+  const run = playing('kart') && serverNow() >= st.startAt && timeLeft() > 0 && row[KI.fin] == null && kt.d < T.L * K.laps;
+  let me_ = null;
+  if (drv && kt.car) {
+    // 핸들: 버튼을 누르면 서서히 꺾이고, 떼면 서서히 돌아와요 (진짜 차처럼)
+    kt.steer += (kt.want - kt.steer) * Math.min(1, dt * (kt.want ? 9 : 12));
+    if (run) {
+      const r0 = KART.steps(kt.car, dt, kt.steer, boost, c => KART.offTrack(T, c.x, c.y, kt.idx));
+      kt.car = r0.s; kt.off = r0.off;
+      const r = KART.nearest(T, kt.car.x, kt.car.y, kt.idx, 18);   // 가까운 곳만 찾아서 지름길은 안 돼요
+      if (kt.idx > T.N * 0.75 && r.i < T.N * 0.25) kt.lap++;        // 출발선을 앞으로 지나감 → 한 바퀴
+      else if (kt.idx < T.N * 0.25 && r.i > T.N * 0.75) kt.lap--;   // 거꾸로 지나감
+      kt.idx = r.i; kt.d = Math.max(kt.d, kt.lap * T.L + kt.idx * T.step);
+      if (kt.d >= T.L * K.laps && !kt.finAt) { kt.finAt = performance.now(); vibrate([80, 40, 200]); SND.fx.finish && SND.fx.finish(); flush(); }
+    } else if (kt.car) { kt.car = { ...kt.car, vx: kt.car.vx * 0.9, vy: kt.car.vy * 0.9 }; }
+    me_ = { x: kt.car.x, y: kt.car.y, a: kt.car.a, off: kt.off };
+  } else {
+    const P = kPose(row, dt); me_ = { x: P.x, y: P.y, a: P.a, off: !!row[KI.off] };
   }
-  // 그리기: 잔디 줄무늬 → 길 → 연석 → 가운데 점선 → 결승선 → 다른 팀 카트 → 내 카트
-  const yMe = 0.76, at = y => dMe + (yMe * H - y) / H, step = Math.max(4, Math.round(H / 120));
-  g.drawImage(kGrass(W, H), 0, 0);
-  g.fillStyle = '#ffffff10';
-  for (let k = Math.floor(at(H) / 0.25); k <= at(0) / 0.25 + 1; k++) if (k % 2 === 0) { const y0 = yMe * H - (k * 0.25 - dMe) * H; g.fillRect(0, y0 - 0.25 * H, W, 0.25 * H); }
-  const ys = []; for (let y = -step; y <= H + step; y += step) ys.push(y);
-  g.beginPath(); ys.forEach((y, i) => { const d = at(y), x = (R.c(d) - R.w(d) / 2) * W; i ? g.lineTo(x, y) : g.moveTo(x, y); });
-  for (let i = ys.length - 1; i >= 0; i--) { const d = at(ys[i]); g.lineTo((R.c(d) + R.w(d) / 2) * W, ys[i]); }
-  g.closePath(); g.fillStyle = '#4a4a55'; g.fill();
-  g.lineWidth = Math.max(4, 7 * dpr);                   // 빨강·하양 연석
-  for (const side of [-1, 1]) for (let k = 0; k < 2; k++) {
-    g.strokeStyle = k ? '#e63946' : '#ffffff'; g.setLineDash([0.06 * H, 0.06 * H]); g.lineDashOffset = -((dMe * H) % (0.12 * H)) + k * 0.06 * H;
-    g.beginPath(); ys.forEach((y, i) => { const d = at(y), x = (R.c(d) + side * R.w(d) / 2) * W; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
-  }
-  g.setLineDash([0.05 * H, 0.07 * H]); g.lineDashOffset = -((dMe * H) % (0.12 * H)); g.strokeStyle = '#ffffff55'; g.lineWidth = Math.max(2, 3 * dpr);
-  g.beginPath(); ys.forEach((y, i) => { const x = R.c(at(y)) * W; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); g.setLineDash([]);
-  const yFin = yMe * H - (R.L - dMe) * H;                // 결승선 (체크무늬)
-  if (yFin > -40 && yFin < H + 40) {
-    const x0 = (R.c(R.L) - R.w(R.L) / 2) * W, x1 = (R.c(R.L) + R.w(R.L) / 2) * W, sq = (x1 - x0) / 10;
-    for (let k = 0; k < 10; k++) for (let j = 0; j < 2; j++) { g.fillStyle = (k + j) % 2 ? '#111' : '#fff'; g.fillRect(x0 + k * sq, yFin - sq * (j + 1), sq, sq); }
-  }
-  const s = Math.min(W * 0.11, H * 0.12);
-  for (const r of K.info.t) {                            // 다른 팀 카트 (반투명)
+  // 카메라: 내 차가 화면 아래쪽, 가는 방향을 더 많이 보이게 (북쪽이 위 · 지도처럼)
+  const viewW = 62, sc = W / viewW, look = 14;
+  const cx = me_.x + Math.cos(me_.a) * look, cy = me_.y + Math.sin(me_.a) * look;
+  g.save(); g.translate(W / 2, H * 0.5); g.scale(sc, sc); g.translate(-cx, -cy);
+  const vh = H / sc, view = [cx - viewW, cy - vh, cx + viewW, cy + vh];
+  KART.drawTrack(g, T, sc, view);
+  const now = serverNow(), teams = st.teams || [];
+  for (const r of K.info.t) {                           // 다른 팀 차
     if (r[0] === row[0]) continue;
-    const y = yMe * H - (r[1] - dMe) * H; if (y < -s || y > H + s) continue;
-    const T = (st.teams || [])[r[0]]; kCar(g, r[2] * W, y, s * 0.92, T ? T.c : '#888', r[5] > serverNow(), !!r[7], true);
+    const P = kPose(r, dt), col = teams[r[0]] ? teams[r[0]].c : '#888';
+    KART.drawCar(g, P.x, P.y, P.a, col, { boost: r[KI.bu] > now, off: !!r[KI.off] });
   }
-  const myT = (st.teams || [])[row[0]];
-  kCar(g, xMe * W, yMe * H, s, myT ? myT.c : (me.hex || '#4cc9f0'), boost, off, false);
-  if (boost) { g.strokeStyle = '#ffffff55'; g.lineWidth = 2 * dpr; for (let k = 0; k < 6; k++) { const x = Math.random() * W, y = Math.random() * H; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + H * 0.12); g.stroke(); } }
-  $('#kProg').style.width = Math.min(100, dMe / R.L * 100) + '%';
-  const fin = row[6] != null || (drv && kt.d >= R.L);
-  const msg = !playing('kart') ? '' : serverNow() < st.startAt ? '준비…' : fin ? `🏁 도착!` : boost ? '🚀 부스터!' : off ? '💨 길 밖! 느려져요' : timeLeft() <= 0 ? '⏱ 끝!' : '';
+  const myCol = teams[row[0]] ? teams[row[0]].c : (me.hex || '#4cc9f0');
+  KART.drawCar(g, me_.x, me_.y, me_.a, myCol, { boost, off: me_.off });
+  g.restore();
+  // 작은 지도 (오른쪽 위)
+  const m = kMini(T, Math.round(W * (drv ? 0.3 : 0.24)));
+  const mx = W - m.c.width - 10 * dpr, my = 52 * dpr + (drv ? 30 * dpr : 0);
+  g.drawImage(m.c, mx, my);
+  for (const r of K.info.t) {
+    const P = r[0] === row[0] ? me_ : (kt.poses[r[0]] || { x: r[KI.x], y: r[KI.y] });
+    g.fillStyle = teams[r[0]] ? teams[r[0]].c : '#888'; g.strokeStyle = '#fff'; g.lineWidth = 1.5 * dpr;
+    g.beginPath(); g.arc(mx + (P.x - m.x0) * m.sc, my + (P.y - m.y0) * m.sc, (r[0] === row[0] ? 5 : 3.5) * dpr, 0, 7); g.fill(); g.stroke();
+  }
+  $('#kProg').style.width = Math.min(100, Math.max(0, (drv ? kt.d : row[KI.d]) / (T.L * K.laps) * 100)) + '%';
+  const fin = row[KI.fin] != null || (drv && kt.d >= T.L * K.laps);
+  const lapNow = Math.floor(Math.max(0, drv ? kt.d : row[KI.d]) / T.L);
+  if (drv && lapNow !== kt.lastLap) { if (kt.lastLap != null && lapNow > kt.lastLap && lapNow < K.laps) { kt.lapFlash = performance.now(); vibrate(60); } kt.lastLap = lapNow; }
+  const msg = !playing('kart') ? '' : serverNow() < st.startAt ? '준비…' : fin ? '🏁 도착!' : (kt.lapFlash && performance.now() - kt.lapFlash < 1500) ? '🔁 마지막 바퀴!' : boost ? '🚀 부스터!' : me_.off ? '💨 길 밖! 느려져요' : timeLeft() <= 0 ? '⏱ 끝!' : '';
   if ($('#kMsg').innerHTML !== msg) $('#kMsg').innerHTML = msg;
 }
-// 운전: ◀ ▶ 누르고 있는 동안 그쪽으로 (손을 떼면 똑바로)
+// 운전: ◀ ▶ 누르고 있는 동안 핸들을 그쪽으로 (손을 떼면 핸들이 가운데로)
 ['#kL', '#kR'].forEach(sel => {
   const b = $(sel), dir = +b.dataset.s;
-  const on = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} kt.steer = dir; b.classList.add('on'); vibrate(8); };
-  const offF = e => { if (kt.steer === dir) kt.steer = 0; b.classList.remove('on'); };
+  const on = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} kt.want = dir; b.classList.add('on'); vibrate(8); };
+  const offF = () => { if (kt.want === dir) kt.want = 0; b.classList.remove('on'); };
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', offF); b.addEventListener('pointercancel', offF); b.addEventListener('lostpointercapture', offF);
 });
 $('#kBoost').addEventListener('pointerdown', async e => {
   e.preventDefault();
-  const row = kRow(); if (!row || row[8] !== me.id || !playing('kart') || serverNow() < st.startAt) return;
-  if (row[4] <= 0 || kBoosting(row)) { vibrate(30); return; }
-  kt.boostLocal = serverNow() + st.kart.boostMs; row[4]--; kartHud(); vibrate([40, 30, 80]); SND.fx.jump && SND.fx.jump();   // 바로 슝 (서버 확인은 뒤에)
+  const row = kRow(); if (!row || row[KI.drv] !== me.id || !playing('kart') || serverNow() < st.startAt) return;
+  if (row[KI.ch] <= 0 || kBoosting(row)) { vibrate(30); return; }
+  kt.boostLocal = serverNow() + st.kart.boostMs; row[KI.ch]--; kartHud(); vibrate([40, 30, 80]); SND.fx.jump && SND.fx.jump();   // 바로 슝 (서버 확인은 뒤에)
   try { const r = await post('/api/input', { r:code, pid:me.id, kind:'kboost' }, 5000);
-    if (r && r.kart) { kt.boostLocal = r.kart.boostUntil; row[4] = r.kart.charges; row[5] = r.kart.boostUntil; kartHud(); } } catch (_) {}
+    if (r && r.kart) { kt.boostLocal = r.kart.boostUntil; row[KI.ch] = r.kart.charges; row[KI.bu] = r.kart.boostUntil; kartHud(); } } catch (_) {}
 });
 // 팀원: 연타해서 부스터 충전
 $('#kTapZ').addEventListener('pointerdown', e => {
   e.preventDefault();
-  const row = kRow(); if (!row || row[8] === me.id || !playing('kart') || serverNow() < st.startAt || row[6] != null) return;
+  const row = kRow(); if (!row || row[KI.drv] === me.id || !playing('kart') || serverNow() < st.startAt || row[KI.fin] != null) return;
   const now = performance.now(); if (now - (kt.lastTap || 0) < 60) return; kt.lastTap = now;
   kt.taps++; vibrate(8); SND.fx.step && SND.fx.step(0.3);
   const z = $('#kTapZ'); z.classList.add('hit'); setTimeout(() => z.classList.remove('hit'), 70);
@@ -2802,12 +2811,12 @@ async function flush() {
   }
   if (!sending && me && playing('kart')) {                                    // 카트: 운전수는 위치, 팀원은 연타 횟수
     const row = kRow();
-    if (row && row[8] === me.id && (Math.abs(kt.d - kt.sentD) > 0.01 || performance.now() - kt.sentAt > 900)) {
-      const b = { r:code, pid:me.id, kind:'kpos', d: Math.round(kt.d * 1000) / 1000, x: Math.round(kt.x * 1000) / 1000, off: kt.off ? 1 : 0 }; sending = true;
-      try { await post('/api/input', b, 5000); kt.sentD = b.d; kt.sentAt = performance.now(); } catch (_) {}
+    if (row && row[KI.drv] === me.id && kt.car && (Math.abs(kt.d - kt.sentD) > 0.3 || performance.now() - kt.sentAt > 700)) {
+      const b = { r:code, pid:me.id, kind:'kpos', d: Math.round(Math.max(0, kt.d) * 10) / 10, x: Math.round(kt.car.x * 100) / 100, y: Math.round(kt.car.y * 100) / 100, a: Math.round(kt.car.a * 1000) / 1000, off: kt.off ? 1 : 0 }; sending = true;
+      try { await post('/api/input', b, 5000); kt.sentD = kt.d; kt.sentAt = performance.now(); } catch (_) {}
       sending = false; return;
     }
-    if (row && row[8] !== me.id && kt.taps > kt.tapSent) {
+    if (row && row[KI.drv] !== me.id && kt.taps > kt.tapSent) {
       const c = kt.taps; sending = true;
       try { await post('/api/input', { r:code, pid:me.id, kind:'ktap', c }, 5000); kt.tapSent = c; } catch (_) {}
       sending = false; return;
