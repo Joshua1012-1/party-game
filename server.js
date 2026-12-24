@@ -26,7 +26,7 @@ const GRACE_MS = 1500;       // 시간 종료 후, 데이터 지연으로 늦게
 //  nunchi  : 눈치 게임 — 번호를 혼자 외치면 성공, 동시에 외치면 탈락
 const GAMES = {
   shake:    { name: '흔들기 대결',     type: 'count', duration: 20000, maxPerSec: 12, unit: '회' },
-  tap:      { name: '연타 달리기',     type: 'race', duration: 30000, maxPerSec: 30, goal: 150 },
+  tap:      { name: '클릭클릭',     type: 'race', duration: 30000, maxPerSec: 30, goal: 150 },
   reaction: { name: '순발력 테스트',   type: 'reaction' },
   rub:      { name: '문질문질',        type: 'count', duration: 15000, maxPerSec: 20, unit: '회' },
   color:    { name: '색깔 맞추기',     type: 'count', duration: 30000, maxPerSec: 4, unit: '개 정답' },
@@ -120,6 +120,14 @@ function flushMsFor(room) {
   return n <= 30 ? 200 : n <= 60 ? 300 : n <= 80 ? 450 : 600;
 }
 // 팀장: 그 팀에 가장 먼저 들어온 사람
+// 팀장 바꾸기 (대기실에서 서로 동의): 팀장이 넘겨주거나(offer) 팀원이 부탁하면(ask) → 받는 사람이 '수락'해야 바뀌어요
+function leaderOffer(room, i) {
+  const o = room.leaderOffers && room.leaderOffers[i]; if (!o) return null;
+  const a = room.players.get(o.from), b = room.players.get(o.to), lead = teamLeader(room, i);
+  const ok = a && b && a.team === i && b.team === i && lead && (o.ask ? lead.id === o.to : lead.id === o.from) && Date.now() - o.at < 120000;
+  if (!ok) { delete room.leaderOffers[i]; return null; }
+  return o;
+}
 function teamLeader(room, i) {
   let best = null;
   for (const p of room.players.values()) if (p.team === i && (!best || (p.teamAt || 0) < (best.teamAt || 0))) best = p;
@@ -130,8 +138,12 @@ function teamsInfo(room) {
   if (room.mode !== 'team') return null;
   return TEAMS.slice(0, room.teamCount).map((t, i) => {
     const lead = teamLeader(room, i);
-    return { ...t, n: teamName(room, i), i, count: [...room.players.values()].filter(p => p.team === i).length,
-      leader: lead ? lead.id : null, leaderName: lead ? lead.name : null };
+    const mem = [...room.players.values()].filter(p => p.team === i);
+    const o = leaderOffer(room, i);
+    return { ...t, n: teamName(room, i), i, count: mem.length,
+      leader: lead ? lead.id : null, leaderName: lead ? lead.name : null,
+      mem: room.state === 'lobby' ? mem.map(p => [p.id, p.name]) : undefined,
+      offer: o ? { from: o.from, to: o.to, ask: o.ask } : null };
   });
 }
 // ---------------- 2인3각: 2명씩 짝 (들어온 순서) · 홀수면 마지막 사람은 첫 사람과 한 번 더 · 혼자면 두 버튼 다 ----------------
@@ -360,7 +372,8 @@ function pkResults(room, g) {
   const pval = p => -((p.pkG || 0) * 2 + (p.pkS || 0) * 2) + (p.pkK || 0) * 0.01;
   const plabel = p => `⚽ ${p.pkG || 0}/${p.pkK || 0}골${p.pkF ? ` · 🧤 ${p.pkS || 0}/${p.pkF}선방` : ''}`;
   const sorted = [...room.players.values()].filter(p => p.inGame).sort((a, b) => (trank.get(a.team) ?? 99) - (trank.get(b.team) ?? 99) || pval(a) - pval(b));
-  room.results = withRanks(sorted, p => (trank.get(p.team) ?? 99) * 1e6 + pval(p)).map(({ x: p, rank }) => ({ id: p.id, name: p.name, ...look(p), rank, score: p.score || 0, label: plabel(p) }));
+  // 개인 결과 = 우리 팀 성적 (같은 팀은 같은 순위 · 같은 점수)
+  room.results = withRanks(sorted, p => trank.get(p.team) ?? 99).map(({ x: p, rank }) => ({ id: p.id, name: p.name, ...look(p), rank, score: p.score || 0, label: tlabel(p.team), mine: plabel(p) }));
   room.teamResults = ranked.map(({ x: i, rank }) => {
     const mem = sorted.filter(p => p.team === i), best = [...mem].sort((a, b) => pval(a) - pval(b))[0];
     return { i, n: teamName(room, i), c: TEAMS[i].c, e: TEAMS[i].e, avg: val(i), label: tlabel(i), members: mem.length, rank,
@@ -786,7 +799,12 @@ function rankKey(g, p) {
   return 0;
 }
 // 같은 순위로 칠 기록 (잡아잡아: 잡은 횟수가 같으면 공동 순위 · 같은 점수)
-function tieKey(g, p) { return g.type === 'catch' ? -p.score : rankKey(g, p); }
+// 화면에 보이는 기록이 같으면 같은 순위 · 같은 점수 (예: 둘 다 '12.3초'면 0.01초 차이가 나도 공동)
+function tieKey(g, p) {
+  if (g.type === 'catch') return -p.score;
+  if (g.type === 'nunchi' || g.type === 'balloon') return rankKey(g, p);
+  return label(g, p);
+}
 // 결과 표시 문구
 function label(g, p) {
   switch (g.type) {
@@ -889,7 +907,7 @@ function endGame(room) {
       return { i, n: teamName(room, i), c: t.c, e: t.e, avg: Math.round(avg * 1000) / 1000, label: teamLabel(g, avg), members: members.length,
         mvp: { name: best.name, animal: best.animal, hex: best.hex, label: label(g, best) } };
     }).filter(Boolean).sort((a, b) => lowerBetter(g) ? a.avg - b.avg : b.avg - a.avg);
-    room.teamResults = withRanks(teams, t => t.avg).map(({ x, rank }) => ({ ...x, rank }));
+    room.teamResults = withRanks(teams, t => t.label).map(({ x, rank }) => ({ ...x, rank }));   // 보이는 기록이 같으면 공동
   }
   if (room.tour) addTourPoints(room, sorted);
   toHost(room, 'scores', scoreList(room));
@@ -1638,6 +1656,36 @@ const server = http.createServer(async (req, res) => {
       if (want.length !== cur.length || !want.every(id => cur.includes(id))) return json(res, 400, { error: '팀원이 바뀌었어요. 다시 시도해 주세요.' });
       room.relayOrders = room.relayOrders || {}; room.relayOrders[pl.team] = want;
       toAll(room, 'state', stateMsg(room));
+      return json(res, 200, { ok: true });
+    }
+    if (p === '/api/leader') {            // 팀장 바꾸기: offer(팀장 → 팀원) · ask(팀원 → 팀장) · accept · decline · cancel
+      const b = await readBody(req), room = rooms.get(String(b.r)), pl = room && room.players.get(b.pid);
+      if (!pl || room.mode !== 'team' || pl.team == null) return json(res, 404, { error: '팀을 찾을 수 없어요.' });
+      if (room.state !== 'lobby') return json(res, 409, { error: '대기실에서만 팀장을 바꿀 수 있어요.' });
+      const i = pl.team, lead = teamLeader(room, i), cur = leaderOffer(room, i);
+      room.leaderOffers = room.leaderOffers || {};
+      const act = String(b.act || '');
+      if (act === 'offer' || act === 'ask') {
+        if (act === 'offer') {
+          if (!lead || lead.id !== pl.id) return json(res, 403, { error: '팀장만 넘겨줄 수 있어요.' });
+          const to = room.players.get(String(b.to));
+          if (!to || to.team !== i || to.id === pl.id) return json(res, 400, { error: '우리 팀원을 골라 주세요.' });
+          room.leaderOffers[i] = { from: pl.id, to: to.id, ask: false, at: Date.now() };
+        } else {
+          if (!lead || lead.id === pl.id) return json(res, 400, { error: '이미 팀장이에요.' });
+          room.leaderOffers[i] = { from: pl.id, to: lead.id, ask: true, at: Date.now() };
+        }
+      } else if (act === 'accept') {
+        if (!cur || cur.to !== pl.id) return json(res, 409, { error: '부탁이 없어졌어요.' });
+        const nl = room.players.get(cur.ask ? cur.from : cur.to);
+        const minAt = Math.min(...[...room.players.values()].filter(p => p.team === i).map(p => p.teamAt || 0));
+        nl.teamAt = minAt - 1;                // 들어온 순서가 가장 빠른 사람이 팀장 → 맨 앞으로
+        delete room.leaderOffers[i];
+      } else if (act === 'decline' || act === 'cancel') {
+        if (cur && (cur.to === pl.id || cur.from === pl.id)) delete room.leaderOffers[i];
+      } else return json(res, 400, { error: '알 수 없는 요청이에요.' });
+      toAll(room, 'state', stateMsg(room));
+      toHost(room, 'players', playerList(room));
       return json(res, 200, { ok: true });
     }
     if (p === '/api/teamname') {          // 팀 이름 바꾸기 (팀장만, 대기실에서)
