@@ -1450,7 +1450,7 @@ function isHostAuthed(req) {
   // 내 컴퓨터에서 직접 켠 서버(localhost)는 비밀번호 없이 (테스트·연습용). 인터넷(Render)으로 들어오면 항상 비밀번호
   const a = req.socket.remoteAddress || '', local = /^(::1|127\.|::ffff:127\.)/.test(a) && !req.headers['x-forwarded-for'];
   if (local && !process.env.FORCE_HOST_PW) return true;
-  const t = cookieOf(req, 'pg_host');
+  const t = String(req.headers['x-host-auth'] || cookieOf(req, 'pg_host'));
   return t.length === HOST_TOKEN.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(HOST_TOKEN));
 }
 const loginTries = new Map();             // 비밀번호를 마구 넣어보는 것 막기 (1분에 10번)
@@ -1472,9 +1472,17 @@ const j=await r.json().catch(()=>({}));if(r.ok)location.replace('/');else{err.te
 catch(_){err.textContent='인터넷 연결을 확인해 주세요';}};</script></body></html>`;
 
 function serveStatic(req, res, pathname) {
-  if ((pathname === '/' || pathname === '/host.html') && !isHostAuthed(req)) {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-    return res.end(LOGIN_HTML);
+  if (pathname === '/' || pathname === '/host.html') {
+    if (!isHostAuthed(req)) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(LOGIN_HTML);
+    }
+    // 들어갈 때마다 비밀번호: 로그인 표시는 이번 한 번만 쓰고 바로 지워요 (새로고침·다시 접속하면 또 비밀번호)
+    return fs.readFile(path.join(PUBLIC_DIR, 'host.html'), 'utf8', (err, html) => {
+      if (err) { res.writeHead(500); return res.end(); }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Set-Cookie': 'pg_host=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax' });
+      res.end(html.replace('<head>', `<head><script>window.HOST_AUTH = ${JSON.stringify(HOST_TOKEN)};</script>`));
+    });
   }
   if (pathname === '/') pathname = '/host.html';
   if (pathname === '/p' || pathname === '/p/') pathname = '/play.html';
@@ -1611,7 +1619,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { ok: true, serverNow: Date.now() });
     }
 
-    if (p === '/api/login') {             // 진행자 비밀번호 확인 → 1년 동안 기억 (쿠키)
+    if (p === '/api/login') {             // 진행자 비밀번호 확인 → 진행자 화면을 한 번 열 수 있어요 (기억하지 않아요)
       const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), now = Date.now();
       const tr = (loginTries.get(ip) || []).filter(t => now - t < 60000);
       if (tr.length >= 10) return json(res, 429, { error: '너무 많이 틀렸어요. 1분 뒤에 다시 해 주세요.' });
@@ -1619,7 +1627,7 @@ const server = http.createServer(async (req, res) => {
       const h = crypto.createHash('sha256').update(PW_SALT + String(b.pw || '')).digest('hex');
       if (h !== PW_HASH) { tr.push(now); loginTries.set(ip, tr); return json(res, 403, { error: '비밀번호가 달라요' }); }
       const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': `pg_host=${HOST_TOKEN}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}` });
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': `pg_host=${HOST_TOKEN}; Path=/; Max-Age=60; HttpOnly; SameSite=Lax${secure}` });
       return res.end(JSON.stringify({ ok: true }));
     }
     if (p === '/api/room') {
