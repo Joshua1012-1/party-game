@@ -250,7 +250,17 @@ function relayTick(room) {
 }
 // ---------------- 승부차기: 짝수 팀 → 토너먼트, 홀수 팀 → 모두 컴퓨터와 · 번갈아 5번씩 (같으면 한 번씩 더) ----------------
 const CPU = -1;
-if (process.env.PK_FAST) Object.assign(GAMES.pk, { aimMs: 2500, showMs: 3200 });   // 테스트용으로만 빠르게
+// 승부차기 확률 (키퍼가 같은 곳을 골랐을 때 / 다른 곳을 골랐을 때) — 폰 화면에도 같은 표를 보여줘요
+//  1·3번(위 구석): 맞힘 → 골 52.5% · 선방 22.5% · 빗나감 25%  /  틀림 → 골 75% · 빗나감 25%
+//  2·4·6번:        맞힘 → 골 5% · 선방 80% · 빗나감 15%      /  틀림 → 골 85% · 빗나감 15%
+//  5번(아래 가운데): 맞힘 → 선방 100%                        /  틀림 → 골 100%
+const PK_ODDS = { corner: { hit: [0.525, 0.225, 0.25], miss: [0.75, 0, 0.25] }, side: { hit: [0.05, 0.8, 0.15], miss: [0.85, 0, 0.15] }, low: { hit: [0, 1, 0], miss: [1, 0, 0] } };
+const pkKind = z => z === 1 || z === 3 ? 'corner' : z === 5 ? 'low' : 'side';
+function pkRoll(kz, gz) {
+  const [pg, ps] = PK_ODDS[pkKind(kz)][kz === gz ? 'hit' : 'miss'], r = Math.random();
+  return r < pg ? 'goal' : r < pg + ps ? 'save' : 'miss';
+}
+if (process.env.PK_FAST) Object.assign(GAMES.pk, { aimMs: 6000, showMs: 3200 });   // 테스트용으로만 빠르게
 function pkMembers(room, i) { return [...room.players.values()].filter(p => p.team === i && isActive(p)).sort((a, b) => (a.teamAt || 0) - (b.teamAt || 0)); }
 function pkOrder(room, i) {               // 팀장이 정한 차는 순서 + 새로 온 사람은 뒤에
   const mem = pkMembers(room, i), ids = new Set(mem.map(p => p.id));
@@ -311,7 +321,7 @@ function pkInfo(room) {
     const k = m.kick, show = k && k.phase === 'show';
     return { id: m.id, r: m.round, a: m.a, b: m.b, sa: m.sa, sb: m.sb, ha: m.ha, hb: m.hb, done: m.done, win: m.win, coin: m.coin,
       k: k ? { side: k.side, kicker: k.kicker, keeper: k.keeper, phase: k.phase, until: k.until, at: k.at, kc: k.kz != null, gc: k.gz != null,
-        kz: show ? k.kz : null, gz: show ? k.gz : null, goal: show ? k.goal : null } : null };
+        kz: show ? k.kz : null, gz: show ? k.gz : null, goal: show ? k.goal : null, res: show ? k.res : null } : null };
   }) };
 }
 function pkSend(room) { room.pk.dirty = false; room.pk.sentAt = Date.now(); toAll(room, 'pk', pkInfo(room)); }
@@ -332,12 +342,12 @@ function pkTick(room) {
       if ((k.kz != null && k.gz != null) || now >= k.until) {
         if (k.kz == null) k.kz = 1 + Math.floor(Math.random() * 6);
         if (k.gz == null) k.gz = 1 + Math.floor(Math.random() * 6);
-        k.phase = 'show'; k.at = now; k.until = now + g.showMs; k.goal = k.kz !== k.gz;
+        k.phase = 'show'; k.at = now; k.until = now + g.showMs; k.res = pkRoll(k.kz, k.gz); k.goal = k.res === 'goal';
         if (k.goal) m['s' + k.side]++;
         m['h' + k.side].push(k.goal ? 1 : 0);
         const kp = room.players.get(k.kicker), gp = room.players.get(k.keeper);   // 개인 기록
         if (kp) { kp.pkK = (kp.pkK || 0) + 1; if (k.goal) { kp.pkG = (kp.pkG || 0) + 1; kp.score = (kp.score || 0) + 1; } }
-        if (gp) { gp.pkF = (gp.pkF || 0) + 1; if (!k.goal) { gp.pkS = (gp.pkS || 0) + 1; gp.score = (gp.score || 0) + 1; } }
+        if (gp) { gp.pkF = (gp.pkF || 0) + 1; if (k.res === 'save') { gp.pkS = (gp.pkS || 0) + 1; gp.score = (gp.score || 0) + 1; } }
         P.dirty = true;
       }
     } else if (now >= k.until) {
@@ -383,7 +393,7 @@ function pkResults(room, g) {
   const ranked = withRanks([...teams].sort((a, b) => val(a) - val(b)), val);
   const trank = new Map(ranked.map(({ x, rank }) => [x, rank]));
   const pval = p => -((p.pkG || 0) * 2 + (p.pkS || 0) * 2) + (p.pkK || 0) * 0.01;
-  const plabel = p => `⚽ ${p.pkG || 0}/${p.pkK || 0}골${p.pkF ? ` · 🧤 ${p.pkS || 0}/${p.pkF}선방` : ''}`;
+  const plabel = p => `⚽ ${p.pkG || 0}/${p.pkK || 0}골${p.pkF ? ` · 🧤 ${p.pkS || 0}/${p.pkF}선방` : ''}`;   // 빗나간 공은 선방에 안 들어가요
   const sorted = [...room.players.values()].filter(p => p.inGame).sort((a, b) => (trank.get(a.team) ?? 99) - (trank.get(b.team) ?? 99) || pval(a) - pval(b));
   // 개인 결과 = 우리 팀 성적 (같은 팀은 같은 순위 · 같은 점수)
   room.results = withRanks(sorted, p => trank.get(p.team) ?? 99).map(({ x: p, rank }) => ({ id: p.id, name: p.name, ...look(p), rank, score: p.score || 0, label: tlabel(p.team), mine: plabel(p) }));
@@ -579,7 +589,7 @@ function stateMsg(room) {
     startAt: room.startAt, endAt: room.endAt, go: !!room.goAt, serverNow: Date.now(), finalAt: room.state === 'final' ? room.finalAt : null,
     results: room.results, teamResults: room.teamResults,
     flushMs: flushMsFor(room), tour: tourInfo(room), mode: room.mode, teams: teamsInfo(room),
-    pk: room.game === 'pk' && room.mode === 'team' ? { kicks: GAMES.pk.kicks, aimMs: GAMES.pk.aimMs, showMs: GAMES.pk.showMs, roster: pkRoster(room), info: room.pk ? pkInfo(room) : null } : null,
+    pk: room.game === 'pk' && room.mode === 'team' ? { odds: PK_ODDS, kicks: GAMES.pk.kicks, aimMs: GAMES.pk.aimMs, showMs: GAMES.pk.showMs, roster: pkRoster(room), info: room.pk ? pkInfo(room) : null } : null,
     kart: room.game === 'kart' && room.mode === 'team' ? { layout: kartLayout(room), laps: KART.LAPS, boostMs: GAMES.kart.boostMs, maxCharge: GAMES.kart.maxCharge,
       roster: kartRoster(room), grid: room.kart ? room.kart.grid : null, info: room.kart ? kartInfo(room) : null } : null,
     jr: room.game === 'jump' && room.jr ? { t: room.jr.teams.map(T => jrInfo(room, T, true)) } : null,
