@@ -627,7 +627,7 @@ let players = [], scores = {}, st = { state:'lobby' };
 let reactGo = false, lastCd = null;
 
 async function api(path, body) {
-  const r = await fetch(path, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body || {}), cache:'no-store' });
+  const r = await fetch(path, { method:'POST', headers:{'Content-Type':'application/json', 'X-Host-Auth': window.HOST_AUTH || ''}, body:JSON.stringify(body || {}), cache:'no-store' });
   if (!r.ok) { const e = new Error(await r.text()); e.status = r.status; throw e; }
   return r.json();
 }
