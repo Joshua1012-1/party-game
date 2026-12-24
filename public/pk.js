@@ -106,23 +106,29 @@
     const sw = Math.sin(p.stride) * p.run;                  // 달리기: 한 발이 뒤로 들리면 다른 발은 앞으로
     L = { x: -0.95 * u, y: Math.min(0, sw) * 2.4 * u - Math.max(0, sw) * 0.5 * u }; Lsole = Math.max(0, -sw);
     R = { x: 0.95 * u, y: -Math.max(0, sw) * 2.4 * u + Math.min(0, sw) * 0.5 * u }; Rsole = Math.max(0, sw);
-    if (p.back > 0 || p.hit > 0 || p.follow > 0) {
-      L = { x: p.bx - 2.6 * u, y: p.by + 0.2 * u }; Lsole = 0;     // 디딤발: 공 왼쪽 옆에 콱
-      const B = { x: 0.75 * u, y: -5.1 * u }, I = { x: p.bx - 0.9 * u, y: p.by + 0.1 * u }, F = { x: 2.3 * u, y: -5.7 * u }, S = { x: 0.95 * u, y: 0 };
-      if (p.rec > 0) { const r = p.rec * p.rec * (3 - 2 * p.rec); R = { x: F.x + (S.x - F.x) * r, y: F.y + (S.y - F.y) * r }; Rbehind = r < 0.6; Rsole = 0; }   // 다리 내려놓기
-      else if (p.follow > 0) { const f = 1 - Math.pow(1 - p.follow, 2); R = { x: I.x + (F.x - I.x) * f, y: I.y + (F.y - I.y) * f }; Rbehind = p.follow > 0.3; Rsole = 0; }   // 차고 나서 다리가 앞으로 쭉
-      else if (p.hit > 0) { const e = p.hit * p.hit; R = { x: B.x + (I.x - B.x) * e, y: B.y + (I.y - B.y) * e }; Rsole = 1 - p.hit; }                  // 휘둘러서 공에 임팩트
-      else { const e = 1 - Math.pow(1 - p.back, 2); R = { x: 0.95 * u + (B.x - 0.95 * u) * e, y: (B.y) * e }; Rsole = e; }                          // 무릎 굽혀 뒤로 젖히기
-    }
-    const kickPose = p.back > 0 || p.hit > 0 || p.follow > 0;
+    const K = p.kick, kickPose = !!K;
+    // 차는 다리: 엉덩이 → 무릎 → 발을 키프레임대로 (무릎 위치까지 정해서 진짜처럼 굽혀요)
+    const kLeg = () => {
+      const hx = 0.85 * u, hy = hipY, kx = K.rk[0] * u, ky = K.rk[1] * u, fx = K.rf[0] * u, fy = K.rf[1] * u;
+      g.lineCap = 'round';
+      g.strokeStyle = '#f1c7a1'; g.lineWidth = 1.3 * u; g.beginPath(); g.moveTo(hx, hy); g.lineTo(kx, ky); g.stroke();
+      g.strokeStyle = sock; g.lineWidth = 1.15 * u; g.beginPath(); g.moveTo(kx, ky); g.lineTo(fx, fy); g.stroke();
+      g.strokeStyle = '#ffffff'; g.lineWidth = 0.35 * u; const mx = kx + (fx - kx) * 0.3, my = ky + (fy - ky) * 0.3;
+      g.beginPath(); g.moveTo(mx - 0.55 * u, my); g.lineTo(mx + 0.55 * u, my); g.stroke();
+      const ang = Math.atan2(fy - ky, fx - kx);
+      g.save(); g.translate(fx, fy); g.rotate(ang - Math.PI / 2);
+      g.fillStyle = '#151515'; g.beginPath(); g.ellipse(0, 0.25 * u, 0.75 * u, (0.5 + 0.45 * K.sole) * u, 0, 0, 7); g.fill();
+      if (K.sole > 0.35) { g.fillStyle = '#9a9a9a'; for (const [sx, sy] of [[-0.28, -0.05], [0.28, -0.05], [-0.28, 0.55], [0.28, 0.55]]) { g.beginPath(); g.arc(sx * u, sy * u, 0.12 * u, 0, 7); g.fill(); } }
+      g.restore();
+    };
     if (kickPose) {
-      const drawR = () => leg(g, u, 0.85 * u, hipY, R.x, R.y, Rbehind ? -0.6 : 1, Rsole, sock);
-      if (Rbehind) drawR();                                 // 앞으로 찬 다리는 몸 뒤쪽(멀리)에 있어요
-      leg(g, u, -0.85 * u, hipY, L.x, L.y, -1, Lsole, sock);
-      if (!Rbehind) drawR();
+      if (K.behind) kLeg();                                 // 앞으로 차올린 다리는 몸 너머(멀리)에 있어요
+      leg(g, u, -0.85 * u, hipY, K.lf[0] * u, K.lf[1] * u, -1, 0, sock);   // 디딤발
+      if (!K.behind && K.sole <= 0.5) kLeg();
     } else { runLeg(g, u, -0.7 * u, hipY, p.stride + Math.PI, -1, p.run, sock, false); runLeg(g, u, 0.7 * u, hipY, p.stride, 1, p.run, sock, false); }
     g.fillStyle = '#1d1d2b'; g.beginPath(); g.roundRect(-1.75 * u, -5.2 * u, 3.5 * u, 1.75 * u, 0.45 * u); g.fill();   // 바지
     if (!kickPose) { runLeg(g, u, -0.7 * u, hipY, p.stride + Math.PI, -1, p.run, sock, true); runLeg(g, u, 0.7 * u, hipY, p.stride, 1, p.run, sock, true); }
+    else if (!K.behind && K.sole > 0.5) kLeg();             // 뒤로 젖힌 발(밑창이 보임)은 바지 위에
     // 달릴 때 팔: 팔꿈치를 굽혀서 다리와 반대로 흔들어요. 앞으로 간 손은 몸 앞(안 보여요), 뒤로 온 팔은 팔꿈치가 들려 보여요
     const runArm = (sx, front) => {
       const v = (sx > 0 ? 1 : -1) * Math.sin(p.stride) * p.run, sxp = sx * 1.6 * u, syp = -7.7 * u;
@@ -137,11 +143,11 @@
     g.fillStyle = shirt; g.beginPath(); g.roundRect(-1.9 * u, -8.3 * u, 3.8 * u, 3.4 * u, 0.9 * u); g.fill();           // 유니폼
     g.fillStyle = '#00000022'; g.fillRect(-1.9 * u, -5.4 * u, 3.8 * u, 0.5 * u);
     // 팔: 달릴 땐 다리와 반대로 흔들고, 찰 땐 왼팔을 옆으로 쫙 펴서 균형
-    const kicking = p.back > 0 || p.hit > 0 || p.follow > 0, kb = Math.max(p.back, p.hit > 0 ? 1 : 0, p.follow > 0 ? 1 - p.follow * 0.3 - (p.rec || 0) * 0.6 : 0);
+    const kicking = kickPose, kb = kickPose ? K.arm : 0;
     if (!kicking) { runArm(-1, false); runArm(1, false); }
     else for (const sx of [-1, 1]) {
       let a = 0.25, bendA = 0.5;
-      if (kicking) { a = sx < 0 ? 0.25 + kb * 1.5 : 0.25 - kb * 0.2; bendA = sx < 0 ? 0.25 : 0.7; }
+      if (kicking) { a = sx < 0 ? 0.25 + kb * 1.2 : 0.25 - kb * 0.15; bendA = sx < 0 ? 0.35 + kb * 0.15 : 0.7; }
       const sxp = sx * 1.65 * u, syp = -7.7 * u, L1 = 1.7 * u, L2 = 1.6 * u;
       const ex = sxp + sx * Math.sin(a) * L1, ey = syp + Math.cos(a) * L1;
       const a2 = a + (sx < 0 ? -bendA : bendA) * -sx * 1, hx2 = ex + sx * Math.sin(a + bendA) * L2, hy2 = ey + Math.cos(a + bendA) * L2;
@@ -246,22 +252,34 @@
     if (by > gl - 2 || !(t >= HIT)) { g.fillStyle = '#0004'; g.beginPath(); g.ellipse(bx, Math.max(by, gl) + br * 0.9, br * 1.1, br * 0.3, 0, 0, 7); g.fill(); }
     ball(g, bx, by, br, spin);
     // 키커: 왼쪽 뒤에서 공을 향해 달려와서 → 디딤발 → 뒤로 젖혔다가 → 휘둘러 차고 → 다리가 앞으로 쭉
-    const hEnd = H * 0.36, uE = hEnd / 10, end = { x: bx0 - 2.9 * uE, y: by0 + 2.7 * uE };
+    const hEnd = H * 0.36, uE = hEnd / 10, end = { x: bx0 - 2.35 * uE, y: by0 + 1.3 * uE };   // 마지막엔 공 왼쪽에 서요 (디딤발이 공 옆)
     const start = { x: W * 0.12, y: H * 1.2, h: H * 0.47 };
     const tt = t < 0 ? 0 : t, rp = Math.min(1, tt / BACK), re = rp < 1 ? 1 - Math.pow(1 - rp, 1.25) : 1;   // 끝에서 살짝 느려져요
-    const kx = start.x + (end.x - start.x) * re, ky = start.y + (end.y - start.y) * re, kh = start.h + (hEnd - start.h) * re, ku = kh / 10;
-    const pose = { rec: 0, stride: re * Math.PI * 5.5, run: t < 0 ? 0 : Math.max(0, 1 - Math.max(0, tt - RUN) / (BACK - RUN)), back: 0, hit: 0, follow: 0, lean: 0,
-      bx: (bx0 - kx) , by: (by0 - ky) + ku * 0.3 };
-    if (t < 0) pose.stride = 0;
-    if (tt >= RUN && tt < HIT - 0.03) pose.back = Math.max(0.001, Math.min(1, (tt - RUN) / (HIT - 0.03 - RUN)));
-    else if (tt >= HIT - 0.03 && tt < HIT) pose.hit = Math.max(0.001, (tt - (HIT - 0.03)) / 0.03);
-    else if (tt >= HIT) { pose.follow = Math.max(0.001, Math.min(1, (tt - HIT) / 0.12)); pose.rec = Math.max(0, Math.min(1, (tt - HIT - 0.2) / 0.14)); }
-    pose.lean = tt >= RUN ? -0.12 * Math.min(1, (tt - RUN) / 0.06) * (1 - Math.max(0, Math.min(1, (tt - HIT - 0.2) / 0.15))) : 0.05 * pose.run;
+    const kx = start.x + (end.x - start.x) * re, ky = start.y + (end.y - start.y) * re, kh = start.h + (hEnd - start.h) * re;
+    const pose = { stride: t < 0 ? 0 : re * Math.PI * 5.5, run: t < 0 ? 0 : Math.max(0, 1 - Math.max(0, tt - RUN) / (BACK - RUN)), lean: 0, kick: null };
+    // 차는 동작 키프레임 (단위 u, 키커 기준): 무릎 rk · 차는 발 rf · 디딤발 lf · 밑창 보임 · 몸 기울기 · 왼팔 벌림
+    const KF = [
+      [RUN,        { rk: [0.85, -2.3], rf: [0.8, 0],     lf: [-0.8, 0],     sole: 0,   lean: 0,     arm: 0 }],      // 마지막 걸음
+      [HIT - 0.05, { rk: [1.0, -1.85], rf: [1.5, -3.9],  lf: [-0.05, -0.35], sole: 1,   lean: -0.1,  arm: 0.85 }],   // 디딤발 콱 + 무릎 굽혀 뒤로 크게 젖히기
+      [HIT,        { rk: [1.25, -2.5], rf: [1.35, -0.85], lf: [-0.05, -0.35], sole: 0, lean: -0.15, arm: 1 }],      // 채찍처럼 휘둘러 공 뒤를 팡!
+      [HIT + 0.08, { rk: [1.85, -3.3], rf: [2.6, -5.3], lf: [-0.05, -0.4], sole: 0,   lean: -0.09, arm: 0.9, behind: 1, hop: 0.35 }],   // 다리가 앞으로 쭉 올라가요
+      [HIT + 0.26, { rk: [1.1, -2.9], rf: [1.05, -1.1], lf: [-0.75, 0.15], sole: 0,   lean: -0.02, arm: 0.25 }],   // 앞에 내려놓기
+    ];
+    if (t >= 0 && tt >= RUN) {
+      let i = 0; while (i < KF.length - 2 && tt >= KF[i + 1][0]) i++;
+      const [t0, a] = KF[i], [t1, b] = KF[i + 1];
+      let q = Math.max(0, Math.min(1, (tt - t0) / (t1 - t0)));
+      q = i === 0 ? 1 - (1 - q) * (1 - q) : i === 1 ? q * q * q : q * q * (3 - 2 * q);   // 젖히기는 바로 시작, 내려찍을 땐 점점 빨라지게
+      const L = (x, y) => x + (y - x) * q, P = (x, y) => [L(x[0], y[0]), L(x[1], y[1])];
+      pose.kick = { rk: P(a.rk, b.rk), rf: P(a.rf, b.rf), lf: P(a.lf, b.lf), sole: L(a.sole, b.sole), arm: L(a.arm, b.arm),
+        behind: L(a.behind || 0, b.behind || 0) > 0.45 };
+      pose.lean = L(a.lean, b.lean); pose.hop = L(a.hop || 0, b.hop || 0);
+    } else pose.lean = 0.05 * pose.run;
     if (tt >= HIT && tt < HIT + 0.05) {                     // 임팩트 순간 "팡!"
       const q = (tt - HIT) / 0.05; g.strokeStyle = `rgba(255,255,255,${1 - q})`; g.lineWidth = Math.max(2, W * 0.006);
       for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2, r1 = br0 * (1.1 + q), r2 = br0 * (1.6 + q * 1.4); g.beginPath(); g.moveTo(bx0 + Math.cos(a) * r1, by0 + Math.sin(a) * r1); g.lineTo(bx0 + Math.cos(a) * r2, by0 + Math.sin(a) * r2); g.stroke(); }
     }
-    kickerBack(g, kx, ky, kh, s.kicker || '#e63946', s.num || '', pose);
+    kickerBack(g, kx, ky - (pose.hop || 0) * kh / 10, kh, s.kicker || '#e63946', s.num || '', pose);
     if (s.banner) {
       g.fillStyle = '#000a'; g.fillRect(0, H * 0.58, W, H * 0.14);
       g.fillStyle = s.goal ? '#ffd23f' : '#8ecae6'; g.font = `900 ${H * 0.085}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
