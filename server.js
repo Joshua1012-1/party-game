@@ -37,7 +37,7 @@ const GAMES = {
   relay:    { name: '이어달리기',      type: 'relay', duration: 0, maxPerSec: 14, leg: 150, lastLeg: 200, teamOnly: true },   // 팀전 전용: 한 명당 150번(마지막 주자 200번) 누르면 바톤터치
   bak:      { name: '박 터트리기',     type: 'bak', duration: 90000, teamOnly: true, per: 10, cool: 260 },                  // 팀전 전용: 팀원 1명당 10번 맞히면 박이 열림 (인원이 달라도 공평)
   three:    { name: '2인3각',          type: 'three', duration: 0, teamOnly: true, per: 24, win: 350, minGap: 160, stun: 700 },   // 팀전 전용: 2명씩 짝 → 왼쪽=오른발, 오른쪽=왼발 같이 눌러야 한 걸음 · 짝끼리 이어달리기
-  pk:       { name: '승부차기',        type: 'pk', duration: 1200000, teamOnly: true, kicks: 5, aimMs: 7000, showMs: 3000, maxKicks: 10 },   // 팀전 전용: 팀 수가 짝수면 토너먼트, 홀수면 모든 팀이 컴퓨터와
+  pk:       { name: '승부차기',        type: 'pk', duration: 1200000, teamOnly: true, kicks: 5, aimMs: 7000, showMs: 3900, maxKicks: 10 },   // 팀전 전용: 팀 수가 짝수면 토너먼트, 홀수면 모든 팀이 컴퓨터와
   kart:     { name: '카트 레이스',     type: 'kart', duration: 150000, teamOnly: true, per: 100, maxPerSec: 14, boostMs: 2500, maxCharge: 2 },   // 팀원들이 모두 합쳐 100번 누르면 부스터 1개   // 팀전 전용: 팀장은 운전, 팀원은 연타로 부스터 충전
   jump:     { name: '단체줄넘기',      type: 'jump', duration: 60000, teamOnly: true, enterMax: 0 },      // 팀전 전용: 모두 줄 안에서 시작 → 점프! 점점 빨라짐, 많이 넘은 팀 승리
   dash:     { name: '달려달려',        type: 'survive', duration: 60000 },                                  // 다가오는 길을 벗어나지 않고 오래 버티기
@@ -225,7 +225,7 @@ function relayTick(room) {
 }
 // ---------------- 승부차기: 짝수 팀 → 토너먼트, 홀수 팀 → 모두 컴퓨터와 · 번갈아 5번씩 (같으면 한 번씩 더) ----------------
 const CPU = -1;
-if (process.env.PK_FAST) Object.assign(GAMES.pk, { aimMs: 2500, showMs: 1200 });   // 테스트용으로만 빠르게
+if (process.env.PK_FAST) Object.assign(GAMES.pk, { aimMs: 2500, showMs: 3200 });   // 테스트용으로만 빠르게
 function pkMembers(room, i) { return [...room.players.values()].filter(p => p.team === i && isActive(p)).sort((a, b) => (a.teamAt || 0) - (b.teamAt || 0)); }
 function pkOrder(room, i) {               // 팀장이 정한 차는 순서 + 새로 온 사람은 뒤에
   const mem = pkMembers(room, i), ids = new Set(mem.map(p => p.id));
