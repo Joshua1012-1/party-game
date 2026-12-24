@@ -43,7 +43,7 @@ const GAMES = {
   dash:     { name: '달려달려',        type: 'survive', duration: 60000 },                                  // 다가오는 길을 벗어나지 않고 오래 버티기
   rps:      { name: '가위바위보',      type: 'count', duration: 30000, maxPerSec: 4, unit: '번 성공', tieMiss: true },   // 지시대로 이기기/지기 · 많이 성공한 사람 (같으면 덜 틀린 사람)
   bomb:     { name: '폭탄 해체',       type: 'bomb', duration: 60000, maxPerSec: 5 },                       // 지시한 선을 끊어 시간 벌기 · 터지면 끝 · 많이 끊은 사람
-  typing:   { name: '타자왕',          type: 'typing', duration: 120000, lines: 3 },                         // 주어진 문장 3개를 가장 빨리 따라 치기
+  typing:   { name: '타자왕',          type: 'typing', duration: 40000, lines: 3 },   // 40초 안에 3문장 · 못 끝내면 0점                         // 주어진 문장 3개를 가장 빨리 따라 치기
   catch:    { name: '잡아잡아',        type: 'catch', duration: 0, rounds: 10 },                            // 떨어지는 자 잡기 · 모두 같은 단계를 동시에 · 갈수록 자가 짧아짐
   tug:      { name: '줄다리기',        type: 'count', duration: 20000, maxPerSec: 20, unit: '번', teamOnly: true },  // 팀전 전용: 팀원 연타 평균으로 당김 (3팀 이상은 사방 줄다리기)
   balloon:  { name: '풍선 불기',       type: 'balloon', duration: 15000, maxPerSec: 14, unit: '번' },
@@ -207,8 +207,19 @@ function relayRoster(room) {             // 화면에 그릴 팀별 주자 명�
   return src.map(T => ({ i: T.i, n: teamName(room, T.i), c: TEAMS[T.i].c, e: TEAMS[T.i].e, legs: T.legs || null,
     order: T.order.map(id => { const p = room.players.get(id); return p ? { id, name: p.name, ...look(p) } : { id, name: '?', animal: 0, hex: '#888' }; }) }));
 }
-function relayInfo(room) {               // 자주 보내는 것: 팀별 몇 번째 주자, 이번 구간 몇 번, 지금까지 합계, 도착 시간
-  return { t: room.relay.teams.map(T => [T.i, T.idx, T.taps, T.sum, T.fin]) };
+function relayInfo(room) {               // 자주 보내는 것: 팀별 몇 번째 주자, 이번 구간 몇 번, 지금까지 합계, 도착 시간, 바톤 기다리는 중
+  return { t: room.relay.teams.map(T => [T.i, T.idx, T.taps, T.sum, T.fin, T.baton ? 1 : 0]) };
+}
+// 바톤 넘기기 (주자가 '바톤 터치'를 누르면 · 너무 오래 안 누르면 5초 뒤 자동으로)
+function relayPass(room, T, now) {
+  const p = room.players.get(T.order[T.idx]);
+  if (p) T.legTimes[p.id] = now - T.legStart;
+  T.idx++; T.taps = 0; T.legStart = now; T.baton = null;
+  if (T.idx >= T.order.length) {
+    T.fin = now - room.startAt;
+    if (room.relay.teams.every(x => x.fin != null)) endSoon(room, 2000);
+  }
+  room.relay.dirty = true;
 }
 function relayTick(room) {
   if (room.state !== 'playing' || room.game !== 'relay' || !room.relay) return;
@@ -216,10 +227,12 @@ function relayTick(room) {
   let rosterChanged = false;
   for (const T of room.relay.teams) {    // 달리던 사람이 나가면 남은 거리를 다음 주자가 이어서
     if (T.fin != null) continue;
+    if (T.baton && now - T.baton > 5000) { relayPass(room, T, now); continue; }   // 바톤 터치를 안 누르면 5초 뒤 자동으로
     const cur = room.players.get(T.order[T.idx]);
     if (cur && !leftGame(cur)) continue;
     const left = T.legs[T.idx] - T.taps;
     const sub = T.order.slice(T.idx + 1).find(id => { const q = room.players.get(id); return q && !leftGame(q); });
+    T.baton = null;
     if (sub) { T.legs[T.idx] = T.taps; T.legs[T.idx + 1] += left; T.idx++; T.taps = 0; T.legStart = now; }
     else {
       const any = T.order.find(id => { const q = room.players.get(id); return q && !leftGame(q); });
@@ -582,7 +595,14 @@ const youMsg = p => ({ id: p.id, name: p.name, ...look(p), inGame: p.inGame, sco
   pumps: p.pumps || 0, pops: p.pops || 0, bdone: p.bdone || 0, popped: !!p.popped,
   ud: p.ud ? { lo: p.ud.lo, hi: p.ud.hi, hist: p.ud.hist, lockUntil: p.ud.lockUntil } : null });
 function clearTimers(room) { room.timers.forEach(clearTimeout); room.timers = []; }
-function later(room, ms, fn) { room.timers.push(setTimeout(fn, Math.max(0, ms))); }
+// 게임 타이머: 한 게임에서 오류가 나도 서버와 다른 방은 멈추지 않게 (오류는 기록만) · 끝난 타이머는 바로 치워요
+function later(room, ms, fn) {
+  const h = setTimeout(() => {
+    const k = room.timers.indexOf(h); if (k >= 0) room.timers.splice(k, 1);
+    try { fn(); } catch (e) { console.error('[게임 오류]', room.game, e); }
+  }, Math.max(0, ms));
+  room.timers.push(h);
+}
 function endSoon(room, ms) {
   if (room.endingSoon) return;
   room.endingSoon = true;
@@ -834,7 +854,8 @@ function noRecord(g, p) {
   switch (g.type) {
     case 'reaction': return p.falseStart || p.reaction == null;
     case 'timing': return p.stopMs == null;
-    case 'nunchi': return !p.ncall;
+    case 'nunchi': return !p.ncall;                  // 같이 외친 사람 · 끝까지 못 외친 사람 = 0점
+    case 'typing': return p.finishedAt == null;     // 40초 안에 다 못 친 사람 = 0점
     case 'balloon': return p.popped || p.score === 0;
     case 'race': return p.finishedAt == null && p.score === 0;
     case 'relay': case 'bak': case 'jump': case 'three': case 'kart': case 'pk': return false;          // 팀 게임: 팀 순위대로 점수
@@ -904,7 +925,7 @@ function endGame(room) {
       if (!members.length) return null;
       const avg = members.reduce((s, p) => s + teamValue(g, p), 0) / members.length;
       const best = members[0];
-      return { i, n: teamName(room, i), c: t.c, e: t.e, avg: Math.round(avg * 1000) / 1000, label: teamLabel(g, avg), members: members.length,
+      return { i, n: teamName(room, i), c: t.c, e: t.e, avg: Math.round(avg * 1000) / 1000, label: teamLabel(g, avg), members: members.length, zero: members.every(p => noRecord(g, p)),
         mvp: { name: best.name, animal: best.animal, hex: best.hex, label: label(g, best) } };
     }).filter(Boolean).sort((a, b) => lowerBetter(g) ? a.avg - b.avg : b.avg - a.avg);
     room.teamResults = withRanks(teams, t => t.label).map(({ x, rank }) => ({ ...x, rank }));   // 보이는 기록이 같으면 공동
@@ -1049,7 +1070,7 @@ function addTourPoints(room, sorted) {
   if (room.teamResults) {
     const tn = room.teamResults.length;
     for (const tr of room.teamResults) {
-      tr.points = tn - tr.rank + 1;
+      tr.points = tr.zero ? 0 : tn - tr.rank + 1;          // 팀원 모두 기록이 없으면 (예: 눈치 게임에서 아무도 못 외침) 0점
       let e = t.teamTotals.get(tr.i);
       if (!e) { e = { i: tr.i, n: tr.n, c: tr.c, e: tr.e, total: 0, per: [] }; t.teamTotals.set(tr.i, e); }
       e.n = tr.n;
@@ -1121,19 +1142,16 @@ function handleInput(room, p, body) {
   }
   if (g.type === 'relay') {               // 지금 달리는 주자만 셀 수 있음
     const T = room.relay && room.relay.teams.find(x => x.i === p.team);
-    if (!T || T.fin != null || T.order[T.idx] !== p.id || body.kind !== 'relay') return;
+    if (!T || T.fin != null || T.order[T.idx] !== p.id || (body.kind !== 'relay' && body.kind !== 'baton')) return;
     const n = Math.max(0, Math.min(40, Math.floor(Number(body.n) || 0)));
     const cap = Math.floor((now - T.legStart) / 1000 * g.maxPerSec) + g.maxPerSec - T.taps;
     const need = T.legs[T.idx] - T.taps;
     const add = Math.max(0, Math.min(n, cap, need));
     T.taps += add; T.sum += add; p.score += add;
-    if (T.taps >= T.legs[T.idx]) {        // 바톤터치!
-      T.legTimes[p.id] = now - T.legStart;
-      T.idx++; T.taps = 0; T.legStart = now;
-      if (T.idx >= T.order.length) {
-        T.fin = now - room.startAt;
-        if (room.relay.teams.every(x => x.fin != null)) endSoon(room, 2000);
-      }
+    if (T.taps >= T.legs[T.idx]) {
+      if (T.idx + 1 >= T.order.length) relayPass(room, T, now);      // 마지막 주자는 도착하면 바로 끝
+      else if (!T.baton) T.baton = now;                               // 도착! → 주자가 '바톤 터치'를 눌러야 다음 주자가 달려요
+      if (body.kind === 'baton' && T.baton) relayPass(room, T, now);
     }
     room.relay.dirty = true;
     return;
@@ -1417,7 +1435,47 @@ function readBody(req) {
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json' };
+// ---------------- 진행자 비밀번호: 진행자 화면(로비)은 비밀번호를 넣어야 열려요 · 참가자(QR)는 그대로 ----------------
+// Render 설정(Environment)에 HOST_PASSWORD를 넣으면 그 비밀번호를 써요. 없으면 아래 값(알아볼 수 없게 바꾼 형태)을 써요
+const PW_SALT = 'party-game-host-v1:';
+const PW_HASH = process.env.HOST_PASSWORD
+  ? crypto.createHash('sha256').update(PW_SALT + process.env.HOST_PASSWORD).digest('hex')
+  : 'f0c7dc8fa6775da6418d281de4f1fc6243ac97feecd8fd80d04bdb851208c44f';
+const HOST_TOKEN = crypto.createHash('sha256').update('session:' + PW_HASH).digest('hex');   // 비밀번호가 바뀌면 예전 로그인은 풀려요
+function cookieOf(req, name) {
+  const m = String(req.headers.cookie || '').split(/;\s*/).find(x => x.startsWith(name + '='));
+  return m ? decodeURIComponent(m.slice(name.length + 1)) : '';
+}
+function isHostAuthed(req) {
+  // 내 컴퓨터에서 직접 켠 서버(localhost)는 비밀번호 없이 (테스트·연습용). 인터넷(Render)으로 들어오면 항상 비밀번호
+  const a = req.socket.remoteAddress || '', local = /^(::1|127\.|::ffff:127\.)/.test(a) && !req.headers['x-forwarded-for'];
+  if (local && !process.env.FORCE_HOST_PW) return true;
+  const t = cookieOf(req, 'pg_host');
+  return t.length === HOST_TOKEN.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(HOST_TOKEN));
+}
+const loginTries = new Map();             // 비밀번호를 마구 넣어보는 것 막기 (1분에 10번)
+const LOGIN_HTML = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>파티게임 - 진행자 로그인</title><style>
+*{box-sizing:border-box;margin:0;padding:0}body{min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 0%,#2a2350,#100e1f 70%);
+color:#fff;font-family:'Noto Sans KR','Malgun Gothic','Apple SD Gothic Neo',system-ui,sans-serif}
+.box{width:min(92vw,400px);background:#1e1a33;border:1px solid #ffffff22;border-radius:24px;padding:36px 28px;text-align:center;box-shadow:0 20px 60px #0008}
+.ic{font-size:56px}h1{font-size:24px;margin:10px 0 6px}p{color:#b9b4d6;font-size:15px;margin-bottom:22px;line-height:1.5}
+input{width:100%;font:inherit;font-size:24px;text-align:center;letter-spacing:6px;padding:14px;border-radius:14px;border:2px solid #ffffff33;background:#14122a;color:#fff;outline:none}
+input:focus{border-color:#ffd23f}button{width:100%;margin-top:14px;font:inherit;font-size:20px;font-weight:900;padding:14px;border:0;border-radius:14px;background:#ffd23f;color:#1a1300;cursor:pointer}
+.err{color:#ff6b6b;font-weight:800;min-height:1.4em;margin-top:12px}</style></head><body>
+<form class="box" id="f"><div class="ic">🔒</div><h1>진행자 화면</h1><p>비밀번호를 넣어야 방을 만들 수 있어요<br><small>참가자는 QR로 그냥 들어와요</small></p>
+<input id="pw" type="password" inputmode="numeric" autocomplete="current-password" placeholder="비밀번호" autofocus>
+<button>들어가기</button><div class="err" id="err"></div></form>
+<script>document.getElementById('f').onsubmit=async e=>{e.preventDefault();const err=document.getElementById('err');err.textContent='';
+try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pw:document.getElementById('pw').value})});
+const j=await r.json().catch(()=>({}));if(r.ok)location.replace('/');else{err.textContent=j.error||'비밀번호가 달라요';document.getElementById('pw').select();}}
+catch(_){err.textContent='인터넷 연결을 확인해 주세요';}};</script></body></html>`;
+
 function serveStatic(req, res, pathname) {
+  if ((pathname === '/' || pathname === '/host.html') && !isHostAuthed(req)) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(LOGIN_HTML);
+  }
   if (pathname === '/') pathname = '/host.html';
   if (pathname === '/p' || pathname === '/p/') pathname = '/play.html';
   let file;
@@ -1553,7 +1611,19 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { ok: true, serverNow: Date.now() });
     }
 
+    if (p === '/api/login') {             // 진행자 비밀번호 확인 → 1년 동안 기억 (쿠키)
+      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), now = Date.now();
+      const tr = (loginTries.get(ip) || []).filter(t => now - t < 60000);
+      if (tr.length >= 10) return json(res, 429, { error: '너무 많이 틀렸어요. 1분 뒤에 다시 해 주세요.' });
+      const b = await readBody(req);
+      const h = crypto.createHash('sha256').update(PW_SALT + String(b.pw || '')).digest('hex');
+      if (h !== PW_HASH) { tr.push(now); loginTries.set(ip, tr); return json(res, 403, { error: '비밀번호가 달라요' }); }
+      const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': `pg_host=${HOST_TOKEN}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}` });
+      return res.end(JSON.stringify({ ok: true }));
+    }
     if (p === '/api/room') {
+      if (!isHostAuthed(req)) return json(res, 401, { error: '진행자 비밀번호가 필요해요.' });
       const b = await readBody(req);
       const old = b.old && rooms.get(String(b.old.r));
       if (old && old.hostKey === b.old.key) {      // 진행자가 방식을 바꿈 → 예전 방의 참가자는 모두 자동으로 나가기
