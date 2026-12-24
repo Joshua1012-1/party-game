@@ -150,16 +150,21 @@
     // 관중석
     for (const s of T.stands) {
       if (view && (s.x < view[0] - 20 || s.x > view[2] + 20 || s.y < view[1] - 20 || s.y > view[3] + 20)) continue;
-      g.save(); g.translate(s.x, s.y); g.rotate(s.a);
-      g.fillStyle = '#8a8f99'; g.fillRect(-16, -5, 32, 10);
-      g.fillStyle = '#b3243a'; for (let k = 0; k < 8; k++) g.fillRect(-15 + k * 3.8, -4, 2.6, 3.4);
-      g.fillStyle = '#e8e8e8'; for (let k = 0; k < 8; k++) g.fillRect(-15 + k * 3.8 + 1.3, 0.6, 2.6, 3.4);
+      g.save(); g.translate(s.x, s.y); g.rotate(s.a);                // 카트장 천막 + 타이어 더미
+      g.fillStyle = '#0003'; g.fillRect(-9, -5, 20, 12);
+      for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#ffffff' : '#e63946'; g.beginPath(); g.moveTo(-9 + k * 4.5, -5); g.lineTo(-4.5 + k * 4.5, -5); g.lineTo(-6.75 + k * 4.5, 1); g.closePath(); g.fill(); }
+      g.fillStyle = '#ffd23f'; g.fillRect(-9, 1, 18, 4);
+      for (const [tx, ty] of [[-13, -2], [-13, 2], [13, -2], [13, 2], [-16, 0], [16, 0]]) { g.fillStyle = '#1a1a1a'; g.beginPath(); g.arc(tx, ty, 1.9, 0, 7); g.fill(); g.fillStyle = '#555'; g.beginPath(); g.arc(tx, ty, 0.8, 0, 7); g.fill(); }
       g.restore();
     }
     g.lineJoin = 'round'; g.lineCap = 'round';
     const ch = P.chunks.filter(c => hit(c.box, view)), sand = P.sand.filter(c => hit(c.box, view)), curbs = P.curbs.filter(c => hit(c.box, view));
-    g.strokeStyle = '#e2c98f'; g.lineWidth = 13; for (const c of sand) g.stroke(c.p);     // 모래밭
-    g.strokeStyle = '#d9d9d9'; g.lineWidth = W + 9; for (const c of ch) g.stroke(c.p);    // 갓길 (밝은 회색)
+    for (const c of sand) {                                                                // 코너 바깥 타이어 벽 (빨강·하양·검정)
+      g.lineCap = 'butt'; g.strokeStyle = '#151515'; g.lineWidth = 3.2; g.stroke(c.p);
+      g.strokeStyle = '#e63946'; g.lineWidth = 2.2; g.setLineDash([2.4, 4.8]); g.stroke(c.p);
+      g.strokeStyle = '#f5f5f5'; g.lineDashOffset = -3.6; g.stroke(c.p); g.setLineDash([]); g.lineDashOffset = 0; g.lineCap = 'round';
+    }
+    g.strokeStyle = '#b9bcc4'; g.lineWidth = W + 3; for (const c of ch) g.stroke(c.p);    // 갓길 (좁게)
     g.strokeStyle = '#ffffff'; g.lineWidth = W + 1.2; for (const c of ch) g.stroke(c.p);  // 흰 테두리 선
     g.strokeStyle = '#5b5d66'; g.lineWidth = W; for (const c of ch) g.stroke(c.p);        // 아스팔트
     g.strokeStyle = '#ffffff22'; g.lineWidth = Math.max(0.25, 1.2 / px); g.setLineDash([3, 5]); for (const c of ch) g.stroke(c.p); g.setLineDash([]);
@@ -174,26 +179,48 @@
     for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#111' : '#fff'; g.fillRect(j * sq - sq, -W / 2 + i * sq, sq, sq); }
     g.restore();
   }
-  // 위에서 본 레이싱카 (팀 색) · 길이 len m
+  // 위에서 본 고카트 (팀 색) · 길이 len m — 뚱뚱한 바퀴 4개 · 앞 범퍼 · 옆 사이드포드 · 큰 헬멧 운전수 · 뒤 엔진
+  function tire(g, cx, cy, l, w) {
+    g.fillStyle = '#111'; g.beginPath(); g.roundRect(cx - l / 2, cy - w / 2, l, w, w * 0.3); g.fill();
+    g.fillStyle = '#2b2b2b'; for (let k = -2; k <= 2; k++) g.fillRect(cx + k * l * 0.18 - l * 0.04, cy - w / 2, l * 0.08, w);   // 홈
+    g.fillStyle = '#9aa0a8'; g.beginPath(); g.arc(cx, cy + (cy > 0 ? -w * 0.32 : w * 0.32), w * 0.14, 0, 7); g.fill();          // 휠
+  }
   function drawCar(g, x, y, a, col, o = {}) {
-    const L = o.len || CAR.len * 1.35, Wd = L * 0.46;
+    const L = (o.len || CAR.len * 1.35) * 0.68, Wd = L * 0.78;   // 작고 넓적한 카트
     g.save(); g.translate(x, y); g.rotate(a); g.globalAlpha = o.ghost ? 0.6 : 1;
-    if (o.boost) {                                      // 부스터 불꽃
+    if (o.boost) {                                      // 부스터 불꽃 (엔진 뒤로)
       const f = 0.7 + Math.random() * 0.6;
-      g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(-L * 0.45, -Wd * 0.22); g.lineTo(-L * (0.45 + 0.7 * f), 0); g.lineTo(-L * 0.45, Wd * 0.22); g.fill();
-      g.fillStyle = '#ff6b2b'; g.beginPath(); g.moveTo(-L * 0.45, -Wd * 0.12); g.lineTo(-L * (0.45 + 0.42 * f), 0); g.lineTo(-L * 0.45, Wd * 0.12); g.fill();
+      g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(-L * 0.42, -Wd * 0.16); g.lineTo(-L * (0.42 + 0.6 * f), 0); g.lineTo(-L * 0.42, Wd * 0.16); g.fill();
+      g.fillStyle = '#ff6b2b'; g.beginPath(); g.moveTo(-L * 0.42, -Wd * 0.09); g.lineTo(-L * (0.42 + 0.36 * f), 0); g.lineTo(-L * 0.42, Wd * 0.09); g.fill();
     }
-    if (o.off) { g.fillStyle = '#c8b48a88'; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(-L * (0.5 + Math.random() * 0.4), (Math.random() - 0.5) * Wd, Wd * (0.2 + Math.random() * 0.2), 0, 7); g.fill(); } }
-    g.fillStyle = '#0006'; g.beginPath(); g.ellipse(L * 0.04, Wd * 0.12, L * 0.52, Wd * 0.5, 0, 0, 7); g.fill();   // 그림자
-    g.fillStyle = '#151515';                            // 바퀴
-    for (const [dx, dy] of [[0.28, -0.5], [0.28, 0.5], [-0.3, -0.52], [-0.3, 0.52]]) g.fillRect(dx * L - L * 0.09, dy * Wd - Wd * 0.14, L * 0.18, Wd * 0.28);
-    g.fillStyle = col;                                  // 앞날개 · 몸통 · 뒷날개
-    g.fillRect(L * 0.42, -Wd * 0.48, L * 0.08, Wd * 0.96);
-    g.beginPath(); g.moveTo(L * 0.5, 0); g.lineTo(L * 0.2, -Wd * 0.2); g.lineTo(-L * 0.36, -Wd * 0.3); g.lineTo(-L * 0.36, Wd * 0.3); g.lineTo(L * 0.2, Wd * 0.2); g.closePath(); g.fill();
-    g.fillRect(-L * 0.5, -Wd * 0.46, L * 0.12, Wd * 0.92);
-    g.strokeStyle = '#ffffffcc'; g.lineWidth = L * 0.03; g.stroke();
-    g.fillStyle = '#fff'; g.beginPath(); g.arc(-L * 0.04, 0, Wd * 0.17, 0, 7); g.fill();   // 헬멧
-    g.fillStyle = '#222'; g.fillRect(L * 0.0, -Wd * 0.08, Wd * 0.13, Wd * 0.16);
+    if (o.off) { g.fillStyle = '#c8b48a88'; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(-L * (0.5 + Math.random() * 0.4), (Math.random() - 0.5) * Wd, Wd * (0.15 + Math.random() * 0.15), 0, 7); g.fill(); } }
+    g.fillStyle = '#0005'; g.beginPath(); g.roundRect(-L * 0.46, -Wd * 0.5, L * 0.98, Wd * 1.04, Wd * 0.2); g.fill();   // 그림자
+    // 바퀴: 뒤가 더 넓고 커요
+    tire(g, L * 0.27, -Wd * 0.41, L * 0.22, Wd * 0.2); tire(g, L * 0.27, Wd * 0.41, L * 0.22, Wd * 0.2);
+    tire(g, -L * 0.3, -Wd * 0.43, L * 0.26, Wd * 0.25); tire(g, -L * 0.3, Wd * 0.43, L * 0.26, Wd * 0.25);
+    // 쇠파이프 뼈대
+    g.strokeStyle = '#c9ced6'; g.lineWidth = Wd * 0.05; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(L * 0.27, -Wd * 0.3); g.lineTo(L * 0.27, Wd * 0.3); g.moveTo(-L * 0.3, -Wd * 0.3); g.lineTo(-L * 0.3, Wd * 0.3);
+    g.moveTo(L * 0.3, -Wd * 0.18); g.lineTo(-L * 0.36, -Wd * 0.2); g.moveTo(L * 0.3, Wd * 0.18); g.lineTo(-L * 0.36, Wd * 0.2); g.stroke();
+    // 앞 범퍼 (둥근 노즈) · 옆 사이드포드 · 뒤 범퍼
+    g.fillStyle = col;
+    g.beginPath(); g.moveTo(L * 0.5, -Wd * 0.2); g.quadraticCurveTo(L * 0.56, 0, L * 0.5, Wd * 0.2); g.lineTo(L * 0.34, Wd * 0.26); g.lineTo(L * 0.34, -Wd * 0.26); g.closePath(); g.fill();
+    g.beginPath(); g.roundRect(-L * 0.14, -Wd * 0.44, L * 0.3, Wd * 0.13, Wd * 0.06); g.fill();
+    g.beginPath(); g.roundRect(-L * 0.14, Wd * 0.31, L * 0.3, Wd * 0.13, Wd * 0.06); g.fill();
+    g.fillStyle = '#222'; g.beginPath(); g.roundRect(-L * 0.5, -Wd * 0.36, L * 0.07, Wd * 0.72, Wd * 0.04); g.fill();
+    g.fillStyle = '#ffffff55'; g.beginPath(); g.ellipse(L * 0.44, -Wd * 0.06, L * 0.04, Wd * 0.08, 0, 0, 7); g.fill();       // 노즈 반짝
+    // 바닥판 · 엔진 · 배기통
+    g.fillStyle = '#3a3d44'; g.beginPath(); g.roundRect(-L * 0.26, -Wd * 0.22, L * 0.54, Wd * 0.44, Wd * 0.1); g.fill();
+    g.fillStyle = '#6b6f78'; g.beginPath(); g.roundRect(-L * 0.42, Wd * 0.04, L * 0.14, Wd * 0.18, Wd * 0.04); g.fill();
+    g.fillStyle = '#b0b4bb'; g.beginPath(); g.arc(-L * 0.44, Wd * 0.17, Wd * 0.05, 0, 7); g.fill();
+    // 핸들 · 운전수 (몸 + 큰 헬멧)
+    g.strokeStyle = '#111'; g.lineWidth = Wd * 0.05; g.beginPath(); g.arc(L * 0.14, 0, Wd * 0.11, -1.1, 1.1); g.stroke();
+    g.fillStyle = col; g.beginPath(); g.ellipse(-L * 0.06, 0, L * 0.12, Wd * 0.17, 0, 0, 7); g.fill();                         // 어깨
+    g.fillStyle = '#f1c7a1'; g.beginPath(); g.arc(L * 0.08, -Wd * 0.12, Wd * 0.045, 0, 7); g.arc(L * 0.08, Wd * 0.12, Wd * 0.045, 0, 7); g.fill();   // 손
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(-L * 0.04, 0, Wd * 0.15, 0, 7); g.fill();                                     // 헬멧
+    g.fillStyle = col; g.beginPath(); g.arc(-L * 0.04, 0, Wd * 0.15, -0.5, 0.5); g.lineTo(-L * 0.04, 0); g.fill();
+    g.fillStyle = col; g.fillRect(-L * 0.04 - Wd * 0.15, -Wd * 0.03, Wd * 0.3, Wd * 0.06);                                     // 헬멧 줄무늬
+    g.fillStyle = '#1b2a44'; g.beginPath(); g.arc(-L * 0.04, 0, Wd * 0.155, -0.6, 0.6); g.arc(-L * 0.04, 0, Wd * 0.1, 0.6, -0.6, true); g.closePath(); g.fill();   // 고글
     g.restore();
   }
   function steps(s, dt, steer, boost, offFn) {   // 화면이 느려도(프레임이 길어도) 차 빠르기는 똑같게: 1/60초씩 나눠서

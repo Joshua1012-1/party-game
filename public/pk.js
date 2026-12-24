@@ -214,7 +214,7 @@
     const x0 = GOAL.x0 * W, x1 = GOAL.x1 * W, y0 = GOAL.y0 * H, y1 = gl, dx = W * 0.045, dy = H * 0.035;
     g.fillStyle = '#ffffff1c'; g.fillRect(x0 + dx, y0 + dy, x1 - x0 - 2 * dx, y1 - y0 - dy);
     g.strokeStyle = '#ffffff40'; g.lineWidth = 1;
-    const bulge = s.goal && s.t > 0.45 ? Math.sin(Math.min(1, (s.t - 0.45) / 0.2) * Math.PI) * W * 0.012 : 0;
+    const bulge = s.goal && s.t > FLY ? Math.sin(Math.min(1, (s.t - FLY) / 0.15) * Math.PI) * W * 0.012 : 0;
     for (let i = 0; i <= 24; i++) { const xx = x0 + dx + (x1 - x0 - 2 * dx) * i / 24; g.beginPath(); g.moveTo(xx, y0 + dy - bulge); g.lineTo(xx, y1); g.stroke(); }
     for (let i = 0; i <= 10; i++) { const yy = y0 + dy + (y1 - y0 - dy) * i / 10; g.beginPath(); g.moveTo(x0 + dx, yy); g.lineTo(x1 - dx, yy); g.stroke(); }
     g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + dx, y0 + dy); g.moveTo(x1, y0); g.lineTo(x1 - dx, y0 + dy); g.moveTo(x0, y1); g.lineTo(x0 + dx, y1 - 1); g.moveTo(x1, y1); g.lineTo(x1 - dx, y1 - 1); g.stroke();
@@ -234,16 +234,39 @@
     if (s.zones || s.pick) {
       for (let z = 1; z <= 6; z++) {
         const r = zoneRect(z, W, H), on = s.pick === z;
-        g.fillStyle = on ? '#ffd23f66' : '#ffffff10'; g.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
+        g.fillStyle = on ? '#ffd23f88' : s.odds ? '#0a0a1a66' : '#ffffff10'; g.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);   // 확률이 있으면 글씨가 잘 보이게 어둡게
         g.strokeStyle = on ? '#ffd23f' : '#ffffff55'; g.lineWidth = on ? 4 : 1.5; g.strokeRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
-        if (s.zones) { g.fillStyle = on ? '#1a1300' : '#ffffffdd'; g.strokeStyle = '#0008'; g.lineWidth = Math.max(2, W * 0.008); g.lineJoin = 'round'; g.font = `900 ${Math.min(r.w, r.h) * 0.42}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeText(z, r.x + r.w / 2, r.y + r.h / 2); g.fillText(z, r.x + r.w / 2, r.y + r.h / 2); }
+        if (s.zones && s.odds) {                         // 내 확률: 키커 = 골 확률 (키퍼가 다른 곳 / 같은 곳), 키퍼 = 선방 확률 (+빗나감)
+          const O = s.odds.tbl[kindOf(z)], cx = r.x + r.w / 2, fs = Math.min(r.w * 0.26, r.h * 0.4);
+          const big = s.odds.role === 'kick' ? `${pc(O.miss[0])}` : `${pc(O.hit[1])}`;
+          const small = s.odds.role === 'kick' ? `막히면 ${pc(O.hit[0])}` : (O.hit[2] ? `빗나감 +${pc(O.hit[2])}` : '무조건 막아요');
+          g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = '#000a'; g.lineWidth = Math.max(2, fs * 0.16);
+          g.font = `900 ${fs * 0.62}px sans-serif`; g.fillStyle = on ? '#1a1300' : '#ffffffaa'; g.fillText(z, r.x + fs * 0.5, r.y + fs * 0.5);
+          g.font = `900 ${fs}px sans-serif`; g.fillStyle = on ? '#1a1300' : s.odds.role === 'kick' ? '#ffd23f' : '#8fe3ff';
+          g.strokeText(big, cx, r.y + r.h * 0.45); g.fillText(big, cx, r.y + r.h * 0.45);
+          g.font = `800 ${fs * 0.48}px sans-serif`; g.fillStyle = on ? '#1a1300' : '#ffffffdd';
+          g.strokeText(small, cx, r.y + r.h * 0.8); g.fillText(small, cx, r.y + r.h * 0.8);
+        } else if (s.zones) { g.fillStyle = on ? '#1a1300' : '#ffffffdd'; g.strokeStyle = '#0008'; g.lineWidth = Math.max(2, W * 0.008); g.lineJoin = 'round'; g.font = `900 ${Math.min(r.w, r.h) * 0.42}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeText(z, r.x + r.w / 2, r.y + r.h / 2); g.fillText(z, r.x + r.w / 2, r.y + r.h / 2); }
       }
     }
     // 공: 점 → 고른 구역 한가운데 (멀어질수록 작게) · 막히면 골키퍼 몸에 맞고 튕겨 나와요
     const bx0 = SPOT.x * W, by0 = SPOT.y * H, br0 = W * 0.042, T1 = FLY;
     let bx = bx0, by = by0, br = br0, spin = 0;
-    if (t >= HIT && s.kz) {
-      const z = zoneCenter(s.kz, W, H), f = Math.min(1, (t - HIT) / (FLY - HIT)), fe = f;
+    const res = s.res || (s.goal ? 'goal' : 'save');
+    if (t >= HIT && s.kz && res === 'miss') {             // 빗나감: 위 줄은 크로스바 위로, 옆은 골대 밖으로
+      const zr = zoneRect(s.kz, W, H), col = (s.kz - 1) % 3, top = s.kz <= 3, gx0 = GOAL.x0 * W, gx1 = GOAL.x1 * W, gy0 = GOAL.y0 * H;
+      const tx = col === 0 ? (top ? zr.x + zr.w * 0.2 : gx0 - W * 0.05) : col === 2 ? (top ? zr.x + zr.w * 0.8 : gx1 + W * 0.05) : zr.x + zr.w * 0.5;
+      const ty = top ? gy0 - H * 0.045 : zr.y + zr.h * 0.5;
+      const f = Math.min(1, (t - HIT) / (FLY - HIT));
+      bx = bx0 + (tx - bx0) * f; by = by0 + (ty - by0) * f - Math.sin(Math.PI * f) * H * 0.04; br = br0 * (1 - 0.6 * f); spin = f * 9;
+      if (t >= T1) { const b = Math.min(1, (t - T1) / 0.2); bx = tx + (col === 0 ? -1 : col === 2 ? 1 : 0) * W * 0.06 * b; by = ty - (top ? H * 0.1 : H * 0.02) * b; br = br0 * 0.4 * (1 - 0.4 * b); spin = 9 + b * 3; }
+    } else if (t >= HIT && s.kz) {
+      let z = zoneCenter(s.kz, W, H);
+      if (res === 'goal' && s.kz === s.gz) {                // 키퍼가 맞혔는데 골: 손끝을 스치고 구석으로 쏙
+        const zr = zoneRect(s.kz, W, H), col = (s.kz - 1) % 3;
+        z = { x: col === 0 ? zr.x + zr.w * 0.14 : col === 2 ? zr.x + zr.w * 0.86 : zr.x + zr.w * 0.5, y: s.kz <= 3 ? zr.y + zr.h * 0.18 : zr.y + zr.h * 0.82 };
+      }
+      const f = Math.min(1, (t - HIT) / (FLY - HIT)), fe = f;
       bx = bx0 + (z.x - bx0) * fe; by = by0 + (z.y - by0) * fe - Math.sin(Math.PI * fe) * H * 0.04; br = br0 * (1 - 0.6 * fe); spin = f * 9;
       if (!s.goal && t >= T1) { const b = Math.min(1, (t - T1) / 0.2), side = (s.kz - 1) % 3 - 1 || (z.x < W / 2 ? -1 : 1);
         bx = z.x + side * W * 0.1 * b; by = z.y + (gl + H * 0.12 - z.y) * b * b - H * 0.06 * Math.sin(Math.PI * b); br = br0 * 0.4 * (1 + 0.7 * b); spin = 9 - b * 5; }
@@ -287,7 +310,9 @@
     }
     g.restore();
   }
-  const api = { GOAL, SPOT, ANIM, REVEAL, zoneRect, zoneCenter, draw };
+  const kindOf = z => z === 1 || z === 3 ? 'corner' : z === 5 ? 'low' : 'side';
+  const pc = v => (Math.round(v * 1000) / 10).toString().replace(/\.0$/, '') + '%';
+  const api = { GOAL, SPOT, ANIM, REVEAL, zoneRect, zoneCenter, draw, kindOf, pc };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PK = api;
 })(typeof window !== 'undefined' ? window : globalThis);

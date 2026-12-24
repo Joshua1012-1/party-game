@@ -26,6 +26,7 @@
     background:#fff6dc; color:#b3203d; border:.6cqh solid #b3203d; border-radius:.8cqh; font-weight:900; text-align:center; writing-mode:vertical-rl;
     font-size:max(11px, 5.4cqh); letter-spacing:.25em; transition:transform .6s .25s ease-out; height:46cqh; display:flex; align-items:center; justify-content:center; }
   .bk-scene.open .bk-banner { transform:translateX(-50%) scaleY(1); }
+  .bk-scene .bk-banner.rank { text-orientation:upright; letter-spacing:.02em; font-size:max(15px, 8.5cqh); line-height:1.05; }
   .bk-scene .bk-count { position:absolute; left:0; right:0; top:44cqh; text-align:center; font-weight:900; font-size:max(14px, 8cqh); font-variant-numeric:tabular-nums; }
   .bk-scene .bk-count small { font-size:.55em; opacity:.7; }
   .bk-scene .bk-meter { position:absolute; left:20%; right:20%; top:56cqh; height:2.2cqh; min-height:5px; border-radius:99px; background:#ffffff1c; overflow:hidden; }
@@ -153,6 +154,11 @@
       <div class="bk-fly"></div>`;                       // 몇 번 맞혔는지는 비밀 (숫자·막대 없음)
     box._bk = { open: false };
     return box;
+  }
+  // 박이 열리면 늘어지는 현수막에 "축하합니다" 대신 몇 등인지 (🥇 1등)
+  function bakRank(box, rank) {
+    const b = box.querySelector('.bk-banner'); if (!b || b.dataset.r === String(rank)) return;
+    b.dataset.r = rank; b.textContent = `${['🥇', '🥈', '🥉'][rank - 1] || ''}${rank}등`; b.classList.add('rank');
   }
   function bakSet(box, hits, open) {
     const s = box._bk; if (!s) return;
@@ -329,5 +335,5 @@
       isHeld() { return !!(row && row[1] === 'run' && catchG != null && row[2] <= catchG && opts.clock() < catchUntil); } };
   }
 
-  root.TG = { relayMount, bakScene, bakSet, bakThrow, pointAt, jrMount, jrGround, jrPeriod, jrLead, jrJudge, JR_LATE };
+  root.TG = { relayMount, bakScene, bakSet, bakRank, bakThrow, pointAt, jrMount, jrGround, jrPeriod, jrLead, jrJudge, JR_LATE };
 })(typeof window !== 'undefined' ? window : globalThis);

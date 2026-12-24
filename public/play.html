@@ -680,7 +680,6 @@
 <section id="bak" class="view">
   <div class="timer"></div>
   <div id="bkScene"></div>
-  <div id="bkRank" hidden></div>
   <div id="bkPlay">
     <div id="bkBar"><i id="bkRing"></i><b id="bkGhost"></b><b id="bkBag"></b></div>
     <div id="bkTip">동그라미 안에 쏙 들어갔을 때 터치! 🎯</div>
@@ -1575,6 +1574,8 @@ async function sendReliable(body, tries = 5) {       // 데이터가 불안정�
 
 
 // ---------------- 승부차기 ----------------
+const PK_BAN = { goal: '⚽ 골!!', save: '🧤 막았다!', miss: '😱 빗나갔다!' };
+const pkRes = k => k.res || (k.goal ? 'goal' : 'save');
 const pk = { raf: 0, pick: null, key: '', roleKey: '', resKey: '', W: 0, H: 0 };
 const PK_CPU = { n: '컴퓨터', c: '#8d99ae', e: '🤖' };
 const pkTeam = i => i === -1 ? PK_CPU : (st.pk && st.pk.roster || []).find(x => x.i === i) || { n: '?', c: '#888', e: '' };
@@ -1634,12 +1635,12 @@ function pkView() {
   else if (k.phase === 'aim') {
     const att = pkTeam(m[k.side]), def = pkTeam(k.side === 'a' ? m.b : m.a);
     if (role === 'kick') { msg = pk.pick ? `⚽ ${pk.pick}번으로 찰게요!` : '⚽ 내 차례! 찰 곳을 누르세요'; cls = 'kick'; sub = pk.pick ? '골키퍼를 기다려요…' : '1~6 중 하나를 눌러요 · 골키퍼는 몰라요 🤫'; }
-    else if (role === 'keep') { msg = pk.pick ? `🧤 ${pk.pick}번을 막을게요!` : '🧤 골키퍼! 막을 곳을 누르세요'; cls = 'keep'; sub = pk.pick ? '키커를 기다려요…' : '키커가 찰 곳을 맞히면 막아요!'; }
+    else if (role === 'keep') { msg = pk.pick ? `🧤 ${pk.pick}번을 막을게요!` : '🧤 골키퍼! 막을 곳을 누르세요'; cls = 'keep'; sub = pk.pick ? '키커를 기다려요…' : '키커가 찰 곳을 맞히면 막을 수 있어요!'; }
     else { msg = `${att.e} ${esc(m[k.side] === -1 ? '컴퓨터' : pkName(k.kicker))} 차는 중…`; sub = `${k.kc ? '⚽ 키커 골랐어요' : '⚽ 키커 고르는 중'} · ${k.gc ? '🧤 골키퍼 골랐어요' : '🧤 골키퍼 고르는 중'} (${def.e} ${esc(k.keeper ? pkName(k.keeper) : '컴퓨터')})`; }
   } else {
     const mineKick = m[k.side] === me.team;
     if (early) { msg = ''; sub = ''; }   // 차는 동안에는 글씨 없이 장면만
-    else { if (k.goal) { msg = '⚽ 골!!'; cls = 'kick'; } else { msg = '🧤 막았다!'; cls = 'keep'; }
+    else { const rs = pkRes(k); msg = PK_BAN[rs]; cls = rs === 'goal' ? 'kick' : rs === 'save' ? 'keep' : '';
     sub = `키커 ${k.kz}번 · 골키퍼 ${k.gz}번`;
     if (pk.resKey !== key + ':s' && mineIn) { pk.resKey = key + ':s'; const good = mineKick ? k.goal : !k.goal; vibrate(good ? [60, 40, 160] : 250); } }
   }
@@ -1660,7 +1661,7 @@ function pkFrame() {
     if (k) {
       s.num = k.kicker ? pkNum(k.kicker) : '';
       if (k.phase === 'aim') { s.zones = true; s.pick = pk.pick || null; $('#pkBarF').style.width = Math.max(0, Math.min(1, (k.until - now) / st.pk.aimMs)) * 100 + '%'; }
-      else { const t = Math.max(0, Math.min(1, (now - k.at) / PK.ANIM)); Object.assign(s, { t, kz: k.kz, gz: k.gz, goal: k.goal, banner: t > PK.REVEAL + 0.06 ? (k.goal ? '⚽ 골!!' : '🧤 막았다!') : '' }); $('#pkBarF').style.width = '0%'; }
+      else { const t = Math.max(0, Math.min(1, (now - k.at) / PK.ANIM)); Object.assign(s, { t, kz: k.kz, gz: k.gz, goal: k.goal, res: pkRes(k), banner: t > PK.REVEAL + 0.06 ? PK_BAN[pkRes(k)] : '' }); $('#pkBarF').style.width = '0%'; }
     } else $('#pkBarF').style.width = '0%';
     if (m.done) s.banner = `🏆 ${pkTeam(m.win).n} 승리!`;
   }
@@ -2604,7 +2605,7 @@ function bakView() {
   const B = st.bak; if (!B || me.team == null || !st.teams) return;
   const T = st.teams[me.team];
   if (!bk.scene || bk.team !== me.team || !$('#bkScene').firstChild) {
-    bk.team = me.team; bk.scene = TG.bakScene($('#bkScene'), { c: T.c, e: T.e, n: T.n }); $('#bkRank').hidden = true; $('#bkRank').innerHTML = '';
+    bk.team = me.team; bk.scene = TG.bakScene($('#bkScene'), { c: T.c, e: T.e, n: T.n });
   }
   if (B.info) bakUpdate(B.info, true);
   bakLoop();
@@ -2618,8 +2619,7 @@ function bakUpdate(m, quiet) {
       bk.opened = true;
       const rank = 1 + m.t.filter(x => x[3] != null && x[3] < mine[3]).length, medal = ['🥇', '🥈', '🥉'][rank - 1] || '🎉';
       $('#bkTip').textContent = `🎉 우리 팀 박이 열렸어요! ${rank}등!`; $('#bkTip').className = 'hit';
-      const rb = $('#bkRank'), h = `${medal} ${rank}등!<small>${(mine[3] / 1000).toFixed(1)}초에 박 열림 🎊</small>`;
-      if (rb.innerHTML !== h) { rb.innerHTML = h; rb.hidden = false; }
+      TG.bakRank(bk.scene, rank);                 // 현수막에 "🥇 1등" 
     }
   }
   for (const th of m.th || []) if (th.t === me.team && th.id !== me.id) TG.bakThrow(bk.scene, { h: th.h, d: th.d, a: th.a, c: th.c });   // 팀원이 던진 것

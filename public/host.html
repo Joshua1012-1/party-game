@@ -1094,6 +1094,8 @@ function relayHost() {
   }).join('');
 }
 // ---------------- 승부차기: 지금 하는 경기들을 1인칭 화면으로 + 대진표 ----------------
+const PK_BAN = { goal: '⚽ 골!!', save: '🧤 막았다!', miss: '😱 빗나갔다!' };
+const pkRes = k => k.res || (k.goal ? 'goal' : 'save');
 const hP = { raf: 0, hist: {}, ids: '', seen: {} };
 const HP_CPU = { n: '컴퓨터', c: '#8d99ae', e: '🤖' };
 const hpTeam = i => i === -1 ? HP_CPU : (st.pk && st.pk.roster || []).find(x => x.i === i) || { n: '?', c: '#888', e: '' };
@@ -1121,7 +1123,7 @@ function pkHost() {
     const hh = el.querySelector('.hpH'); if (hh.innerHTML !== h) hh.innerHTML = h;
     const s = m.done ? `🏆 ${esc(hpTeam(m.win).n)} 승리!${m.coin ? ' (🪙 동전 던지기)' : ''}`
       : !k ? '준비…' : k.phase === 'aim' ? `⚽ ${esc(m[k.side] === -1 ? '컴퓨터' : hpName(k.kicker))} ${k.kc ? '✅' : '🤔'} vs 🧤 ${esc(k.keeper ? hpName(k.keeper) : '컴퓨터')} ${k.gc ? '✅' : '🤔'}`
-      : early ? `⚽ ${esc(m[k.side] === -1 ? '컴퓨터' : hpName(k.kicker))}` : `${k.goal ? '⚽ 골!!' : '🧤 막았다!'} (키커 ${k.kz}번 · 골키퍼 ${k.gz}번)`;
+      : early ? `⚽ ${esc(m[k.side] === -1 ? '컴퓨터' : hpName(k.kicker))}` : `${PK_BAN[pkRes(k)]} (키커 ${k.kz}번 · 골키퍼 ${k.gz}번)`;
     const sEl = el.querySelector('.hpS'); if (sEl.innerHTML !== s) sEl.innerHTML = s;
     const sk = m.id + ':' + m.ha.length + ':' + m.hb.length + (m.done ? 'd' : '');
     if (k && k.phase === 'show' && hP.seen[m.id] !== sk) { hP.seen[m.id] = sk; setTimeout(() => { k.goal ? (SND.fx.correct && SND.fx.correct()) : (SND.fx.clash && SND.fx.clash()); }, Math.max(0, k.at + PK.ANIM * PK.REVEAL - now)); }
@@ -1157,7 +1159,7 @@ function pkHostFrame() {
     const k = m.k, sideK = k ? k.side : (m.ha.length <= m.hb.length ? 'a' : 'b');
     const s = { kicker: hpTeam(m[sideK]).c, keeper: hpTeam(sideK === 'a' ? m.b : m.a).c, zones: false };
     if (k && k.phase === 'aim') s.zones = true;
-    if (k && k.phase === 'show') { const t = Math.max(0, Math.min(1, (now - k.at) / PK.ANIM)); Object.assign(s, { t, kz: k.kz, gz: k.gz, goal: k.goal, banner: t > PK.REVEAL + 0.06 ? (k.goal ? '⚽ 골!!' : '🧤 막았다!') : '' }); }
+    if (k && k.phase === 'show') { const t = Math.max(0, Math.min(1, (now - k.at) / PK.ANIM)); Object.assign(s, { t, kz: k.kz, gz: k.gz, goal: k.goal, res: pkRes(k), banner: t > PK.REVEAL + 0.06 ? PK_BAN[pkRes(k)] : '' }); }
     if (m.done) s.banner = `🏆 ${hpTeam(m.win).n} 승리!`;
     PK.draw(cv.getContext('2d'), W, H, s);
   }
@@ -1210,7 +1212,7 @@ function kartHostFrame(ts) {
     P.x += (tgt.x + P.vx * age - P.x) * k; P.y += (tgt.y + P.vy * age - P.y) * k;
     let da = tgt.a - P.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; P.a += da * k;
     const R = K.roster.find(x => x.i === r[0]), col = R ? R.c : '#888';
-    KART.drawCar(g, P.x, P.y, P.a, col, { len: 13, boost: r[HKI.bu] > now, off: !!r[HKI.off] });
+    KART.drawCar(g, P.x, P.y, P.a, col, { len: 17, boost: r[HKI.bu] > now, off: !!r[HKI.off] });
     g.font = `900 ${Math.max(5, 22 / sc)}px sans-serif`; g.textAlign = 'center'; g.lineWidth = 4 / sc; g.strokeStyle = '#000a'; g.fillStyle = '#fff';
     const lab = R ? `${R.e} ${R.n}` : '';
     g.strokeText(lab, P.x, P.y - 11); g.fillText(lab, P.x, P.y - 11);
@@ -1331,12 +1333,7 @@ function bakHost(m) {
   for (const [i, hits, miss, open] of info.t) {
     const sc = hBak.scenes[i]; if (!sc) continue;
     if (TG.bakSet(sc, hits, open != null) && m) { SND.fx.fanfare && SND.fx.fanfare(); try { FX.confetti(120); } catch (_) {} }
-    const box = $('#hbk' + i); let rb = box && box.querySelector('.hbkRank');
-    if (box && open != null) {                    // 박이 열린 팀: 몇 등인지 크게
-      const rank = 1 + info.t.filter(x => x[3] != null && x[3] < open).length, medal = ['🥇', '🥈', '🥉'][rank - 1] || '🎉';
-      if (!rb) { rb = document.createElement('div'); rb.className = 'hbkRank'; box.appendChild(rb); }
-      const h = `${medal} ${rank}등<small>${(open / 1000).toFixed(1)}초</small>`; if (rb.innerHTML !== h) rb.innerHTML = h;
-    }
+    if (open != null) TG.bakRank(sc, 1 + info.t.filter(x => x[3] != null && x[3] < open).length);   // 현수막에 "🥇 1등" 
   }
   if (m) for (const th of m.th || []) { const sc = hBak.scenes[th.t]; if (sc) TG.bakThrow(sc, th); }
 }
