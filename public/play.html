@@ -1535,6 +1535,12 @@ function pkMatch() {                       // 내 팀 경기 (끝났으면 아�
   return I.m.find(m => m.r === I.round && !m.done) || cur || mine[mine.length - 1] || I.m[0] || null;
 }
 const pkKey = m => m ? `${m.id}:${m.ha.length}:${m.hb.length}` : '';
+// 차는 장면이 끝나기 전에는 이번 골을 점수에 안 보여줘요 (미리 결과가 보이면 재미없으니까)
+function pkHide(m) {
+  const k = m && m.k; if (!k || k.phase !== 'show' || serverNow() - k.at >= PK.ANIM * PK.REVEAL) return m;
+  const h = m['h' + k.side].slice(0, -1), sc = m['s' + k.side] - (k.goal ? 1 : 0);
+  return { ...m, ['h' + k.side]: h, ['s' + k.side]: sc, _key: pkKey(m) };
+}
 function pkRole(m) {
   const k = m && m.k; if (!k || k.phase !== 'aim' || !me) return 'watch';
   return k.kicker === me.id ? 'kick' : k.keeper === me.id ? 'keep' : 'watch';
@@ -1554,13 +1560,15 @@ function pkDots(h) {
   return `<span class="dots">${Array.from({ length: n }, (_, k) => h[k] == null ? '<i></i>' : h[k] ? '<i class="g"></i>' : '<i class="x"></i>').join('')}</span>`;
 }
 function pkView() {
-  const P = st.pk, m = pkMatch(); if (!P || !m) { setTxt($('#pkMsg'), '경기를 준비하고 있어요…'); return; }
+  const P = st.pk, m0 = pkMatch(); if (!P || !m0) { setTxt($('#pkMsg'), '경기를 준비하고 있어요…'); return; }
+  const m = pkHide(m0), early = m !== m0;
+  if (early) { clearTimeout(pk.revT); pk.revT = setTimeout(pkView, Math.max(30, m0.k.at + PK.ANIM * PK.REVEAL - serverNow() + 20)); }
   const A = pkTeam(m.a), B = pkTeam(m.b), I = P.info;
   const sb = `<div class="tm ${m.a === me.team ? 'me' : ''}"><span class="nm">${A.e} ${esc(A.n)}</span>${pkDots(m.ha)}</div><div class="sc">${m.sa}:${m.sb}</div><div class="tm r ${m.b === me.team ? 'me' : ''}"><span class="nm">${esc(B.n)} ${B.e}</span>${pkDots(m.hb)}</div>`;
   if ($('#pkSb').innerHTML !== sb) $('#pkSb').innerHTML = sb;
   const live = I.m.filter(x => x.r === I.round).length, mineIn = m.a === me.team || m.b === me.team;
   setTxt($('#pkRound'), I.mode === 'cpu' ? '🤖 컴퓨터와 승부차기' : `🏆 ${I.size === 2 ? '결승' : [4, 8, 16, 32].includes(I.size) ? I.size + '강' : I.round + '라운드'}${mineIn ? '' : ' · 👀 다른 팀 경기를 보고 있어요'}`);
-  const key = pkKey(m); if (key !== pk.key) { pk.key = key; pk.pick = null; }
+  const key = pkKey(m0); if (key !== pk.key) { pk.key = key; pk.pick = null; }
   const role = pkRole(m), k = m.k;
   if (role !== 'watch' && pk.roleKey !== key + role) { pk.roleKey = key + role; vibrate([150, 60, 150]); SND.fx.go && SND.fx.go(); }
   $('#pkZones').classList.toggle('off', role === 'watch' || pk.pick != null);
@@ -1578,9 +1586,10 @@ function pkView() {
     else { msg = `${att.e} ${esc(m[k.side] === -1 ? '컴퓨터' : pkName(k.kicker))} 차는 중…`; sub = `${k.kc ? '⚽ 키커 골랐어요' : '⚽ 키커 고르는 중'} · ${k.gc ? '🧤 골키퍼 골랐어요' : '🧤 골키퍼 고르는 중'} (${def.e} ${esc(k.keeper ? pkName(k.keeper) : '컴퓨터')})`; }
   } else {
     const mineKick = m[k.side] === me.team;
-    if (k.goal) { msg = '⚽ 골!!'; cls = 'kick'; } else { msg = '🧤 막았다!'; cls = 'keep'; }
+    if (early) { msg = '두근두근… 🥁'; sub = `${esc(m[k.side] === -1 ? '컴퓨터' : pkName(k.kicker))} 달려가서 슛!`; }
+    else { if (k.goal) { msg = '⚽ 골!!'; cls = 'kick'; } else { msg = '🧤 막았다!'; cls = 'keep'; }
     sub = `키커 ${k.kz}번 · 골키퍼 ${k.gz}번`;
-    if (pk.resKey !== key + ':s' && mineIn) { pk.resKey = key + ':s'; const good = mineKick ? k.goal : !k.goal; setTimeout(() => { vibrate(good ? [60, 40, 160] : 250); }, 900); }
+    if (pk.resKey !== key + ':s' && mineIn) { pk.resKey = key + ':s'; const good = mineKick ? k.goal : !k.goal; vibrate(good ? [60, 40, 160] : 250); } }
   }
   const el = $('#pkMsg'); if (el.innerHTML !== msg) el.innerHTML = msg; el.className = cls;
   setTxt($('#pkSub'), sub);
@@ -1599,7 +1608,7 @@ function pkFrame() {
     if (k) {
       s.num = k.kicker ? pkNum(k.kicker) : '';
       if (k.phase === 'aim') { s.zones = true; s.pick = pk.pick || null; $('#pkBarF').style.width = Math.max(0, Math.min(1, (k.until - now) / st.pk.aimMs)) * 100 + '%'; }
-      else { const t = Math.max(0, Math.min(1, (now - k.at) / 1300)); Object.assign(s, { t, kz: k.kz, gz: k.gz, goal: k.goal, banner: t > 0.78 ? (k.goal ? '⚽ 골!!' : '🧤 막았다!') : '' }); $('#pkBarF').style.width = '0%'; }
+      else { const t = Math.max(0, Math.min(1, (now - k.at) / PK.ANIM)); Object.assign(s, { t, kz: k.kz, gz: k.gz, goal: k.goal, banner: t > PK.REVEAL + 0.06 ? (k.goal ? '⚽ 골!!' : '🧤 막았다!') : '' }); $('#pkBarF').style.width = '0%'; }
     } else $('#pkBarF').style.width = '0%';
     if (m.done) s.banner = `🏆 ${pkTeam(m.win).n} 승리!`;
   }

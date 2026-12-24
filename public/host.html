@@ -1077,18 +1077,21 @@ function pkHost() {
     const n = ms.length, cols = n <= 1 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : n <= 12 ? 4 : 5;
     $('#arena').innerHTML = `<div id="hPk"><div id="hpGrid" style="--cols:${cols};--fs:${n <= 2 ? 1 : n <= 6 ? .8 : .62}">${ms.map(m => `<div class="hpT" id="hpT${m.id}"><div class="hpH"></div><div class="hpC"><canvas></canvas></div><div class="hpS"></div></div>`).join('')}</div><div id="hpSide"></div></div>`;
   }
-  for (const m of ms) {
-    const el = $('#hpT' + m.id); if (!el) continue;
-    const A = hpTeam(m.a), B = hpTeam(m.b), k = m.k;
+  for (const m0 of ms) {
+    const el = $('#hpT' + m0.id); if (!el) continue;
+    const k = m0.k, now = Date.now() + offset, early = k && k.phase === 'show' && now - k.at < PK.ANIM * PK.REVEAL;
+    const m = early ? { ...m0, ['h' + k.side]: m0['h' + k.side].slice(0, -1), ['s' + k.side]: m0['s' + k.side] - (k.goal ? 1 : 0) } : m0;   // 공이 들어가기 전엔 점수 그대로
+    if (early) { clearTimeout(hP.revT); hP.revT = setTimeout(pkHost, Math.max(30, k.at + PK.ANIM * PK.REVEAL - now + 20)); }
+    const A = hpTeam(m.a), B = hpTeam(m.b);
     el.classList.toggle('done', m.done);
     const h = `<div class="tm"><span class="nm">${A.e} ${esc(A.n)}</span>${hpDots(m.ha, P.kicks)}</div><div class="sc">${m.sa}:${m.sb}</div><div class="tm r"><span class="nm">${esc(B.n)} ${B.e}</span>${hpDots(m.hb, P.kicks)}</div>`;
     const hh = el.querySelector('.hpH'); if (hh.innerHTML !== h) hh.innerHTML = h;
     const s = m.done ? `🏆 ${esc(hpTeam(m.win).n)} 승리!${m.coin ? ' (🪙 동전 던지기)' : ''}`
       : !k ? '준비…' : k.phase === 'aim' ? `⚽ ${esc(m[k.side] === -1 ? '컴퓨터' : hpName(k.kicker))} ${k.kc ? '✅' : '🤔'} vs 🧤 ${esc(k.keeper ? hpName(k.keeper) : '컴퓨터')} ${k.gc ? '✅' : '🤔'}`
-      : `${k.goal ? '⚽ 골!!' : '🧤 막았다!'} (키커 ${k.kz}번 · 골키퍼 ${k.gz}번)`;
+      : early ? `🥁 ${esc(m[k.side] === -1 ? '컴퓨터' : hpName(k.kicker))} 달려가서 슛!` : `${k.goal ? '⚽ 골!!' : '🧤 막았다!'} (키커 ${k.kz}번 · 골키퍼 ${k.gz}번)`;
     const sEl = el.querySelector('.hpS'); if (sEl.innerHTML !== s) sEl.innerHTML = s;
     const sk = m.id + ':' + m.ha.length + ':' + m.hb.length + (m.done ? 'd' : '');
-    if (k && k.phase === 'show' && hP.seen[m.id] !== sk) { hP.seen[m.id] = sk; setTimeout(() => { k.goal ? (SND.fx.correct && SND.fx.correct()) : (SND.fx.clash && SND.fx.clash()); }, 650); }
+    if (k && k.phase === 'show' && hP.seen[m.id] !== sk) { hP.seen[m.id] = sk; setTimeout(() => { k.goal ? (SND.fx.correct && SND.fx.correct()) : (SND.fx.clash && SND.fx.clash()); }, Math.max(0, k.at + PK.ANIM * PK.REVEAL - now)); }
     if (m.done && hP.seen[m.id] !== sk) { hP.seen[m.id] = sk; SND.fx.fanfare && SND.fx.fanfare(); }
   }
   // 대진표: 지난 라운드 + 이번 라운드
@@ -1121,7 +1124,7 @@ function pkHostFrame() {
     const k = m.k, sideK = k ? k.side : (m.ha.length <= m.hb.length ? 'a' : 'b');
     const s = { kicker: hpTeam(m[sideK]).c, keeper: hpTeam(sideK === 'a' ? m.b : m.a).c, zones: false };
     if (k && k.phase === 'aim') s.zones = true;
-    if (k && k.phase === 'show') { const t = Math.max(0, Math.min(1, (now - k.at) / 1300)); Object.assign(s, { t, kz: k.kz, gz: k.gz, goal: k.goal, banner: t > 0.78 ? (k.goal ? '⚽ 골!!' : '🧤 막았다!') : '' }); }
+    if (k && k.phase === 'show') { const t = Math.max(0, Math.min(1, (now - k.at) / PK.ANIM)); Object.assign(s, { t, kz: k.kz, gz: k.gz, goal: k.goal, banner: t > PK.REVEAL + 0.06 ? (k.goal ? '⚽ 골!!' : '🧤 막았다!') : '' }); }
     if (m.done) s.banner = `🏆 ${hpTeam(m.win).n} 승리!`;
     PK.draw(cv.getContext('2d'), W, H, s);
   }
