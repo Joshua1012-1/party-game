@@ -227,7 +227,7 @@ function relayTick(room) {
   let rosterChanged = false;
   for (const T of room.relay.teams) {    // 달리던 사람이 나가면 남은 거리를 다음 주자가 이어서
     if (T.fin != null) continue;
-    if (T.baton && now - T.baton > 5000) { relayPass(room, T, now); continue; }   // 바톤 터치를 안 누르면 5초 뒤 자동으로
+    if (T.baton && now - T.baton > 8000) { relayPass(room, T, now); continue; }   // 바톤 게이지를 안 채우면 8초 뒤 자동으로
     const cur = room.players.get(T.order[T.idx]);
     if (cur && !leftGame(cur)) continue;
     const left = T.legs[T.idx] - T.taps;
@@ -1543,6 +1543,8 @@ function shuffleTeams(room) {
   const list = [...room.players.values()].sort(() => Math.random() - 0.5);
   const t0 = Date.now();
   list.forEach((p, i) => { p.team = null; setTeam(room, p, i % room.teamCount, t0 + i); if (p.conn) sse(p.conn, 'you', youMsg(p)); });
+  room.teamNames = []; room.leaderOffers = {};   // 팀이 섞였으니 팀 이름도 처음으로 (새 팀장이 다시 정해요)
+  room.relayOrders = {}; room.pkOrders = {}; room.pkKeepers = {}; room.kartDrivers = {};
   toAll(room, 'state', stateMsg(room));
   toHost(room, 'players', playerList(room));
 }
