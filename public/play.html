@@ -197,6 +197,9 @@
   #rlZone.go:active { transform:translateY(4px); box-shadow:0 3px 0 #0007; }
   #rlZone.next { background:#3d3560; color:#fff; }
   #rlZone.done { background:#1f4d3a; color:#2ee59d; }
+  #rlZone.baton { background:linear-gradient(135deg,#2ee59d,#1fbf74); color:#06281a; box-shadow:0 8px 0 #0a5a3a; animation:batonP .45s infinite alternate; }
+  #rlZone.baton b { font-size:44px; } #rlZone.wait { background:#3d3560; color:#ffd23f; }
+  @keyframes batonP { to { transform:scale(1.035); filter:brightness(1.12); } }
   #iRelay { width:100%; max-width:420px; background:var(--card); border-radius:16px; padding:10px; }
   #iRelay h3 { font-size:16px; margin-bottom:6px; text-align:center; }
   .ro { display:flex; align-items:center; gap:8px; padding:6px 4px; border-bottom:1px solid #ffffff12; font-size:16px; }
@@ -1778,7 +1781,7 @@ $('#bZone').addEventListener('pointerdown', e => {
 });
 
 // ---------------- 이어달리기 ----------------
-const rl = { view: null, key: '', leg: -1, taps: 0, pending: 0, last: 0, wasNext: false, wasMine: false };
+const rl = { view: null, key: '', leg: -1, taps: 0, pending: 0, last: 0, wasNext: false, wasMine: false, batonSent: -1, batonBuzz: -1 };
 function rlMyTeam() { return st.relay && st.relay.roster ? st.relay.roster.find(T => T.i === me.team) : null; }
 // 설명 화면: 팀장은 순서를 바꿀 수 있고, 모두 내 순서를 볼 수 있어요
 function pkOrderUi() {                    // 승부차기: 차는 순서 + 골키퍼 (팀장이 바꿔요)
@@ -1846,9 +1849,13 @@ function relayView() {
   if (mine && !rl.wasMine) { vibrate([200, 80, 200]); SND.fx.go && SND.fx.go(); }
   if (next && !rl.wasNext) vibrate(120);
   rl.wasMine = mine; rl.wasNext = next;
-  const z = $('#rlZone');
-  z.className = mine ? 'go' : next ? 'next' : doneMe ? 'done' : '';
+  const z = $('#rlZone'), last = myK === T.order.length - 1;
+  const arrived = mine && !last && rl.taps >= need, waitBaton = next && row && row[5];   // 도착 → 바톤 터치 버튼
+  if (arrived && rl.batonBuzz !== idx) { rl.batonBuzz = idx; vibrate([60, 40, 60, 40, 200]); SND.fx.finish && SND.fx.finish(); }
+  z.className = arrived ? 'baton' : mine ? 'go' : waitBaton ? 'wait' : next ? 'next' : doneMe ? 'done' : '';
   if (fin != null) { $('#rlBig').textContent = '🏁 우리 팀 도착!'; $('#rlSub').textContent = `${(fin / 1000).toFixed(1)}초`; }
+  else if (arrived) { const nx = T.order[myK + 1]; $('#rlBig').textContent = rl.batonSent === idx ? '🙌 넘기는 중…' : '🙌 바톤 터치!'; $('#rlSub').textContent = `눌러서 ${esc(nx ? nx.name : '다음 주자')}에게 바톤을 넘겨요!`; }
+  else if (waitBaton) { $('#rlBig').textContent = '🙌 바톤이 와요!'; $('#rlSub').textContent = `${esc(cur.name)} 도착! 바톤 터치를 누르면 출발해요. 준비!`; }
   else if (mine) { $('#rlBig').textContent = `${Math.min(rl.taps, need)} / ${need}`; $('#rlSub').textContent = '달려!! 화면을 연타! 🏃💨'; }
   else if (next) { $('#rlBig').textContent = '다음이 내 차례!'; $('#rlSub').textContent = `${esc(cur.name)} → 나에게 바톤이 와요. 준비! (폰 옆 버튼은 잡지 말고 · 책상에 놓고 연타 추천)`; }
   else if (doneMe) { $('#rlBig').textContent = '수고했어요! 👏'; $('#rlSub').textContent = '팀원을 응원해요'; }
@@ -1865,11 +1872,19 @@ $('#relay').addEventListener('pointerdown', e => {
   const row = st.relay.info && st.relay.info.t.find(x => x[0] === T.i);
   const myK = T.order.findIndex(x => x.id === me.id);
   if (!row || row[1] !== myK || row[4] != null) return;
-  const need = (T.legs || [])[myK] || 150;
-  const now = performance.now(); if (now - rl.last < 60 || rl.taps >= need) return;
+  const need = (T.legs || [])[myK] || 150, last = myK === T.order.length - 1;
+  if (rl.taps >= need) {                                    // 도착했으면 → 바톤 터치 (다음 주자에게 넘기기)
+    if (last || rl.batonSent === myK) return;
+    rl.batonSent = myK; vibrate(80); SND.fx.correct && SND.fx.correct();
+    const n = rl.pending; rl.pending = 0;
+    $('#rlBig').textContent = '🙌 넘기는 중…';
+    post('/api/input', { r:code, pid:me.id, kind:'baton', n }, 5000).catch(() => { rl.pending += n; rl.batonSent = -1; relayView && relayView(); });
+    return;
+  }
+  const now = performance.now(); if (now - rl.last < 60) return;
   rl.last = now; rl.taps++; rl.pending++;
   $('#rlBig').textContent = `${rl.taps} / ${need}`;
-  if (rl.taps >= need) { $('#rlSub').textContent = '바톤 터치! 🙌'; vibrate(150); SND.fx.finish(); flush(); }
+  if (rl.taps >= need) { flush(); if (last) { $('#rlSub').textContent = '🏁 도착!'; vibrate(150); SND.fx.finish(); } else relayView && relayView(); }
   else SND.fx.step && SND.fx.step(rl.taps / need);
 });
 

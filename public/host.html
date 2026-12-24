@@ -619,7 +619,7 @@ const av = (p, vh) => PG.avatar(p, Math.round(innerHeight * vh / 100));   // 화
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HINT = { shake:'폰을 꽉 잡고 흔드세요! 📳', tap:'화면을 마구 연타하세요! 👆', reaction:'초록색이 되면 바로 터치! ⚡',
   rub:'손가락을 대고 좌우로 문질러요! 👉👈', color:'글자에 속지 말고 네모 색깔을 고르세요! 🎨', tensec:'속으로 10초를 세고 멈추세요! ⏱️', gauge:'꾹 누르면 올라가고 떼면 내려가요! 구역 안에 유지! 📊',
-  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', tug:'다 같이 연타! 밧줄을 우리 팀 쪽으로 🪢', balloon:'누를수록 커져요! 터지면 탈락 🎈', updown:'숫자를 맞혀요! 힌트는 업·다운뿐 🔼', relay:'내 차례가 오면 연타! 150번이면 바톤터치 🏃', jump:'팀원 모두 줄 안으로! 그리고 점프 🪢', kart:'팀장은 운전, 팀원은 연타로 부스터 충전! 🏎️', pk:'키커는 찰 곳, 골키퍼는 막을 곳을 골라요! ⚽', dash:'왼쪽·오른쪽! 길을 벗어나지 마요 🏃‍♂️', bak:'동그라미에 맞춰 콩주머니를 던져요 🎊', rps:'이기세요? 지세요? 지시대로 내요! ✌️', bomb:'지시한 선을 끊어서 폭탄 시간을 벌어요! 💣', typing:'문장을 똑같이 빨리 따라 쳐요! ⌨️', catch:'자가 떨어지면 잡아요! 갈수록 짧아져요 🖐️', three:'왼쪽은 오른발, 오른쪽은 왼발! 같이 눌러야 한 걸음 👫',
+  numbers:'1 → 16 다음은 16 → 1! 순서대로 빠르게 🔢', tug:'다 같이 연타! 밧줄을 우리 팀 쪽으로 🪢', balloon:'누를수록 커져요! 터지면 탈락 🎈', updown:'숫자를 맞혀요! 힌트는 업·다운뿐 🔼', relay:'내 차례가 오면 연타! 도착하면 바톤 터치 버튼 🙌', jump:'팀원 모두 줄 안으로! 그리고 점프 🪢', kart:'팀장은 운전, 팀원은 연타로 부스터 충전! 🏎️', pk:'키커는 찰 곳, 골키퍼는 막을 곳을 골라요! ⚽', dash:'왼쪽·오른쪽! 길을 벗어나지 마요 🏃‍♂️', bak:'동그라미에 맞춰 콩주머니를 던져요 🎊', rps:'이기세요? 지세요? 지시대로 내요! ✌️', bomb:'지시한 선을 끊어서 폭탄 시간을 벌어요! 💣', typing:'문장을 똑같이 빨리 따라 쳐요! ⌨️', catch:'자가 떨어지면 잡아요! 갈수록 짧아져요 🖐️', three:'왼쪽은 오른발, 오른쪽은 왼발! 같이 눌러야 한 걸음 👫',
   nunchi:'번호를 혼자 외치면 세이프! 겹치면 탈락 👀', balance:'폰을 평평하게! 구슬을 가운데 원 안에 ⚖️', hurdle:'다음 칸이 평지면 달려, 허들이면 점프! 틀리면 넘어져요 🏃‍♂️' };
 
 let room = null, cfg = null, es = null, offset = 0;
@@ -659,7 +659,7 @@ async function createRoom(mode, teams) {
   if (es) { es.close(); es = null; }
   for (;;) {
     try { room = await api('/api/room', { mode, teams, old }); localStorage.setItem('pg_room', JSON.stringify(room)); return; }
-    catch (_) { net(true); await sleep(2000); }
+    catch (e) { if (e.status === 401) return location.reload(); net(true); await sleep(2000); }   // 비밀번호 로그인이 풀렸으면 로그인 화면으로
   }
 }
 let teamN = 2;

@@ -340,5 +340,8 @@
     try { if (silentEl) m ? silentEl.pause() : playbackMode(); } catch (_) {}
   }
 
+  // 같은 효과음을 아주 빠르게 연달아 틀지 않아요 (연타할 때 아이폰 소리가 꼬여서 멈추는 문제)
+  const lastFx = {};
+  for (const k of Object.keys(fx)) { const f = fx[k]; fx[k] = (...a) => { const n = Date.now(); if (n - (lastFx[k] || 0) < 90) return; lastFx[k] = n; try { f(...a); } catch (_) {} }; }
   root.SND = { unlock, fx, playBgm, stopBgm, setMuted, setProfile, isReady: () => ready(), isMuted: () => muted, bgmStyle: () => bgm && bgm.style, _ctx: () => ctx };
 })(window);
