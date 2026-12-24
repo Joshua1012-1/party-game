@@ -1586,7 +1586,7 @@ function pkView() {
     else { msg = `${att.e} ${esc(m[k.side] === -1 ? '컴퓨터' : pkName(k.kicker))} 차는 중…`; sub = `${k.kc ? '⚽ 키커 골랐어요' : '⚽ 키커 고르는 중'} · ${k.gc ? '🧤 골키퍼 골랐어요' : '🧤 골키퍼 고르는 중'} (${def.e} ${esc(k.keeper ? pkName(k.keeper) : '컴퓨터')})`; }
   } else {
     const mineKick = m[k.side] === me.team;
-    if (early) { msg = '두근두근… 🥁'; sub = `${esc(m[k.side] === -1 ? '컴퓨터' : pkName(k.kicker))} 달려가서 슛!`; }
+    if (early) { msg = ''; sub = ''; }   // 차는 동안에는 글씨 없이 장면만
     else { if (k.goal) { msg = '⚽ 골!!'; cls = 'kick'; } else { msg = '🧤 막았다!'; cls = 'keep'; }
     sub = `키커 ${k.kz}번 · 골키퍼 ${k.gz}번`;
     if (pk.resKey !== key + ':s' && mineIn) { pk.resKey = key + ':s'; const good = mineKick ? k.goal : !k.goal; vibrate(good ? [60, 40, 160] : 250); } }
