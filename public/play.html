@@ -83,6 +83,14 @@
   #teamLead.me { box-shadow:0 0 0 3px #ffd23f55; }
   #tlEdit { display:flex; gap:8px; margin-top:8px; }
   #tlEdit[hidden] { display:none; }
+  #tlSwap { margin-top:10px; display:flex; flex-direction:column; gap:8px; }
+  #tlSwap:empty { display:none; }
+  #tlSwap .row2 { display:flex; gap:8px; align-items:center; }
+  #tlSwap select { flex:1; min-width:0; font:inherit; font-size:15px; padding:9px 10px; border-radius:12px; border:1px solid var(--line); background:#14122a; color:var(--text); }
+  #tlSwap .ask { background:#ffd23f22; border:2px solid #ffd23f; border-radius:14px; padding:10px 12px; font-weight:800; animation:pulse 1.1s infinite alternate; }
+  #tlSwap .btns { display:flex; gap:8px; margin-top:8px; } #tlSwap .btns .btn { flex:1; }
+  #tlSwap .btn.yes, #tlSwap [data-lact="offer"] { background:var(--accent); color:#1a1300; border-color:var(--accent); }
+  #tlSwap .wait { color:var(--dim); font-size:14px; }
   #tlName { flex:1; min-width:0; font:inherit; font-size:17px; font-weight:700; padding:10px 12px; border-radius:12px; border:2px solid var(--line);
             background:#0006; color:var(--text); -webkit-user-select:text; user-select:text; }
   #tlErr { font-size:13px; margin-top:4px; min-height:1em; color:var(--accent); }
@@ -99,7 +107,8 @@
   @keyframes swing { from { transform:translateX(-40px) } to { transform:translateX(40px) } }
   /* 색깔 맞추기 */
   #cBox { width:min(62vw, 300px); aspect-ratio:1.4; border-radius:22px; display:flex; align-items:center; justify-content:center;
-          font-size:min(14vw, 64px); font-weight:900; color:#fff; -webkit-text-stroke:2px #000; text-shadow:0 3px 0 #000; }
+          font-size:min(13vw, 58px); font-weight:900; color:#fff; letter-spacing:2px;
+          text-shadow:-2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 -2px 0 #000, 0 2px 0 #000, -2px 0 0 #000, 2px 0 0 #000, 0 5px 0 #0008; }
   #cChoices { display:grid; grid-template-columns:1fr 1fr; gap:10px; width:100%; max-width:380px; }
   #cChoices button { font:inherit; font-size:24px; font-weight:900; padding:18px 6px; border-radius:16px; border:2px solid var(--line); background:var(--card); color:var(--text); }
   #cChoices button:active { transform:scale(.96); }
@@ -387,7 +396,7 @@
   #bmBar { height:100%; width:100%; background:linear-gradient(90deg,#ff4d4d,#ffb03b); border-radius:99px; }
   #bmCmd { font-size:26px; font-weight:900; letter-spacing:-.5px; min-height:1.3em; }
   #bmWires { width:100%; max-width:460px; flex:1; display:flex; flex-direction:column; justify-content:space-around; min-height:0; padding:6px 0 10px; }
-  .wire { position:relative; height:64px; display:flex; align-items:center; cursor:pointer; }
+  .wire { position:relative; height:min(64px, 8.5vh); display:flex; align-items:center; cursor:pointer; }
   .wire .cap { width:18px; height:30px; border-radius:6px; background:#8b8b96; box-shadow:inset 0 -4px 0 #0005; flex:none; z-index:1; }
   .wire .half { flex:1; height:10px; background:var(--wc); box-shadow:0 0 12px var(--wc); transition:transform .35s cubic-bezier(.3,1.6,.5,1); }
   .wire .half.l { border-radius:5px 0 0 5px; transform-origin:left center; } .wire .half.r { border-radius:0 5px 5px 0; transform-origin:right center; }
@@ -581,6 +590,7 @@
     <div id="tlInfo"></div>
     <div id="tlEdit" hidden><input id="tlName" maxlength="10" placeholder="팀 이름 (최대 10글자)" autocomplete="off"><button class="btn small" id="tlSave">저장</button></div>
     <div id="tlErr"></div>
+    <div id="tlSwap"></div>
   </div>
   <div id="teamSwitch" hidden></div>
   <div class="sensor" id="sensorBox">📳 흔들기 센서 확인 중… 폰을 한 번 흔들어 보세요</div>
@@ -1086,7 +1096,36 @@ function renderTeamLead() {
     : `👑 팀장 <b>${esc(t.leaderName || '-')}</b> · 팀 이름은 팀장이 정해요<br><span class="tlCur" style="color:${t.c}">${t.e} ${esc(t.n)}</span>`;
   $('#tlEdit').hidden = !isLead;
   if (isLead && document.activeElement !== $('#tlName') && !tlDirty) $('#tlName').value = t.n;
+  renderLeaderSwap(t, isLead);
 }
+// 팀장 바꾸기: 서로 동의해야 바뀌어요 (팀장 → 팀원에게 넘겨주기 / 팀원 → 팀장에게 부탁하기)
+function renderLeaderSwap(t, isLead) {
+  const box = $('#tlSwap'), mem = (t.mem || []).filter(([id]) => id !== me.id), o = t.offer, nm = id => esc(((t.mem || []).find(x => x[0] === id) || [0, '?'])[1]);
+  let h = '';
+  if (o && o.to === me.id) {                       // 나에게 온 부탁 → 수락 / 거절
+    h = `<div class="ask">${o.ask ? `🙋 <b>${nm(o.from)}</b>님이 팀장을 하고 싶대요. 넘겨줄까요?` : `👑 <b>${nm(o.from)}</b>님이 나에게 팀장을 넘겨주려 해요. 받을까요?`}
+      <div class="btns"><button class="btn small yes" data-lact="accept">${o.ask ? '넘겨주기' : '받을게요'}</button><button class="btn small ghost" data-lact="decline">거절</button></div></div>`;
+  } else if (o && o.from === me.id) {
+    h = `<div class="wait">⏳ <b>${nm(o.to)}</b>님이 수락하면 팀장이 바뀌어요 <button class="btn small ghost" data-lact="cancel">취소</button></div>`;
+  } else if (isLead && mem.length) {
+    h = `<div class="row2"><select id="tlTo">${mem.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('')}</select><button class="btn small" data-lact="offer">👑 팀장 넘기기</button></div>`;
+  } else if (!isLead) {
+    h = `<button class="btn small ghost" data-lact="ask">🙋 내가 팀장 할래요</button>`;
+  }
+  const keepSel = $('#tlTo') && $('#tlTo').value;
+  if (box.dataset.h !== h) { box.innerHTML = h; box.dataset.h = h; if (keepSel && $('#tlTo')) $('#tlTo').value = keepSel; }
+  if (o && o.to === me.id && tlSwapSeen !== o.from + o.to) { tlSwapSeen = o.from + o.to; vibrate([120, 60, 120]); }
+}
+let tlSwapSeen = '';
+$('#tlSwap').addEventListener('click', async e => {
+  const b = e.target.closest('[data-lact]'); if (!b) return;
+  const body = { r:code, pid:me.id, act:b.dataset.lact };
+  if (body.act === 'offer') body.to = $('#tlTo') && $('#tlTo').value;
+  b.disabled = true;
+  try { await post('/api/leader', body, 5000); if (body.act === 'accept') SND.fx.correct && SND.fx.correct(); }
+  catch (err) { $('#tlErr').textContent = err.message || '다시 해 주세요'; }
+  b.disabled = false;
+});
 let tlDirty = false;
 $('#tlName').addEventListener('input', () => { tlDirty = true; $('#tlErr').textContent = ''; });
 $('#tlName').addEventListener('keydown', e => { if (e.key === 'Enter') saveTeamName(); });
@@ -1185,7 +1224,8 @@ function phoneSound() {
   }
   if (st.state === 'result' || st.state === 'final') SND.stopBgm();   // 결과 화면은 음악 없이 팡파레만
 }
-setInterval(() => $('#sndHint').classList.toggle('on', !!me && !SND.isMuted() && !SND.isReady()), 500);
+// 게임 중에는 안내를 띄우지 않아요 (화면을 가리거나 터치를 방해하지 않게)
+setInterval(() => $('#sndHint').classList.toggle('on', !!me && !SND.isMuted() && !SND.isReady() && !(st && (st.state === 'playing' || st.state === 'countdown'))), 500);
 
 function onState(s) {
   const prev = st; st = s;
@@ -1413,7 +1453,7 @@ function finalReveal(rank) {
 }
 
 function updateMuteBtn() { $('#muteBtn').textContent = SND.isMuted() ? '🔇' : '🔊'; }
-$('#muteBtn').addEventListener('pointerdown', e => { e.stopPropagation(); SND.unlock(); SND.setMuted(!SND.isMuted()); updateMuteBtn(); });
+$('#muteBtn').addEventListener('pointerdown', e => { e.stopPropagation(); SND.unlock(true); SND.setMuted(!SND.isMuted()); updateMuteBtn(); });
 updateMuteBtn();
 let resultSoundFor = null, goSoundFor = null;
 function resultSound(win) { if (resultSoundFor === st.startAt) return; resultSoundFor = st.startAt; win ? SND.fx.fanfare() : SND.fx.finish(); }
@@ -1945,7 +1985,8 @@ const bm = { seed: null, r: null, cuts: 0, left: BM.start, lastT: null, dead: fa
 const bmBonus = () => Math.max(700, 2000 - bm.cuts * 60);                   // 끊을수록 늘어나는 시간이 줄어요
 const bmDrain = t => 1 + t / 40;                                            // 시간이 지날수록 폭탄 시계가 빨라져요 (60초엔 2.5배)
 function bmRound() {
-  const r = bm.r, n = bm.cuts < 8 ? 4 : 5;
+  const r = bm.r, el = st.startAt ? (serverNow() - st.startAt) / 1000 : 0;
+  const n = Math.min(6, (bm.cuts < 8 ? 4 : 5) + (el >= 30 ? 1 : 0));   // 8개 끊으면 +1 · 30초가 지나면 선이 한 개 더
   const cols = BM_COLORS.map(x => [r(), x]).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]);
   const k = Math.floor(r() * n), kind = r();
   let cmd;
@@ -2878,7 +2919,7 @@ rubZone.addEventListener('pointermove', e => {
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => rubZone.addEventListener(t, e => { if (e.pointerId === rub.id) rub.id = null; }));
 
 // ---------------- 색깔 맞추기: 글자 말고 네모 색 ----------------
-const CG = [['빨강', '#ef4444'], ['파랑', '#3b82f6'], ['노랑', '#facc15'], ['초록', '#22c55e'], ['보라', '#a855f7'], ['주황', '#ff8c00']];
+const CG = [['빨강', '#ef4444'], ['파랑', '#3b82f6'], ['노랑', '#facc15'], ['초록', '#22c55e'], ['보라', '#a855f7']];
 // 서버가 준 같은 번호(seed)로 문제를 만들어서 모든 참가자가 같은 문제를 같은 순서로 풀어요
 function seededRandom(seed) {
   return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);

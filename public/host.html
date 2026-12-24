@@ -67,7 +67,7 @@
   .bwrap { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3.5vh; width:100%; flex:1; min-height:60vh; }
   .bcount { font-size:5vh; font-weight:900; } .bcount b { color:var(--accent); font-size:9vh; }
   .bwrap.few .bchip { font-size:3.6vh; padding:1vh 2.4vh; } .bwrap.mid .bchip { font-size:2.8vh; }
-  .bchips { display:flex; flex-wrap:wrap; justify-content:center; gap:1vh; max-width:90vw; }
+  .bchips { display:flex; flex-wrap:wrap; justify-content:center; gap:1vh; max-width:90vw; max-height:64vh; overflow-y:auto; overscroll-behavior:contain; }
   .bchip { background:var(--card); border:3px solid var(--c); border-radius:999px; padding:.6vh 1.6vh; font-size:2.4vh; }
   .bchip.out { border-color:#555; opacity:.45; text-decoration:line-through; }
   .bchip.boom { opacity:.55; }
@@ -113,6 +113,11 @@
   #timer { font-size:7vh; color:var(--accent); font-variant-numeric:tabular-nums; }
   #arena { flex:1; min-height:0; position:relative; display:flex; flex-direction:column; }
   .rows { display:flex; flex-direction:column; gap:1vh; flex:1; min-height:0; }
+  /* 사람이 많으면 실시간 순위를 마우스 휠로 끝까지 내려볼 수 있어요 */
+  .rows.scroll { overflow-y:auto; padding-right:.6vw; overscroll-behavior:contain; }
+  .rows.scroll .row { flex:none; height:6.2vh; }
+  .rows.scroll::-webkit-scrollbar, .bchips::-webkit-scrollbar, #indList::-webkit-scrollbar { width:1vh; }
+  .rows.scroll::-webkit-scrollbar-thumb, .bchips::-webkit-scrollbar-thumb, #indList::-webkit-scrollbar-thumb { background:#ffffff40; border-radius:1vh; }
   .row { display:flex; align-items:center; gap:1vw; flex:1; max-height:7vh; min-height:0; }
   .row .nm { width:16vw; font-weight:700; font-size:2.3vh; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:right; }
   .row .track { flex:1; height:100%; background:#ffffff0d; border-radius:12px; position:relative; overflow:hidden; }
@@ -122,7 +127,7 @@
   .lane .track::after { content:''; position:absolute; right:0; top:0; bottom:0; width:12px;
      background:repeating-conic-gradient(#fff 0 25%, #000 0 50%) 0 0/12px 12px; }
   .runner { position:absolute; top:50%; transform:translate(-50%,-50%); transition:left .5s linear; display:flex; z-index:2; }
-  /* 연타 달리기: 달린 거리만큼 각자 색깔 막대가 차오름 */
+  /* 클릭클릭: 달린 거리만큼 각자 색깔 막대가 차오름 */
   .lfill { position:absolute; left:0; top:12%; bottom:12%; border-radius:0 10px 10px 0; opacity:.75; transition:width .5s linear;
            box-shadow:0 0 12px currentColor; }
   .lane.lead .nm::before { content:''; }
@@ -296,12 +301,12 @@
   .standings { max-height:62vh; }
   .resSide { display:flex; flex-direction:column; gap:1.6vh; align-items:stretch; max-height:66vh; min-width:0; }
   .resQr { display:flex; gap:1vw; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:1.2vh 1vw; }
-  .resQr img { width:15vh; height:15vh; background:#fff; border-radius:10px; padding:.6vh; display:block; }
-  .resQr b { display:block; font-size:2.2vh; } .resQr span { display:block; color:var(--dim); font-size:1.6vh; line-height:1.4; margin:.4vh 0; }
-  .resQr em { font-style:normal; font-size:3.4vh; font-weight:900; color:var(--accent); letter-spacing:2px; }
+  .resQr img { width:27vh; height:27vh; background:#fff; border-radius:12px; padding:.8vh; display:block; }
+  .resQr b { display:block; font-size:2.8vh; } .resQr span { display:block; color:var(--dim); font-size:2vh; line-height:1.4; margin:.6vh 0; }
+  .resQr em { font-style:normal; font-size:4.2vh; font-weight:900; color:var(--accent); letter-spacing:2px; }
   #indBox { min-height:0; overflow:hidden; display:flex; flex-direction:column; }
   #indBox[hidden] { display:none; }
-  #indList { overflow:hidden; }
+  #indList { overflow-y:auto; min-height:0; overscroll-behavior:contain; }
   .resMain { display:flex; flex-direction:column; align-items:center; gap:2vh; min-width:0; }
   #result.tourmode .podium { height:36vh; }
   #result.tourmode .pod { width:12vw; }
@@ -510,7 +515,7 @@
       </div></div>
       <div class="gsec" id="gsSolo"><div class="glabel">🙋 <b>개인 게임</b></div><div class="games">
         <button class="game" data-game="shake"><div class="ic">📳</div><b>흔들기 대결</b><span>20초 동안 폰을 가장 많이 흔든 사람이 승리</span></button>
-        <button class="game" data-game="tap"><div class="ic">🏃</div><b>연타 달리기</b><span>화면을 연타해서 가장 먼저 결승선에 도착하세요</span></button>
+        <button class="game" data-game="tap"><div class="ic">🏃</div><b>클릭클릭</b><span>화면을 연타해서 가장 먼저 결승선에 도착하세요</span></button>
         <button class="game" data-game="reaction"><div class="ic">⚡</div><b>순발력 테스트</b><span>화면이 초록색으로 바뀌는 순간 터치!</span></button>
         <button class="game" data-game="rub"><div class="ic">👉👈</div><b>문질문질</b><span>좌우로 문질러 방향이 바뀐 횟수로 대결 (15초)</span></button>
         <button class="game" data-game="color"><div class="ic">🎨</div><b>색깔 맞추기</b><span>글자에 속지 말고 네모 색깔 고르기 (30초)</span></button>
@@ -603,7 +608,7 @@
 <script>
 const $ = s => document.querySelector(s);
 const { ANIMALS, COLORS, TEAMS } = window.PG;
-const GAME_INFO = { shake:['📳','흔들기 대결'], tap:['🏃','연타 달리기'], reaction:['⚡','순발력 테스트'], rub:['👉👈','문질문질'],
+const GAME_INFO = { shake:['📳','흔들기 대결'], tap:['🏃','클릭클릭'], reaction:['⚡','순발력 테스트'], rub:['👉👈','문질문질'],
   color:['🎨','색깔 맞추기'], tensec:['⏱️','10초 맞추기'], gauge:['📊','게이지 유지하기'], numbers:['🔢','숫자 순서'], hurdle:['🏃‍♂️','허들 달리기'],
   tug:['🪢','줄다리기'], balloon:['🎈','풍선 불기'], nunchi:['👀','눈치 게임'], balance:['⚖️','균형 잡기'], updown:['🔼','업다운'], relay:['🏃','이어달리기'], bak:['🎊','박 터트리기'], jump:['🪢','단체줄넘기'], kart:['🏎️','카트 레이스'], pk:['⚽','승부차기'], dash:['🏃‍♂️','달려달려'],
   rps:['✌️','가위바위보'], bomb:['💣','폭탄 해체'], typing:['⌨️','타자왕'], catch:['🖐️','잡아잡아'], three:['👫','2인3각'] };
@@ -928,7 +933,7 @@ function teamBars(list) {
 function barRows(list, valOf, txtOf, limit) {
   const sorted = [...list].sort((a, b) => valOf(b) - valOf(a));
   const max = Math.max(1e-9, ...sorted.map(valOf), 1);
-  return `<div class="rows">${sorted.slice(0, limit).map((p, i) => `
+  return `<div class="rows ${sorted.length > 12 ? 'scroll' : ''}">${sorted.map((p, i) => `
     <div class="row"><div class="nm">${i + 1}. ${esc(p.name)} ${av(p, 5)}</div>
       <div class="track"><div class="fill" style="width:${valOf(p) / max * 100}%;background:${p.hex}"></div></div>
       <div class="val">${txtOf(p)}</div></div>`).join('')}</div>`;
@@ -1248,9 +1253,9 @@ function tyPct(p) {
 }
 function typingRows(list) {
   const L = (st.typing && st.typing.lines) || [];
-  const shown = [...list].sort((a, b) => (a.finishedAt ?? 9e12) - (b.finishedAt ?? 9e12) || tyPct(b) - tyPct(a)).slice(0, 12);
+  const shown = [...list].sort((a, b) => (a.finishedAt ?? 9e12) - (b.finishedAt ?? 9e12) || tyPct(b) - tyPct(a));
   return `<div class="tyLines">${L.map((x, k) => `<div>${k + 1}. <b>${esc(x.t)}</b>${x.ref ? ` <small>(${esc(x.ref)})</small>` : ''}</div>`).join('')}</div>
-    <div class="rows">${shown.map((p, i) => `<div class="row"><div class="nm">${i + 1}. ${esc(p.name)} ${av(p, 5)}</div>
+    <div class="rows ${shown.length > 12 ? 'scroll' : ''}">${shown.map((p, i) => `<div class="row"><div class="nm">${i + 1}. ${esc(p.name)} ${av(p, 5)}</div>
       <div class="track"><div class="fill" style="width:${tyPct(p).toFixed(1)}%;background:${p.hex || 'var(--accent)'}"></div></div>
       <div class="val">${p.finishedAt != null ? `⌨️ ${(p.finishedAt / 1000).toFixed(1)}초` : `${p.tdone || 0}/${L.length}`}</div></div>`).join('')}</div>`;
 }
@@ -1302,7 +1307,12 @@ function bakHost(m) {
   if (m) for (const th of m.th || []) { const sc = hBak.scenes[th.t]; if (sc) TG.bakThrow(sc, th); }
 }
 
-function renderArena(reset) {
+function renderArena(reset) {            // 다시 그려도 내려본 스크롤 위치는 그대로
+  const arena = $('#arena'), keep = [...arena.querySelectorAll('.rows, .bchips')].map(e => e.scrollTop);
+  renderArena0(reset);
+  [...arena.querySelectorAll('.rows, .bchips')].forEach((e, k) => { if (keep[k]) e.scrollTop = keep[k]; });
+}
+function renderArena0(reset) {
   const arena = $('#arena');
   const list = inGamePlayers().map(p => ({ ...p, ...(scores[p.id] || { score:0 }) }));
   const team = !!st.teams, strip = '', limit = 12;
@@ -1347,12 +1357,12 @@ function renderArena(reset) {
   }
   if (st.type === 'race') {
     // 도착한 사람은 도착 순서대로 위에서부터, 나머지는 많이 간 순서대로
-    const shown = [...list].sort((a, b) => (a.finishedAt ?? 9e12) - (b.finishedAt ?? 9e12) || (b.score || 0) - (a.score || 0)).slice(0, limit);
+    const shown = [...list].sort((a, b) => (a.finishedAt ?? 9e12) - (b.finishedAt ?? 9e12) || (b.score || 0) - (a.score || 0));
     const best = Math.max(0, ...shown.map(p => p.score || 0));
     // 허들 위치 표시 (모든 레인 같은 코스) / 숫자 순서는 가운데(16장)에 반환점 표시
     const marks = st.game === 'hurdle' ? (st.hurdles || []) : st.game === 'numbers' ? [16] : [];
     const hurdleMarks = marks.map(h => `<i class="hmark ${st.game}" style="left:calc(${h / st.goal * 100}% * 0.94 + 3%)"></i>`).join('');
-    arena.innerHTML = strip + `<div class="rows">${shown.map(p => {
+    arena.innerHTML = strip + `<div class="rows ${shown.length > 12 ? 'scroll' : ''}">${shown.map(p => {
       const pct = Math.min(100, (p.score || 0) / st.goal * 100);
       const lead = best > 0 && (p.score || 0) === best;
       const sc = p.score || 0;
@@ -1416,10 +1426,9 @@ function renderResult() {
   $('#indBox').hidden = !tr;
   if (tr) {
     const tm = Object.fromEntries((st.teams || []).map(x => [x.i, x]));
-    $('#indList').innerHTML = r.slice(0, 8).map(p => `
+    $('#indList').innerHTML = r.map(p => `
       <li><span class="rk">${p.rank}</span>${av(p, 3.2)}<span class="nm">${esc(p.name)} <small style="color:${p.hex}">${tm[p.team] ? tm[p.team].e : ''}</small></span>
-        <span class="tt" style="font-size:1.8vh">${p.label}</span></li>`).join('')
-      + (r.length > 8 ? `<li class="more">… 외 ${r.length - 8}명</li>` : '');
+        <span class="tt" style="font-size:1.8vh">${p.label}</span></li>`).join('');
   }
   ['#againBtn', '#lobbyBtn'].forEach(s => $(s).hidden = !!t);
   ['#nextBtn', '#quitBtn'].forEach(s => $(s).hidden = !t);

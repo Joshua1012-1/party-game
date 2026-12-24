@@ -35,11 +35,11 @@
       ['천재는 노력하는 사람을 이길 수 없다'], ['어제보다 나은 오늘을 만들자'], ['말 한마디로 천 냥 빚을 갚는다'],
     ] },
     english: { n: '영어 속담', e: '🔤', list: [
-      ['Practice makes perfect.'], ['Time is money.'], ['Where there is a will, there is a way.'], ['Actions speak louder than words.'],
-      ['Better late than never.'], ['No pain, no gain.'], ['Rome was not built in a day.'], ['The early bird catches the worm.'],
-      ['Honesty is the best policy.'], ['A friend in need is a friend indeed.'], ['Every cloud has a silver lining.'],
-      ['Look before you leap.'], ['Two heads are better than one.'], ['Slow and steady wins the race.'], ['Knowledge is power.'],
-      ['Easy come, easy go.'], ['Seeing is believing.'], ['All is well that ends well.'],
+      ['Practice makes perfect'], ['Time is money'], ['Where there is a will there is a way'], ['Actions speak louder than words'],
+      ['Better late than never'], ['No pain no gain'], ['Rome was not built in a day'], ['The early bird catches the worm'],
+      ['Honesty is the best policy'], ['A friend in need is a friend indeed'], ['Every cloud has a silver lining'],
+      ['Look before you leap'], ['Two heads are better than one'], ['Slow and steady wins the race'], ['Knowledge is power'],
+      ['Easy come easy go'], ['Seeing is believing'], ['All is well that ends well'],
     ] },
   };
   const TYPE_ORDER = ['proverb', 'bible', 'maxim', 'english', 'mix'];

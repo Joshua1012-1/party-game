@@ -22,16 +22,26 @@
     b.fill(128, 44);
     let bin = ''; b.forEach(x => bin += String.fromCharCode(x)); return 'data:audio/wav;base64,' + btoa(bin);
   }
+  let playP = null;
   function playbackMode() {
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (_) {}
     try {
       if (!silentEl) { silentEl = document.createElement('audio'); silentEl.src = silentWav(); silentEl.loop = true; silentEl.setAttribute('playsinline', ''); silentEl.volume = 0.01; }
-      if (silentEl.paused) { const p = silentEl.play(); p && p.catch && p.catch(() => {}); }
+      if (silentEl.paused && !playP) {            // 재생 요청이 끝나기 전에는 다시 부르지 않아요
+        const p = silentEl.play();
+        if (p && p.then) { playP = p; p.catch(() => {}).then(() => { playP = null; }); }
+      }
     } catch (_) {}
   }
 
-  function unlock() {
+  // 아이폰: 연타할 때마다 소리 켜기를 다시 시도하면 화면이 버벅이고 터치가 씹혀요 → 이미 켜져 있으면 바로 끝, 아니면 1.5초에 한 번만 시도
+  let lastTry = 0;
+  function unlock(force) {
     try {
+      if (ctx && ctx.state === 'running' && (muted || !silentEl || !silentEl.paused)) return;
+      const now = Date.now();
+      if (ctx && force !== true && now - lastTry < 1500) return;
+      lastTry = now;
       if (!ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
@@ -45,12 +55,12 @@
         bgmBus = ctx.createGain(); bgmBus.gain.value = BGM_VOL; bgmBus.connect(master);
       }
       if (!muted) playbackMode();
-      if (ctx.state !== 'running') ctx.resume();
+      if (ctx.state !== 'running') { const p = ctx.resume(); p && p.catch && p.catch(() => {}); }
     } catch (_) {}
   }
   // 첫 터치/클릭에서 자동으로 소리 켜기 (매 터치마다 다시 확인 → 화면이 꺼졌다 켜져도 복구)
-  ['pointerdown', 'keydown', 'touchend', 'click'].forEach(t => window.addEventListener(t, unlock, { capture: true, passive: true }));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ctx) unlock(); });
+  ['pointerdown', 'keydown', 'touchend', 'click'].forEach(t => window.addEventListener(t, () => unlock(), { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ctx) unlock(true); });
 
   const midi = n => 440 * Math.pow(2, (n - 69) / 12);
   const ready = () => ctx && ctx.state === 'running';
