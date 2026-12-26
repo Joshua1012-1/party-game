@@ -486,6 +486,17 @@
   #kart { padding:0; justify-content:flex-start; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   #kCv { position:absolute; left:0; right:0; top:0; width:100%; height:calc(100% - 150px); display:block; background:#3f8f3a; }
   #kart.help #kCv { height:44%; }
+  /* 위쪽 상태창은 안 보여요 (순위는 왼쪽 세로 목록, 부스터는 아래 버튼 게이지) */
+  #kart #kHud, #kart #kDG { display:none !important; }
+  #kRk { position:absolute; left:8px; top:max(56px, calc(env(safe-area-inset-top) + 48px)); width:150px; z-index:2; pointer-events:none; }
+  #kRk .r { position:absolute; left:0; right:0; height:34px; display:flex; align-items:center; gap:5px; padding:0 8px 0 4px; border-radius:12px; background:#000b;
+            border:2px solid var(--c); color:#fff; font-weight:900; font-size:14px; transition:transform .45s cubic-bezier(.3,1.4,.5,1); box-shadow:0 2px 6px #0007; }
+  #kRk .r .n { width:22px; height:22px; border-radius:50%; background:var(--c); color:#fff; display:flex; align-items:center; justify-content:center; font-size:13px; flex:none; text-shadow:0 1px 2px #0008; }
+  #kRk .r .t { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #kRk .r .l { font-size:11px; color:#ffffffb0; flex:none; }
+  #kRk .r.me { background:#1a1300e0; border-color:#ffd23f; box-shadow:0 0 0 2px #ffd23f66, 0 2px 6px #0007; }
+  #kRk .r.me .t { color:#ffd23f; }
+  #kRk .r.up { animation:kUp .5s; } @keyframes kUp { 40% { filter:brightness(1.8); } }
   #kHud { position:absolute; top:max(58px, calc(env(safe-area-inset-top) + 50px)); left:10px; right:10px; display:flex; align-items:center; gap:8px; font-weight:900; font-size:18px; color:#fff; text-shadow:0 2px 4px #000a; z-index:2; }
   #kHud .rk { background:#000a; border-radius:12px; padding:3px 10px; color:var(--accent); }
   #kHud .bar { flex:1; height:12px; border-radius:8px; background:#0008; overflow:hidden; border:1px solid #fff4; }
@@ -501,9 +512,10 @@
   #kart.help #kDrive { display:none; }
   #kDrive button { flex:1; border-radius:20px; font-size:44px; font-weight:900; background:#2b2650; color:#fff; box-shadow:0 6px 0 #0008; touch-action:none; }
   #kDrive button.on { transform:translateY(4px); box-shadow:0 2px 0 #0008; background:#4b4390; }
-  #kDrive #kBoost { flex:1.25; background:#3a3560; font-size:38px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; line-height:1.05; }
+  #kDrive #kBoost { flex:1.25; --g:0; background:linear-gradient(to top, #ff9f1c 0, #ff4d6d calc(var(--g) * 1%), #3a3560 calc(var(--g) * 1%)); font-size:38px; position:relative; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; line-height:1.05; }
   #kDrive #kBoost small { font-size:15px; font-weight:900; }
   #kDrive #kBoost.ready { background:linear-gradient(180deg, #ff9f1c, #ff4d6d); animation:kGlow .8s ease-in-out infinite alternate; }
+  #kDrive #kBoost small { position:relative; z-index:1; text-shadow:0 1px 3px #000a; }
   #kDrive #kBoost.using { background:#ffd23f; color:#1a1300; }
   @keyframes kGlow { to { box-shadow:0 6px 0 #0008, 0 0 24px #ff9f1c; } }
   #kHelp { position:absolute; left:0; right:0; top:44%; bottom:0; display:none; flex-direction:column; gap:10px; padding:10px 14px max(12px, env(safe-area-inset-bottom)); background:#0d0b1f; }
@@ -806,6 +818,7 @@
   <div id="kHud"><span class="rk" id="kRank">-</span><span class="bar"><i id="kProg"></i></span><span class="ch" id="kCh">🚀 0</span></div>
   <div id="kDG"><i id="kDGf"></i><b id="kDGt">부스터 0%</b></div>
   <div id="kMsg"></div>
+  <div id="kRk"></div>
   <div id="kDrive"><button id="kL" data-s="-1">◀</button><button id="kBoost">🚀<small id="kBn">부스터 0</small></button><button id="kR" data-s="1">▶</button></div>
   <div id="kHelp"><div id="kWho"></div><div id="kGauge"><i id="kGfill"></i><b id="kGtxt">부스터 0%</b></div><div id="kTapZ"><b>연타!</b><small id="kTapSub">눌러서 부스터 충전 🔋</small></div></div>
 </section>
@@ -2415,7 +2428,7 @@ $('#dash').addEventListener('pointerdown', e => {
 // ---------------- 카트 레이스: 위에서 본 서킷 · 팀장은 운전 (◀ ▶ 핸들 + 🚀 부스터), 팀원은 연타로 부스터 충전 ----------------
 // 정보 한 줄: [팀, 달린 거리(m), x, y, 방향, 게이지, 부스터 수, 부스터 끝 시각, 도착 시간, 길 밖?, 운전수, 쓴 부스터 수]
 const KI = { d: 1, x: 2, y: 3, a: 4, g: 5, ch: 6, bu: 7, fin: 8, off: 9, drv: 10, used: 11 };
-const kt = { car: null, idx: 0, lap: 0, d: 0, steer: 0, want: 0, boostLocal: 0, sentD: -1, sentAt: 0, lastT: null, raf: 0, taps: 0, tapSent: 0, wasDriver: null, finAt: 0, off: false, poses: {}, mini: null, key: '' };
+const kt = { car: null, idx: 0, lap: 0, d: 0, steer: 0, want: 0, boostLocal: 0, sentD: -1, sentAt: 0, lastT: null, raf: 0, taps: 0, tapSent: 0, wasDriver: null, finAt: 0, off: false, poses: {}, mini: null, key: '', rkPrev: {} };
 const kRow = (i = me && me.team) => { const K = st.kart; return K && K.info ? K.info.t.find(r => r[0] === i) : null; };
 const kTrack = () => KART.build(st.kart ? st.kart.layout : 0);
 const kBoosting = row => Math.max(row ? row[KI.bu] : 0, kt.boostLocal) > serverNow();
@@ -2449,7 +2462,10 @@ function kartHud() {
   const using = kBoosting(row), ch = row[KI.ch];
   setTxt($('#kCh'), `🚀 ${ch}`);
   const b = $('#kBoost'); b.classList.toggle('ready', ch > 0 && !using); b.classList.toggle('using', using);
-  setTxt($('#kBn'), using ? '슝~!' : ch > 0 ? `부스터 ${ch}개` : `충전 ${Math.round(row[KI.g] * 100)}%`);
+  const gp0 = ch >= K.maxCharge ? 100 : Math.round(row[KI.g] * 100);
+  b.style.setProperty('--g', gp0);                          // 아래 부스터 버튼이 게이지처럼 차올라요
+  setTxt($('#kBn'), using ? '슝~!' : ch > 0 ? `${'🚀'.repeat(ch)} 누르면 슝!` : `충전 ${gp0}%`);
+  kRankList(row);
   const full = ch >= K.maxCharge, gp = full ? 100 : Math.round(row[KI.g] * 100);
   $('#kDGf').style.width = gp + '%'; setTxt($('#kDGt'), full ? `🚀 ${ch}개 꽉 찼어요!` : `부스터 충전 ${gp}% · 🚀 ${ch}개`);
   const R = (K.roster || []).find(x => x.i === row[0]);
@@ -2459,6 +2475,29 @@ function kartHud() {
     setTxt($('#kGtxt'), ch >= K.maxCharge ? `🚀 부스터 ${ch}개 꽉 찼어요!` : `부스터 충전 ${Math.round(g * 100)}% · 🚀 ${ch}개`);
     $('#kWho').innerHTML = R && R.driver ? `🏎️ 운전: <b>${esc(R.driver.name)}</b>님 · 🚀를 누르면 슝!` : '';
   }
+}
+// 왼쪽 세로 순위표: 순위가 바뀌면 위아래로 자리를 바꿔요
+function kRankList(row) {
+  const K = st.kart, box = $('#kRk'); if (!K || !K.info) return;
+  const order = kRanks(), T = kTrack(), rows = Object.fromEntries(K.info.t.map(r => [r[0], r]));
+  const teams = st.teams || [];
+  const key = [...order].sort().map(i => i + (teams[i] ? teams[i].n : '')).join('|');
+  if (box.dataset.n !== key) {
+    box.dataset.n = key; box.style.height = order.length * 38 + 'px';
+    box.innerHTML = order.map(i => { const t = teams[i] || { c: '#888', e: '', n: '?' };
+      return `<div class="r" data-i="${i}" style="--c:${t.c}"><span class="n"></span><span class="t">${t.e} ${esc(t.n)}</span><span class="l"></span></div>`; }).join('');
+    kt.rkPrev = {};
+  }
+  order.forEach((i, k) => {
+    const el = box.querySelector(`.r[data-i="${i}"]`); if (!el) return;
+    const r = rows[i], d = r[0] === row[0] && row[KI.drv] === me.id ? kt.d : r[KI.d];
+    el.style.transform = `translateY(${k * 38}px)`;
+    el.classList.toggle('me', i === me.team);
+    setTxt(el.querySelector('.n'), String(k + 1));
+    setTxt(el.querySelector('.l'), r[KI.fin] != null ? '🏁' : `${Math.min(K.laps, Math.max(1, Math.floor(Math.max(0, d) / T.L) + 1))}/${K.laps}`);
+    if (kt.rkPrev && kt.rkPrev[i] != null && k < kt.rkPrev[i]) { el.classList.remove('up'); void el.offsetWidth; el.classList.add('up'); }
+    kt.rkPrev[i] = k;
+  });
 }
 // 다른 차(와 팀원 화면의 우리 차): 서버가 알려준 위치를 부드럽게 따라가기
 function kPose(row, dt) {
@@ -2534,7 +2573,7 @@ function kartFrame(ts) {
   g.restore();
   // 작은 지도 (오른쪽 위)
   const m = kMini(T, Math.round(W * (drv ? 0.3 : 0.24)));
-  const mx = W - m.c.width - 10 * dpr, my = 52 * dpr + (drv ? 30 * dpr : 0);
+  const mx = W - m.c.width - 10 * dpr, my = 56 * dpr;
   g.drawImage(m.c, mx, my);
   for (const r of K.info.t) {
     const P = r[0] === row[0] ? me_ : (kt.poses[r[0]] || { x: r[KI.x], y: r[KI.y] });

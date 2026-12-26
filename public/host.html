@@ -312,7 +312,7 @@
   .standings { max-height:62vh; }
   .resSide { display:flex; flex-direction:column; gap:1.6vh; align-items:stretch; max-height:66vh; min-width:0; }
   .resQr { display:flex; gap:1vw; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:1.2vh 1vw; }
-  .resQr img { width:27vh; height:27vh; background:#fff; border-radius:12px; padding:.8vh; display:block; }
+  .resQr img { width:34vh; height:34vh; background:#fff; border-radius:12px; padding:.8vh; display:block; }
   .resQr b { display:block; font-size:2.8vh; } .resQr span { display:block; color:var(--dim); font-size:2vh; line-height:1.4; margin:.6vh 0; }
   .resQr em { font-style:normal; font-size:4.2vh; font-weight:900; color:var(--accent); letter-spacing:2px; }
   #indBox { min-height:0; overflow:hidden; display:flex; flex-direction:column; }
@@ -422,9 +422,10 @@
   /* 대회 종목 선택 */
   /* 참가자 관리 (게임 사이에 내보내기) */
   /* 게임 설명 화면: 오른쪽 아래 다시 들어오기 QR */
+  #intro { padding-right:calc(30vh + 4vw); padding-left:2vw; }   /* 오른쪽 QR 자리를 비워 둬요 */
   .introQr { position:absolute !important; right:1.6vw; bottom:2vh; display:flex; flex-direction:column; align-items:center; gap:.8vh; background:var(--card); border:1px solid var(--line);
              border-radius:16px; padding:1.2vh 1vw; text-align:center; z-index:2; }
-  .introQr img { width:19vh; height:19vh; background:#fff; border-radius:10px; padding:.6vh; display:block; }
+  .introQr img { width:30vh; height:30vh; background:#fff; border-radius:10px; padding:.6vh; display:block; }
   .introQr b { display:block; font-size:2vh; } .introQr span { display:block; color:var(--dim); font-size:1.5vh; line-height:1.35; margin:.3vh 0; }
   .introQr em { font-style:normal; font-size:3vh; font-weight:900; color:var(--accent); letter-spacing:2px; }
   /* 박 터트리기: 열린 팀은 몇 등인지 */
@@ -1212,7 +1213,7 @@ function kartHostFrame(ts) {
     P.x += (tgt.x + P.vx * age - P.x) * k; P.y += (tgt.y + P.vy * age - P.y) * k;
     let da = tgt.a - P.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; P.a += da * k;
     const R = K.roster.find(x => x.i === r[0]), col = R ? R.c : '#888';
-    KART.drawCar(g, P.x, P.y, P.a, col, { len: 17, boost: r[HKI.bu] > now, off: !!r[HKI.off] });
+    KART.drawCar(g, P.x, P.y, P.a, col, { len: 13, boost: r[HKI.bu] > now, off: !!r[HKI.off] });
     g.font = `900 ${Math.max(5, 22 / sc)}px sans-serif`; g.textAlign = 'center'; g.lineWidth = 4 / sc; g.strokeStyle = '#000a'; g.fillStyle = '#fff';
     const lab = R ? `${R.e} ${R.n}` : '';
     g.strokeText(lab, P.x, P.y - 11); g.fillText(lab, P.x, P.y - 11);

@@ -186,7 +186,7 @@
     g.fillStyle = '#9aa0a8'; g.beginPath(); g.arc(cx, cy + (cy > 0 ? -w * 0.32 : w * 0.32), w * 0.14, 0, 7); g.fill();          // 휠
   }
   function drawCar(g, x, y, a, col, o = {}) {
-    const L = (o.len || CAR.len * 1.35) * 0.68, Wd = L * 0.78;   // 작고 넓적한 카트
+    const L = (o.len || CAR.len * 1.35) * 0.95, Wd = L * 0.78;   // 게임 화면에서 잘 보이는 크기
     g.save(); g.translate(x, y); g.rotate(a); g.globalAlpha = o.ghost ? 0.6 : 1;
     if (o.boost) {                                      // 부스터 불꽃 (엔진 뒤로)
       const f = 0.7 + Math.random() * 0.6;

@@ -44,8 +44,15 @@
       const a = p.arms, sxp = sx * 1.45 * u, syp = -2.3 * u, L = 3.3 * u;
       const hx = sxp + sx * Math.sin(a) * L, hy = syp + Math.cos(a) * L;
       g.strokeStyle = col; g.lineWidth = 1.1 * u; g.beginPath(); g.moveTo(sxp, syp); g.lineTo(hx, hy); g.stroke();
-      g.fillStyle = '#ffd23f'; g.strokeStyle = '#a07800'; g.lineWidth = 0.2 * u;
-      g.beginPath(); g.arc(hx + sx * Math.sin(a) * 0.35 * u, hy + Math.cos(a) * 0.35 * u, 0.72 * u, 0, 7); g.fill(); g.stroke();
+      // 골키퍼 장갑: 손목 밴드 + 큰 손바닥 + 손가락 4개 + 엄지 (팔 방향으로)
+      g.save(); g.translate(hx, hy); g.rotate(Math.atan2(Math.cos(a), sx * Math.sin(a)) - Math.PI / 2); g.scale(1.3, 1.3);
+      g.fillStyle = '#111'; g.beginPath(); g.roundRect(-0.62 * u, -0.25 * u, 1.24 * u, 0.5 * u, 0.15 * u); g.fill();             // 손목 밴드
+      g.fillStyle = '#f5f5f5'; g.strokeStyle = '#1b1b1b'; g.lineWidth = 0.14 * u;
+      g.beginPath(); g.roundRect(-0.72 * u, 0.15 * u, 1.44 * u, 1.15 * u, 0.32 * u); g.fill(); g.stroke();                      // 손바닥
+      for (let f = 0; f < 4; f++) { g.beginPath(); g.roundRect((-0.68 + f * 0.36) * u, 1.05 * u, 0.32 * u, 0.62 * u, 0.15 * u); g.fill(); g.stroke(); }   // 손가락
+      g.beginPath(); g.roundRect(sx * 0.62 * u - 0.17 * u, 0.35 * u, 0.34 * u, 0.62 * u, 0.15 * u); g.fill(); g.stroke();       // 엄지
+      g.fillStyle = '#22c55e'; g.fillRect(-0.72 * u, 0.42 * u, 1.44 * u, 0.24 * u);                                             // 초록 줄무늬
+      g.restore();
     }
     g.fillStyle = '#f1c7a1'; g.beginPath(); g.arc(0, -4.0 * u, 1.15 * u, 0, 7); g.fill();          // 머리 (얼굴이 보여요)
     g.fillStyle = '#3b2a1a'; g.beginPath(); g.arc(0, -4.25 * u, 1.15 * u, Math.PI * 1.05, Math.PI * 1.95); g.fill();
