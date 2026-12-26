@@ -232,11 +232,11 @@
     const stand = { x: W * 0.5, y: gl - 5.45 * u, rot: 0, arms: 0.75, legs: 1 };
     let kp = stand;
     if (t >= 0 && s.gz) {
-      const f = keeperPose(s.gz, W, H, u), e = Math.min(1, Math.max(0, (t - (HIT - 0.04)) / (FLY - HIT + 0.06)));
-      // 방향은 맞혔지만 골: 몸을 날려도 손이 공까지 닿지 못해요 (공이 손 바깥으로 쏙 → 들어간 게 보여요)
-      const ee = (1 - Math.pow(1 - e, 3)) * (s.res === 'goal' && s.kz === s.gz ? 0.6 : 1);
+      // 방향은 맞혔지만 골: 공이 워낙 빨라서 키퍼가 늦게 몸을 날려요 (공이 먼저 그물에 꽂힌 뒤에 도착)
+      const late = s.res === 'goal' && s.kz === s.gz, st0 = late ? HIT + 0.09 : HIT - 0.04;
+      const f = keeperPose(s.gz, W, H, u), e = Math.min(1, Math.max(0, (t - st0) / (FLY - HIT + 0.06)));
+      const ee = (1 - Math.pow(1 - e, 3)) * (late && (s.gz - 1) % 3 !== 1 ? (s.gz <= 3 ? 0.88 : 0.8) : 1);   // 늦게 뛰어서 공 있는 곳까지는 못 가요
       const lift = (s.gz - 1) % 3 !== 1 ? Math.sin(Math.PI * e) * H * (s.gz <= 3 ? 0.03 : 0.015) : 0;    // 옆 다이빙은 살짝 포물선
-      if (s.res === 'goal' && s.kz === s.gz && (s.gz - 1) % 3 === 1) f.x -= W * 0.04 * Math.min(1, e * 1.5);   // 가운데 위: 키퍼가 살짝 왼쪽으로 뛰고 공은 오른쪽 위로
       kp = { x: stand.x + (f.x - stand.x) * ee, y: stand.y + (f.y - stand.y) * ee - lift, rot: f.rot * ee, arms: stand.arms + (f.arms - stand.arms) * ee, legs: 1 + (f.legs - 1) * ee };
     }
     keeper(g, kp, u, s.keeper || '#ff7a1a');
@@ -274,13 +274,17 @@
       let z = zoneCenter(s.kz, W, H);
       if (res === 'goal' && s.kz === s.gz) {                // 키퍼가 맞혔는데 골: 손끝을 스치고 구석으로 쏙
         const zr = zoneRect(s.kz, W, H), col = (s.kz - 1) % 3;
-        z = { x: col === 0 ? zr.x + zr.w * 0.1 : col === 2 ? zr.x + zr.w * 0.9 : zr.x + zr.w * 0.92, y: s.kz <= 3 ? zr.y + zr.h * 0.14 : zr.y + zr.h * 0.84 };
+        z = { x: col === 0 ? zr.x + zr.w * 0.16 : col === 2 ? zr.x + zr.w * 0.84 : zr.x + zr.w * 0.92, y: s.kz <= 3 ? zr.y + zr.h * 0.14 : zr.y + zr.h * 0.84 };
       }
-      const f = Math.min(1, (t - HIT) / (FLY - HIT)), fe = f;
+      const fast = res === 'goal' && s.kz === s.gz, fl = fast ? (FLY - HIT) * 0.55 : FLY - HIT, Tin = HIT + fl;   // 맞혔는데 골 = 아주 빠른 슛
+      const f = Math.min(1, (t - HIT) / fl), fe = f;
       bx = bx0 + (z.x - bx0) * fe; by = by0 + (z.y - by0) * fe - Math.sin(Math.PI * fe) * H * 0.04; br = br0 * (1 - 0.6 * fe); spin = f * 9;
       if (!s.goal && t >= T1) { const b = Math.min(1, (t - T1) / 0.2), side = (s.kz - 1) % 3 - 1 || (z.x < W / 2 ? -1 : 1);
         bx = z.x + side * W * 0.1 * b; by = z.y + (gl + H * 0.12 - z.y) * b * b - H * 0.06 * Math.sin(Math.PI * b); br = br0 * 0.4 * (1 + 0.7 * b); spin = 9 - b * 5; }
-      if (s.goal && t >= T1) { const b = Math.min(1, (t - T1) / 0.15); by = z.y + Math.min(gl - br0 * 0.4 - z.y, H * 0.05 * b * b); br = br0 * 0.4; spin = 9 + b; }   // 그물에 걸려 떨어져요
+      if (s.goal && fast && t >= Tin) {                     // 그물 구석에 꽂혔다가 바닥으로 툭 떨어져서 옆 그물 쪽으로 굴러가요
+        const b = Math.min(1, (t - Tin) / 0.22), side = (s.kz - 1) % 3 === 0 ? -1 : 1;
+        by = z.y + (gl - br0 * 0.45 - z.y) * b * b; bx = z.x + side * W * 0.012 * b; br = br0 * 0.4; spin = 9 + b * 4;
+      } else if (s.goal && t >= T1) { const b = Math.min(1, (t - T1) / 0.15); by = z.y + Math.min(gl - br0 * 0.4 - z.y, H * 0.05 * b * b); br = br0 * 0.4; spin = 9 + b; }   // 그물에 걸려 떨어져요
     }
     if (by > gl - 2 || !(t >= HIT)) { g.fillStyle = '#0004'; g.beginPath(); g.ellipse(bx, Math.max(by, gl) + br * 0.9, br * 1.1, br * 0.3, 0, 0, 7); g.fill(); }
     ball(g, bx, by, br, spin);
