@@ -2554,12 +2554,13 @@ function kartFrame(ts) {
     const P = kPose(row, dt); me_ = { x: P.x, y: P.y, a: P.a, off: !!row[KI.off] };
   }
   // 카메라: 내 차가 화면 아래쪽, 가는 방향을 더 많이 보이게 (북쪽이 위 · 지도처럼)
-  const viewW = 88, sc = W / viewW, look = 10;   // 조금 멀리서 봐요 (코너에서 화면이 덜 출렁이게)
-  const lx = Math.cos(me_.a) * look, ly = Math.sin(me_.a) * look, kc = Math.min(1, dt * 1.6);
+  const viewW = 62, sc = W / viewW, look = 9;    // 카트 가까이에서 봐요
+  // 옆으로는 조금만 앞을 보여 줘요 (왼쪽 순위표에 카트가 가려지지 않게)
+  const lx = Math.cos(me_.a) * look * 0.25, ly = Math.sin(me_.a) * look * 0.8, kc = Math.min(1, dt * 1.6);
   if (!kt.cam || kt.camFor !== row[0]) { kt.cam = { x: lx, y: ly }; kt.camFor = row[0]; }
   kt.cam.x += (lx - kt.cam.x) * kc; kt.cam.y += (ly - kt.cam.y) * kc;   // 가는 방향으로 천천히 따라가요
   const cx = me_.x + kt.cam.x, cy = me_.y + kt.cam.y;
-  g.save(); g.translate(W / 2, H * 0.5); g.scale(sc, sc); g.translate(-cx, -cy);
+  g.save(); g.translate(W / 2, H * 0.62); g.scale(sc, sc); g.translate(-cx, -cy);   // 내 카트는 화면 살짝 아래쪽 (위의 순위표·지도에 안 가려지게)
   const vh = H / sc, view = [cx - viewW, cy - vh, cx + viewW, cy + vh];
   KART.drawTrack(g, T, sc, view);
   const now = serverNow(), teams = st.teams || [];

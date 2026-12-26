@@ -232,8 +232,11 @@
     const stand = { x: W * 0.5, y: gl - 5.45 * u, rot: 0, arms: 0.75, legs: 1 };
     let kp = stand;
     if (t >= 0 && s.gz) {
-      const f = keeperPose(s.gz, W, H, u), e = Math.min(1, Math.max(0, (t - (HIT - 0.04)) / (FLY - HIT + 0.06))), ee = 1 - Math.pow(1 - e, 3);
+      const f = keeperPose(s.gz, W, H, u), e = Math.min(1, Math.max(0, (t - (HIT - 0.04)) / (FLY - HIT + 0.06)));
+      // 방향은 맞혔지만 골: 몸을 날려도 손이 공까지 닿지 못해요 (공이 손 바깥으로 쏙 → 들어간 게 보여요)
+      const ee = (1 - Math.pow(1 - e, 3)) * (s.res === 'goal' && s.kz === s.gz ? 0.6 : 1);
       const lift = (s.gz - 1) % 3 !== 1 ? Math.sin(Math.PI * e) * H * (s.gz <= 3 ? 0.03 : 0.015) : 0;    // 옆 다이빙은 살짝 포물선
+      if (s.res === 'goal' && s.kz === s.gz && (s.gz - 1) % 3 === 1) f.x -= W * 0.04 * Math.min(1, e * 1.5);   // 가운데 위: 키퍼가 살짝 왼쪽으로 뛰고 공은 오른쪽 위로
       kp = { x: stand.x + (f.x - stand.x) * ee, y: stand.y + (f.y - stand.y) * ee - lift, rot: f.rot * ee, arms: stand.arms + (f.arms - stand.arms) * ee, legs: 1 + (f.legs - 1) * ee };
     }
     keeper(g, kp, u, s.keeper || '#ff7a1a');
@@ -271,7 +274,7 @@
       let z = zoneCenter(s.kz, W, H);
       if (res === 'goal' && s.kz === s.gz) {                // 키퍼가 맞혔는데 골: 손끝을 스치고 구석으로 쏙
         const zr = zoneRect(s.kz, W, H), col = (s.kz - 1) % 3;
-        z = { x: col === 0 ? zr.x + zr.w * 0.14 : col === 2 ? zr.x + zr.w * 0.86 : zr.x + zr.w * 0.5, y: s.kz <= 3 ? zr.y + zr.h * 0.18 : zr.y + zr.h * 0.82 };
+        z = { x: col === 0 ? zr.x + zr.w * 0.1 : col === 2 ? zr.x + zr.w * 0.9 : zr.x + zr.w * 0.92, y: s.kz <= 3 ? zr.y + zr.h * 0.14 : zr.y + zr.h * 0.84 };
       }
       const f = Math.min(1, (t - HIT) / (FLY - HIT)), fe = f;
       bx = bx0 + (z.x - bx0) * fe; by = by0 + (z.y - by0) * fe - Math.sin(Math.PI * fe) * H * 0.04; br = br0 * (1 - 0.6 * fe); spin = f * 9;
