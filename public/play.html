@@ -2470,7 +2470,7 @@ function kartHud() {
   $('#kDGf').style.width = gp + '%'; setTxt($('#kDGt'), full ? `🚀 ${ch}개 꽉 찼어요!` : `부스터 충전 ${gp}% · 🚀 ${ch}개`);
   const R = (K.roster || []).find(x => x.i === row[0]);
   if (!drv) {
-    const pend = Math.max(0, kt.taps - kt.tapSent), g = Math.min(1, row[KI.g] + pend / 100);   // 팀원 모두 합쳐 100번 = 부스터 1개
+    const pend = Math.max(0, kt.taps - kt.tapSent), g = Math.min(1, row[KI.g] + pend / ((K.info.need && K.info.need[row[0]]) || 20));   // 팀원 수 × 20번 = 부스터 1개
     $('#kGfill').style.width = (ch >= K.maxCharge ? 100 : g * 100) + '%';
     setTxt($('#kGtxt'), ch >= K.maxCharge ? `🚀 부스터 ${ch}개 꽉 찼어요!` : `부스터 충전 ${Math.round(g * 100)}% · 🚀 ${ch}개`);
     $('#kWho').innerHTML = R && R.driver ? `🏎️ 운전: <b>${esc(R.driver.name)}</b>님 · 🚀를 누르면 슝!` : '';
