@@ -1614,10 +1614,8 @@ function pkRole(m) {
 function pkStart() {
   pk.pick = null; pk.key = ''; pk.roleKey = ''; pk.resKey = '';
   const z = $('#pkZones');
-  if (!z.firstChild) {
-    for (let n = 1; n <= 6; n++) { const r = PK.zoneRect(n, 1, 1), b = document.createElement('button'); b.dataset.z = n;
-      Object.assign(b.style, { left: r.x * 100 + '%', top: r.y * 100 + '%', width: r.w * 100 + '%', height: r.h * 100 + '%' }); z.appendChild(b); }
-  }
+  if (!z.firstChild) for (let n = 1; n <= 6; n++) { const b = document.createElement('button'); b.dataset.z = n; z.appendChild(b); }
+  pk.zkey = '';
   pkView();
   if (!pk.raf) pk.raf = requestAnimationFrame(pkFrame);
 }
@@ -1666,6 +1664,11 @@ function pkFrame() {
   const cv = $('#pkCv'), dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
   if (!W || !H) return;
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  if (pk.zkey !== W + 'x' + H) {                           // 누르는 칸을 그림 속 골대 구역에 딱 맞춰요 (화면 비율이 바뀌면 다시)
+    pk.zkey = W + 'x' + H;
+    [...$('#pkZones').children].forEach(b => { const r = PK.zoneRect(+b.dataset.z, W, H);
+      Object.assign(b.style, { left: r.x / W * 100 + '%', top: r.y / H * 100 + '%', width: r.w / W * 100 + '%', height: r.h / H * 100 + '%' }); });
+  }
   const g = cv.getContext('2d'), m = pkMatch(), now = serverNow();
   const s = { zones: false };
   if (m) {
