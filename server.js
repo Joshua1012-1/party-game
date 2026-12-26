@@ -38,7 +38,7 @@ const GAMES = {
   bak:      { name: '박 터트리기',     type: 'bak', duration: 90000, teamOnly: true, per: 10, cool: 260 },                  // 팀전 전용: 팀원 1명당 10번 맞히면 박이 열림 (인원이 달라도 공평)
   three:    { name: '2인3각',          type: 'three', duration: 0, teamOnly: true, per: 24, win: 350, minGap: 160, stun: 700 },   // 팀전 전용: 2명씩 짝 → 왼쪽=오른발, 오른쪽=왼발 같이 눌러야 한 걸음 · 짝끼리 이어달리기
   pk:       { name: '승부차기',        type: 'pk', duration: 1200000, teamOnly: true, kicks: 5, aimMs: 7000, showMs: 3900, maxKicks: 10 },   // 팀전 전용: 팀 수가 짝수면 토너먼트, 홀수면 모든 팀이 컴퓨터와
-  kart:     { name: '카트 레이스',     type: 'kart', duration: 150000, teamOnly: true, per: 100, maxPerSec: 14, boostMs: 2500, maxCharge: 2 },   // 팀원들이 모두 합쳐 100번 누르면 부스터 1개   // 팀전 전용: 팀장은 운전, 팀원은 연타로 부스터 충전
+  kart:     { name: '카트 레이스',     type: 'kart', duration: 150000, teamOnly: true, per: 20, maxPerSec: 14, boostMs: 2500, maxCharge: 2 },   // 팀원 1명당 20번 (예: 팀원 5명이면 모두 합쳐 100번) 누르면 부스터 1개 → 인원이 달라도 공평   // 팀전 전용: 팀장은 운전, 팀원은 연타로 부스터 충전
   jump:     { name: '단체줄넘기',      type: 'jump', duration: 60000, teamOnly: true, enterMax: 0 },      // 팀전 전용: 모두 줄 안에서 시작 → 점프! 점점 빨라짐, 많이 넘은 팀 승리
   dash:     { name: '달려달려',        type: 'survive', duration: 60000 },                                  // 다가오는 길을 벗어나지 않고 오래 버티기
   rps:      { name: '가위바위보',      type: 'count', duration: 30000, maxPerSec: 4, unit: '번 성공', tieMiss: true },   // 지시대로 이기기/지기 · 많이 성공한 사람 (같으면 덜 틀린 사람)
@@ -415,6 +415,7 @@ function kartDriverOf(room, i) {          // 팀장이 정한 사람이 운전 (
   const m = relayMembers(room, i)[0]; return m ? m.id : null;
 }
 function kartHelpers(room, T) { return [...room.players.values()].filter(p => p.team === T.i && p.inGame && p.id !== T.driver && !leftGame(p)); }
+function kartNeed(room, T) { return Math.max(1, kartHelpers(room, T).length) * GAMES.kart.per; }   // 부스터 1개에 필요한 연타 수 (지금 남은 팀원 수 × 20)
 function kartAdd(T, amt) {                // 게이지가 꽉 차면 부스터 1개 (최대 2개까지 모아둘 수 있어요)
   const g = GAMES.kart; T.gauge += amt;
   while (T.gauge >= 1 && T.charges < g.maxCharge) { T.gauge -= 1; T.charges++; }
@@ -423,7 +424,8 @@ function kartAdd(T, amt) {                // 게이지가 꽉 차면 부스터 1
 const r3 = v => Math.round(v * 1000) / 1000;
 function kartInfo(room) {                 // [팀, 달린 거리(m), x, y, 방향, 게이지, 부스터 수, 부스터 끝 시각, 도착 시간, 길 밖?, 운전수, 쓴 부스터 수]
   return { t: room.kart.teams.map(T => [T.i, Math.round(T.d * 10) / 10, Math.round(T.x * 100) / 100, Math.round(T.y * 100) / 100, Math.round(T.a * 1000) / 1000,
-    r3(T.gauge), T.charges, T.boostUntil, T.fin, T.off ? 1 : 0, T.driver, T.boosts]) };
+    r3(T.gauge), T.charges, T.boostUntil, T.fin, T.off ? 1 : 0, T.driver, T.boosts]),
+    need: Object.fromEntries(room.kart.teams.map(T => [T.i, kartNeed(room, T)])) };   // 팀마다 부스터 1개에 필요한 연타 수
 }
 const kartLayout = room => (room.seed >>> 0) % KART.LAYOUTS.length;   // 판마다 서킷이 바뀌어요
 function kartGrid(track, n) {             // 출발 자리: 출발선 뒤에 2줄로
@@ -1197,7 +1199,7 @@ function handleInput(room, p, body) {
       const c = Math.floor(Number(body.c)); if (!Number.isFinite(c) || c <= p.score) return;
       const el = (now - (p.lastTapAt || room.startAt)) / 1000, add = Math.min(c - p.score, Math.ceil(g.maxPerSec * el) + 2);
       p.score += add; p.lastTapAt = now;
-      kartAdd(T, add / g.per);                                         // 팀원들이 모두 합쳐 100번 = 부스터 1개
+      kartAdd(T, add / kartNeed(room, T));                             // 팀원 수 × 20번 = 부스터 1개
       K.dirty = true; room.dirty = true;
     }
     return;
