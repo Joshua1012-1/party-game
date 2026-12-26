@@ -254,7 +254,7 @@ const CPU = -1;
 //  1·3번(위 구석): 맞힘 → 골 52.5% · 선방 22.5% · 빗나감 25%  /  틀림 → 골 75% · 빗나감 25%
 //  2·4·6번:        맞힘 → 골 5% · 선방 80% · 빗나감 15%      /  틀림 → 골 85% · 빗나감 15%
 //  5번(아래 가운데): 맞힘 → 선방 100%                        /  틀림 → 골 100%
-const PK_ODDS = { corner: { hit: [0.525, 0.225, 0.25], miss: [0.75, 0, 0.25] }, side: { hit: [0.05, 0.8, 0.15], miss: [0.85, 0, 0.15] }, low: { hit: [0, 1, 0], miss: [1, 0, 0] } };
+const PK_ODDS = { corner: { hit: [0.575, 0.245, 0.18], miss: [0.82, 0, 0.18] }, side: { hit: [0.05, 0.8, 0.15], miss: [0.85, 0, 0.15] }, low: { hit: [0, 1, 0], miss: [1, 0, 0] } };
 const pkKind = z => z === 1 || z === 3 ? 'corner' : z === 5 ? 'low' : 'side';
 function pkRoll(kz, gz) {
   const [pg, ps] = PK_ODDS[pkKind(kz)][kz === gz ? 'hit' : 'miss'], r = Math.random();
