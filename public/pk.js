@@ -52,7 +52,7 @@
       const hx = sxp + sx * Math.sin(a) * L, hy = syp + Math.cos(a) * L;
       g.strokeStyle = col; g.lineWidth = 1.1 * u; g.beginPath(); g.moveTo(sxp, syp); g.lineTo(hx, hy); g.stroke();
       // 골키퍼 장갑: 손목 밴드 + 큰 손바닥 + 손가락 4개 + 엄지 (팔 방향으로)
-      g.save(); g.translate(hx, hy); g.rotate(Math.atan2(Math.cos(a), sx * Math.sin(a)) - Math.PI / 2); g.scale(1.3, 1.3);
+      g.save(); g.translate(hx, hy); g.rotate(Math.atan2(Math.cos(a), sx * Math.sin(a)) - Math.PI / 2); g.scale(0.95, 0.95);   // 장갑 크기 (손 크기에 맞게)
       g.fillStyle = '#111'; g.beginPath(); g.roundRect(-0.62 * u, -0.25 * u, 1.24 * u, 0.5 * u, 0.15 * u); g.fill();             // 손목 밴드
       g.fillStyle = '#f5f5f5'; g.strokeStyle = '#1b1b1b'; g.lineWidth = 0.14 * u;
       g.beginPath(); g.roundRect(-0.72 * u, 0.15 * u, 1.44 * u, 1.15 * u, 0.32 * u); g.fill(); g.stroke();                      // 손바닥
@@ -267,7 +267,7 @@
       }
     }
     // 공: 점 → 고른 구역 한가운데 (멀어질수록 작게) · 막히면 골키퍼 몸에 맞고 튕겨 나와요
-    const bx0 = W / 2 + G.gw * 0.08, by0 = SPOT.y * H, br0 = G.gh * 0.11, T1 = FLY;
+    const bx0 = W / 2 + G.gw * 0.08, by0 = SPOT.y * H, br0 = G.gh * 0.15, T1 = FLY;
     let bx = bx0, by = by0, br = br0, spin = 0;
     const res = s.res || (s.goal ? 'goal' : 'save');
     if (t >= HIT && s.kz && res === 'miss') {             // 빗나감: 위 줄은 크로스바 위로, 옆은 골대 밖으로
