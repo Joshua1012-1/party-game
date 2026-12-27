@@ -25,6 +25,23 @@
   #sndHint.on { display:block; }
   #muteBtn { position:fixed; left:10px; bottom:max(10px, env(safe-area-inset-bottom)); z-index:6; background:#0007; border:1px solid var(--line);
              color:#fff; border-radius:999px; font-size:18px; width:40px; height:40px; padding:0; opacity:.75; }
+  /* 관리자로 혼자 테스트 (진행자 화면 없이 폰 하나로) */
+  #testOpen { margin:14px auto 0; display:block; background:none; border:1px dashed #ffffff40; color:var(--dim); font:inherit; font-size:14px; font-weight:700; padding:10px 16px; border-radius:12px; }
+  .tdlg { position:fixed; inset:0; z-index:40; background:#000b; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .tdlg .box { width:min(100%,380px); background:var(--card); border:1px solid var(--line); border-radius:20px; padding:22px 20px; text-align:center; max-height:88vh; overflow:auto; }
+  .tdlg h2 { font-size:21px; margin-bottom:6px; } .tdlg p { color:var(--dim); font-size:14px; line-height:1.5; margin-bottom:14px; }
+  .tdlg input { width:100%; font:inherit; font-size:22px; text-align:center; letter-spacing:4px; padding:12px; border-radius:12px; border:2px solid var(--line); background:#14122a; color:#fff; outline:none; margin-bottom:12px; -webkit-user-select:text; user-select:text; }
+  .tdlg .seg { display:flex; gap:8px; margin-bottom:12px; } .tdlg .seg button { flex:1; font:inherit; font-size:16px; font-weight:800; padding:12px 6px; border-radius:12px; border:2px solid var(--line); background:#14122a; color:#fff; }
+  .tdlg .seg button.on { border-color:var(--accent); background:#3a3010; }
+  .tdlg .err { color:#ff6b6b; font-size:14px; min-height:20px; margin-bottom:8px; }
+  .tdlg .no { margin-top:10px; background:none; border:0; color:var(--dim); font:inherit; font-size:15px; padding:8px; }
+  .tdlg .glist { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:6px 0 12px; }
+  .tdlg .glist button { font:inherit; font-size:12px; font-weight:700; color:#fff; background:#14122a; border:1px solid var(--line); border-radius:12px; padding:9px 4px; line-height:1.25; }
+  .tdlg .glist button b { display:block; font-size:24px; }
+  .tdlg .glist button.team { border-color:#5b8cff66; }
+  #admBtn { position:fixed; right:10px; bottom:max(10px, env(safe-area-inset-bottom)); z-index:30; background:#3a3010; border:1px solid var(--accent); color:var(--accent); font:inherit; font-size:15px; font-weight:900; padding:10px 14px; border-radius:999px; box-shadow:0 4px 14px #0007; }
+  #admStop { position:fixed; right:8px; top:max(8px, env(safe-area-inset-top)); z-index:30; background:#000a; border:1px solid #ffffff44; color:#fff; font:inherit; font-size:13px; font-weight:800; padding:6px 10px; border-radius:999px; opacity:.75; }
+  #admBegin { margin-top:14px; }
   html,body { height:100%; overscroll-behavior:none; }
   body { background:var(--bg); color:var(--text);
          font-family:-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
@@ -581,6 +598,26 @@
 </head>
 <body>
 <button id="muteBtn" title="소리 켜기/끄기">🔊</button>
+<button id="admBtn" hidden>🛠️ 관리</button>
+<button id="admStop" hidden>⏹ 그만하기</button>
+<div class="tdlg" id="testDlg" hidden><div class="box">
+  <h2>🛠️ 관리자로 혼자 테스트</h2>
+  <p>진행자 화면 없이 이 폰 하나로 게임을 시험해 봐요.<br>진행자 비밀번호를 넣어 주세요.</p>
+  <input id="tPw" type="password" inputmode="numeric" autocomplete="off" placeholder="비밀번호">
+  <div class="seg" id="tMode"><button data-m="solo" class="on">👤 개인전</button><button data-m="team">👥 팀전 (2팀)</button></div>
+  <div class="err" id="tErr"></div>
+  <button class="btn" id="tGo">테스트방 만들기</button>
+  <button class="no" id="tNo">닫기</button>
+</div></div>
+<div class="tdlg" id="admDlg" hidden><div class="box">
+  <h2>🛠️ 테스트 관리</h2>
+  <p id="admInfo"></p>
+  <div class="glist" id="admGames"></div>
+  <button class="btn" id="admLobby" style="background:#2e2850;color:#fff">🏠 대기실로</button>
+  <button class="btn" id="admNew" style="background:#2e2850;color:#fff;margin-top:8px">🔁 새 테스트방 (개인전 ↔ 팀전)</button>
+  <div class="err" id="admErr" style="margin-top:8px"></div>
+  <button class="no" id="admNo">닫기</button>
+</div></div>
 <div id="sndHint">🔊 화면을 한 번 눌러 소리 켜기</div>
 <div id="meTag"><span class="meAva" data-size="32"></span><span class="myname"></span></div>
 <div id="net">연결이 끊겼어요. 다시 연결하는 중…</div>
@@ -603,6 +640,7 @@
     <div class="teams" id="teamGrid"></div>
   </div>
   <div class="joinbar"><div class="err" id="err"></div><button class="btn" id="joinBtn" disabled>입장하기</button></div>
+  <button id="testOpen">🛠️ 관리자로 혼자 테스트</button>
 </section>
 
 <section id="wait" class="view">
@@ -630,7 +668,9 @@
   <div id="iRelay" hidden></div>
   <div class="sensor" id="iSensor" hidden></div>
   <button class="btn small" id="iSensorBtn" hidden>📳 흔들기 센서 켜기</button>
-  <p class="dim pulse" style="font-size:15px">진행자가 시작하면 바로 카운트다운!</p>
+  <p class="dim pulse" style="font-size:15px" id="iWaitHost">진행자가 시작하면 바로 카운트다운!</p>
+  <button class="btn" id="admBegin" hidden>▶ 게임 시작 (테스트)</button>
+  <button class="no" id="admPick" hidden style="background:none;border:0;color:var(--dim);font:inherit;font-size:15px;padding:6px">🛠️ 다른 게임 고르기</button>
 </section>
 
 <section id="countdown" class="view">
@@ -926,6 +966,7 @@ function show(id) {
   $('#meTag').classList.toggle('on', !!me && ['countdown', 'shake', 'tap', 'reaction', 'rub', 'colorgame', 'tensec', 'gauge', 'numbers', 'hurdle', 'tug', 'balloon', 'nunchi', 'balance', 'updown', 'relay', 'bak', 'jump', 'kart', 'pk', 'dash', 'rps', 'bomb', 'typing', 'catch', 'three'].includes(id));
   $('#muteBtn').hidden = !['wait', 'result', 'final', 'intro'].includes(id) || (st && (st.state === 'countdown' || st.state === 'playing'));   // 게임 중에는 실수로 눌리지 않게 숨김
   if (id === 'join') refreshTaken();
+  admView(id);
 }
 function netBanner(on) { $('#net').classList.toggle('on', on); }
 async function post(path, body, timeout = 8000) {
@@ -964,8 +1005,73 @@ setInterval(() => { if (me && document.visibilityState === 'visible' && Date.now
 setInterval(() => { if (me && document.visibilityState === 'visible') post('/api/ping', { r: code, pid: me.id }, 4000).catch(() => {}); }, 5000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && me) syncClock(3); });
 
+// ---------------- 관리자로 혼자 테스트 ----------------
+// 비밀번호 확인 → 이 폰이 진행자 겸 참가자가 돼요 (진행자 열쇠는 이 폰에만 저장)
+const TEST_KEY = 'pg_test';
+var test = null; try { const t = JSON.parse(localStorage.getItem(TEST_KEY) || 'null'); if (t && t.code === code) test = t; } catch (_) {}
+let tMode = 'solo', admGamesList = null;
+$('#testOpen').onclick = () => { $('#tErr').textContent = ''; $('#tPw').value = ''; $('#testDlg').hidden = false; setTimeout(() => $('#tPw').focus(), 50); };
+$('#tNo').onclick = () => { $('#testDlg').hidden = true; };
+$('#tMode').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; tMode = b.dataset.m; [...$('#tMode').children].forEach(x => x.classList.toggle('on', x === b)); };
+$('#tPw').addEventListener('keydown', e => { if (e.key === 'Enter') $('#tGo').click(); });
+async function makeTestRoom(mode, pw) {
+  if (pw != null) await post('/api/login', { pw });                        // 맞으면 잠깐(1분) 진행자로 인정받아요
+  const old = test ? { r: test.code, key: test.hostKey } : null;
+  const r = await post('/api/room', { mode, teams: 2, old });
+  localStorage.setItem(TEST_KEY, JSON.stringify({ code: r.code, hostKey: r.hostKey, mode: r.mode }));
+  location.href = '/p?r=' + r.code;                                         // 새 테스트방으로 들어가요 (닉네임·동물/팀 고르기는 평소처럼)
+}
+$('#tGo').onclick = async () => {
+  const pw = $('#tPw').value.trim(); if (!pw) { $('#tErr').textContent = '비밀번호를 넣어 주세요'; return; }
+  $('#tGo').disabled = true; $('#tErr').textContent = '';
+  try { await makeTestRoom(tMode, pw); }
+  catch (e) { $('#tErr').textContent = e.status === 429 ? '너무 많이 틀렸어요. 1분 뒤에 다시 해 주세요' : e.status === 403 ? '비밀번호가 달라요' : (e.message || '다시 시도해 주세요'); $('#tGo').disabled = false; }
+};
+async function adm(action, extra) {
+  if (!test) return;
+  $('#admErr').textContent = '';
+  try { await post('/api/host', { r: code, key: test.hostKey, action, ...extra }); $('#admDlg').hidden = true; }
+  catch (e) { $('#admErr').textContent = e.status === 403 ? '테스트방이 없어졌어요. 새 테스트방을 만들어 주세요' : '이 게임은 지금 시작할 수 없어요'; }
+}
+async function admOpen() {
+  if (!admGamesList) { try { admGamesList = await fetch('/api/config', { cache: 'no-store' }).then(r => r.json()); } catch (_) { admGamesList = null; } }
+  const team = st.mode === 'team', TXT = window.GAME_TEXT || {};
+  const order = admGamesList ? admGamesList.order.filter(g => team || !admGamesList.games[g].teamOnly) : [];
+  $('#admInfo').innerHTML = `방 ${code} · ${team ? '팀전 (2팀)' : '개인전'}<br>게임을 누르면 설명 화면이 나오고, <b>▶ 게임 시작</b>을 누르면 시작해요.` + (team ? '' : '<br>팀 게임은 팀전 테스트방에서 할 수 있어요.');
+  $('#admGames').innerHTML = order.map(g => { const t = TXT[g] || {}, isT = admGamesList.games[g].teamOnly;
+    return `<button data-g="${g}" class="${isT ? 'team' : ''}"><b>${t.icon || '🎮'}</b>${esc(t.name || admGamesList.games[g].name)}</button>`; }).join('') || '<div class="dim">게임 목록을 불러오지 못했어요</div>';
+  $('#admNew').textContent = team ? '🔁 새 테스트방 (개인전으로)' : '🔁 새 테스트방 (팀전으로)';
+  $('#admErr').textContent = ''; $('#admDlg').hidden = false;
+}
+$('#admBtn').onclick = admOpen;
+$('#admNo').onclick = () => { $('#admDlg').hidden = true; };
+$('#admGames').onclick = e => { const b = e.target.closest('[data-g]'); if (b) adm('intro', { game: b.dataset.g }); };
+$('#admLobby').onclick = () => adm('lobby');
+$('#admNew').onclick = async () => {
+  $('#admErr').textContent = '';
+  try { await makeTestRoom(st.mode === 'team' ? 'solo' : 'team', null); }
+  catch (e) { if (e.status === 401) { $('#admDlg').hidden = true; $('#testOpen').click(); $('#tMode').querySelector(`[data-m="${st.mode === 'team' ? 'solo' : 'team'}"]`).click(); $('#tErr').textContent = '비밀번호를 한 번 더 넣어 주세요'; } else $('#admErr').textContent = e.message || '다시 시도해 주세요'; }
+};
+$('#admBegin').onclick = () => adm('begin');
+$('#admPick').onclick = admOpen;
+$('#admStop').onclick = () => { if (confirmStop()) adm('lobby'); };
+let stopArm = 0;
+function confirmStop() {                                          // 실수로 눌러도 바로 멈추지 않게: 3초 안에 한 번 더 누르면 멈춰요
+  if (Date.now() - stopArm < 3000) { stopArm = 0; $('#admStop').textContent = '⏹ 그만하기'; return true; }
+  stopArm = Date.now(); $('#admStop').textContent = '한 번 더 누르면 그만'; setTimeout(() => { if (stopArm && Date.now() - stopArm >= 2900) { stopArm = 0; $('#admStop').textContent = '⏹ 그만하기'; } }, 3000);
+  return false;
+}
+function admView(id) {
+  const on = !!test && !!me, calm = ['wait', 'result', 'final', 'intro'].includes(id) && !(st && (st.state === 'countdown' || st.state === 'playing'));
+  $('#admBtn').hidden = !on || !calm || id === 'intro';      // 설명 화면에서는 아래 '다른 게임 고르기'로 (시작 버튼을 가리지 않게)
+  $('#admPick').hidden = !on || id !== 'intro'; $('#iWaitHost').hidden = on;
+  $('#admStop').hidden = !on || calm || id === 'join';
+  $('#admBegin').hidden = !on || id !== 'intro';
+  if (!on || !calm) $('#admDlg').hidden = true;
+}
+
 // ---------------- 입장 ----------------
-if (!code) $('#codeIn').hidden = false; else $('#roomInfo').textContent = `방 ${code}에 입장합니다`;
+if (!code) $('#codeIn').hidden = false; else $('#roomInfo').textContent = `방 ${code}에 입장합니다` + (test ? ' · 🛠️ 테스트방' : '');
 const { ANIMALS, COLORS, TEAMS, avatar } = window.PG;
 let pickT = null;   // 팀전에서 고른 팀
 let touched = false;   // 사용자가 직접 고르기 전(지난번 선택 자동 채움)에는 충돌 안내를 띄우지 않음
@@ -1276,7 +1382,7 @@ function onState(s) {
   }
   if (st.state === 'lobby') {
     $('#waitMsg').textContent = '곧 게임이 시작돼요!';
-    $('#waitSub').textContent = '진행자 화면을 봐주세요 👀';
+    $('#waitSub').textContent = test ? '오른쪽 아래 🛠️ 관리 버튼으로 게임을 골라요' : '진행자 화면을 봐주세요 👀';
     updateSensorBox(); renderTeamSwitch(); return show('wait');
   }
   renderTeamSwitch();
@@ -1299,7 +1405,7 @@ function onState(s) {
     }
     if (st.game === 'tap') {
       $('#tapCount').textContent = localCount; $('#tapProg').style.width = (localCount / st.goal * 100) + '%';
-      $('#tapMsg').textContent = localCount >= st.goal ? '🏁 완주!' : '연타!!'; show('tap');
+      $('#tapMsg').textContent = localCount >= st.goal ? '🎉 성공!' : '연타!!'; show('tap');
     }
     if (st.game === 'reaction') {
       if (react.sent) return show('reaction');
@@ -1552,7 +1658,7 @@ tapZone.addEventListener('pointerdown', e => {
   tapZone.classList.add('hit'); setTimeout(() => tapZone.classList.remove('hit'), 60);
   if (localCount >= st.goal) {
     finishAt = Math.round(serverNow() - st.startAt);
-    $('#tapMsg').textContent = '🏁 완주!'; vibrate(200); SND.fx.finish(); flush();
+    $('#tapMsg').textContent = '🎉 성공!'; vibrate(200); SND.fx.finish(); flush();
   }
 });
 tapZone.addEventListener('contextmenu', e => e.preventDefault());
