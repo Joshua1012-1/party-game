@@ -26,7 +26,7 @@ const GRACE_MS = 1500;       // 시간 종료 후, 데이터 지연으로 늦게
 //  nunchi  : 눈치 게임 — 번호를 혼자 외치면 성공, 동시에 외치면 탈락
 const GAMES = {
   shake:    { name: '흔들기 대결',     type: 'count', duration: 20000, maxPerSec: 12, unit: '회' },
-  tap:      { name: '클릭클릭',     type: 'race', duration: 30000, maxPerSec: 30, goal: 150 },
+  tap:      { name: '클릭클릭',     type: 'race', duration: 30000, maxPerSec: 30, goal: 150, unit: '번' },
   reaction: { name: '순발력 테스트',   type: 'reaction' },
   rub:      { name: '문질문질',        type: 'count', duration: 15000, maxPerSec: 20, unit: '회' },
   color:    { name: '색깔 맞추기',     type: 'count', duration: 30000, maxPerSec: 4, unit: '개 정답' },
@@ -850,7 +850,7 @@ function label(g, p) {
     case 'nunchi': return p.ncall ? `✅ ${p.ncall}번 세이프` : p.nout ? `💥 탈락 (${p.nout}번을 같이 외침)` : '💥 탈락 (끝까지 못 외침)';
     case 'race':
       if (p.ud) return p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(1)}초 · ${p.ud.hist.length}번 만에 정답` : `못 맞힘 (정답 ${p.ud.secret})`;
-      return (p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(2)}초 완주` : `${p.score} / ${g.goal}${g.unit === '칸' ? '칸' : ''}`)
+      return (p.finishedAt != null ? `${(p.finishedAt / 1000).toFixed(2)}초 ${g === GAMES.tap ? '성공' : '완주'}` : `${p.score} / ${g.goal}${g.unit === '칸' || g.unit === '번' ? g.unit : ''}`)
       + (p.trips ? ` · 넘어짐 ${p.trips}번` : '');
     case 'reaction': return p.falseStart ? '부정출발' : p.reaction == null ? '무응답' : `${p.reaction}ms`;
     case 'timing': {
