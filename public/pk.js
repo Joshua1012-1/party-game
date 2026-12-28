@@ -2,7 +2,7 @@
 (function (root) {
   // 골대(화면 비율): 왼쪽·오른쪽·위·아래(골라인)
   const GOAL = { x0: 0.12, x1: 0.88, y0: 0.17, y1: 0.5 };
-  const SPOT = { x: 0.56, y: 0.84 };
+  const SPOT = { x: 0.5, y: 0.84 };
   // 차는 장면 시간표 (t = 0~1, 전체 ANIM ms): 달려가기 → 디딤발 · 뒤로 젖히기 → 임팩트 → 공 날아감 → 결과
   const ANIM = 2300, RUN = 0.42, BACK = 0.47, HIT = 0.55, FLY = 0.75, REVEAL = 0.76;
   // 1~6 구역 (위 1·2·3, 아래 4·5·6)
@@ -267,7 +267,7 @@
       }
     }
     // 공: 점 → 고른 구역 한가운데 (멀어질수록 작게) · 막히면 골키퍼 몸에 맞고 튕겨 나와요
-    const bx0 = W / 2 + G.gw * 0.08, by0 = SPOT.y * H, br0 = G.gh * 0.15, T1 = FLY;
+    const bx0 = W / 2, by0 = SPOT.y * H,   /* 공은 골대 한가운데 앞 */ br0 = G.gh * 0.15, T1 = FLY;
     let bx = bx0, by = by0, br = br0, spin = 0;
     const res = s.res || (s.goal ? 'goal' : 'save');
     if (t >= HIT && s.kz && res === 'miss') {             // 빗나감: 위 줄은 크로스바 위로, 옆은 골대 밖으로

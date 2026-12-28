@@ -39,6 +39,16 @@
   .tdlg .glist button { font:inherit; font-size:12px; font-weight:700; color:#fff; background:#14122a; border:1px solid var(--line); border-radius:12px; padding:9px 4px; line-height:1.25; }
   .tdlg .glist button b { display:block; font-size:24px; }
   .tdlg .glist button.team { border-color:#5b8cff66; }
+  .tdlg .tok { font-size:14px; color:#7cff9b; font-weight:800; margin-bottom:12px; } .tdlg .tok button { margin-left:6px; background:none; border:1px solid var(--line); color:var(--dim); font:inherit; font-size:13px; padding:4px 8px; border-radius:8px; }
+  .tset { display:flex; flex-direction:column; gap:8px; margin-bottom:12px; text-align:left; }
+  .tset .trow { display:flex; align-items:center; justify-content:space-between; gap:10px; background:#14122a; border:1px solid var(--line); border-radius:12px; padding:9px 12px; font-size:15px; font-weight:800; }
+  .tset .trow small { display:block; color:var(--dim); font-size:12px; font-weight:600; margin-top:2px; }
+  .tset .step { display:flex; align-items:center; gap:8px; flex:none; } .tset .step b { min-width:26px; text-align:center; font-size:20px; }
+  .tset .step button { width:36px; height:36px; border-radius:10px; border:1px solid var(--line); background:#2e2850; color:#fff; font:inherit; font-size:20px; font-weight:900; }
+  .tset .step button:disabled { opacity:.35; }
+  .tset .sw2 { flex:none; width:52px; height:30px; border-radius:15px; background:#3a3560; position:relative; border:0; }
+  .tset .sw2::after { content:''; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:left .15s; }
+  .tset .sw2.on { background:#2ee59d; } .tset .sw2.on::after { left:25px; }
   #admBtn { position:fixed; right:10px; bottom:max(10px, env(safe-area-inset-bottom)); z-index:30; background:#3a3010; border:1px solid var(--accent); color:var(--accent); font:inherit; font-size:15px; font-weight:900; padding:10px 14px; border-radius:999px; box-shadow:0 4px 14px #0007; }
   #admStop { position:fixed; right:8px; top:max(8px, env(safe-area-inset-top)); z-index:30; background:#000a; border:1px solid #ffffff44; color:#fff; font:inherit; font-size:13px; font-weight:800; padding:6px 10px; border-radius:999px; opacity:.75; }
   #admBegin { margin-top:14px; }
@@ -159,6 +169,24 @@
   .ihow { display:flex; flex-direction:column; gap:8px; width:100%; max-width:420px; text-align:left; }
   .ihow div { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 14px; font-size:17px; font-weight:700; display:flex; gap:10px; align-items:center; line-height:1.4; word-break:keep-all; }
   .ihow b { flex:none; width:26px; height:26px; border-radius:50%; background:var(--accent); color:#1a1300; display:flex; align-items:center; justify-content:center; font-size:14px; }
+  #iPager { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; max-width:420px; }
+  #iPager[hidden] { display:none; }
+  #iPager button { flex:1; font:inherit; font-size:16px; font-weight:900; padding:12px 8px; border-radius:14px; border:2px solid var(--accent); background:#3a3010; color:var(--accent); }
+  #iPager button:disabled { opacity:.3; border-color:var(--line); color:var(--dim); background:none; }
+  #iPager span { color:var(--dim); font-size:14px; font-weight:800; flex:none; }
+  #iOdds { width:100%; max-width:420px; display:flex; flex-direction:column; gap:10px; text-align:left; }
+  #iOdds[hidden] { display:none; }
+  #iOdds .og { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; width:180px; margin:0 auto; padding:6px; border:4px solid #fff; border-bottom:0; border-radius:6px 6px 0 0; background:repeating-linear-gradient(45deg,#ffffff08 0 6px,#0000 6px 12px); }
+  #iOdds .og b { height:30px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:16px; color:#111; }
+  #iOdds .c { background:#ff9f1c; } #iOdds .s { background:#7ea2ff; } #iOdds .l { background:#b9b9cc; }
+  #iOdds .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 12px; }
+  #iOdds h4 { font-size:17px; margin-bottom:6px; }
+  #iOdds table { width:100%; border-collapse:collapse; font-size:14px; }
+  #iOdds th { color:var(--dim); font-weight:700; font-size:12px; text-align:left; padding:2px 4px; }
+  #iOdds td { padding:6px 4px; font-size:15px; border-top:1px solid #ffffff14; font-weight:700; vertical-align:middle; word-break:keep-all; }
+  #iOdds td i { display:inline-block; font-style:normal; padding:1px 7px; border-radius:8px; color:#111; font-weight:900; }
+  #iOdds .g { color:#2ee59d; } #iOdds .x { color:#ff6b6b; } #iOdds .m { color:#ffcf5a; }
+  #iOdds .tip { font-size:13px; color:var(--dim); margin-top:6px; line-height:1.45; word-break:keep-all; }
   .iinfo { display:flex; flex-direction:column; gap:6px; width:100%; max-width:420px; }
   .iinfo span { background:#ffffff10; border-radius:12px; padding:8px 12px; font-size:14px; font-weight:700; word-break:keep-all; }
   .joinbar { position:fixed; left:0; right:0; bottom:0; padding:10px 16px max(12px, env(safe-area-inset-bottom));
@@ -557,6 +585,7 @@
   #pkSb .dots i { width:14px; height:14px; border-radius:50%; border:2px solid #fff6; font-style:normal; font-size:9px; line-height:10px; text-align:center; }
   #pkSb .dots i.g { background:#2ee59d; border-color:#2ee59d; }
   #pkSb .dots i.x { background:#ff4d6d; border-color:#ff4d6d; }
+  #pkSb .dots em { font-style:normal; font-size:11px; opacity:.7; line-height:14px; }
   #pkSb .sc { font-size:34px; font-weight:900; letter-spacing:2px; }
   #pkRound { font-size:14px; font-weight:800; color:var(--dim); min-height:1.1em; }
   #pkStage { position:relative; width:100%; max-width:520px; aspect-ratio: 39 / 33; max-height:56vh; border-radius:16px; overflow:hidden; background:#2e2b45; }
@@ -604,7 +633,9 @@
   <h2>🛠️ 관리자로 혼자 테스트</h2>
   <p>진행자 화면 없이 이 폰 하나로 게임을 시험해 봐요.<br>진행자 비밀번호를 넣어 주세요.</p>
   <input id="tPw" type="password" inputmode="numeric" autocomplete="off" placeholder="비밀번호">
+  <div class="tok" id="tPwOk" hidden>✅ 이 폰은 비밀번호를 확인했어요 <button id="tPwRe">다시 넣기</button></div>
   <div class="seg" id="tMode"><button data-m="solo" class="on">👤 개인전</button><button data-m="team">👥 팀전 (2팀)</button></div>
+  <div class="tset" id="tSet"></div>
   <div class="err" id="tErr"></div>
   <button class="btn" id="tGo">테스트방 만들기</button>
   <button class="no" id="tNo">닫기</button>
@@ -612,6 +643,7 @@
 <div class="tdlg" id="admDlg" hidden><div class="box">
   <h2>🛠️ 테스트 관리</h2>
   <p id="admInfo"></p>
+  <div class="tset" id="aSet"></div>
   <div class="glist" id="admGames"></div>
   <button class="btn" id="admLobby" style="background:#2e2850;color:#fff">🏠 대기실로</button>
   <button class="btn" id="admNew" style="background:#2e2850;color:#fff;margin-top:8px">🔁 새 테스트방 (개인전 ↔ 팀전)</button>
@@ -666,6 +698,8 @@
   <div class="ihow" id="iHow"></div>
   <div class="iinfo" id="iInfo"></div>
   <div id="iRelay" hidden></div>
+  <div id="iOdds" hidden></div>
+  <div id="iPager" hidden><button id="iPrev">◀ 앞 장</button><span id="iPg">1 / 2</span><button id="iNext">📊 확률 보기 ▶</button></div>
   <div class="sensor" id="iSensor" hidden></div>
   <button class="btn small" id="iSensorBtn" hidden>📳 흔들기 센서 켜기</button>
   <p class="dim pulse" style="font-size:15px" id="iWaitHost">진행자가 시작하면 바로 카운트다운!</p>
@@ -969,10 +1003,10 @@ function show(id) {
   admView(id);
 }
 function netBanner(on) { $('#net').classList.toggle('on', on); }
-async function post(path, body, timeout = 8000) {
+async function post(path, body, timeout = 8000, hdr) {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeout);
   try {
-    const r = await fetch(path, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body), signal:ctl.signal, cache:'no-store' });
+    const r = await fetch(path, { method:'POST', headers:{'Content-Type':'application/json', ...(hdr || {})}, body:JSON.stringify(body), signal:ctl.signal, cache:'no-store' });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(j.error || '오류가 발생했어요'); e.status = r.status; throw e; }
     return j;
@@ -1010,22 +1044,47 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const TEST_KEY = 'pg_test';
 var test = null; try { const t = JSON.parse(localStorage.getItem(TEST_KEY) || 'null'); if (t && t.code === code) test = t; } catch (_) {}
 let tMode = 'solo', admGamesList = null;
-$('#testOpen').onclick = () => { $('#tErr').textContent = ''; $('#tPw').value = ''; $('#testDlg').hidden = false; setTimeout(() => $('#tPw').focus(), 50); };
+// 비밀번호는 한 번만: 맞으면 이 폰이 12시간 동안 기억해요 (새 테스트방·방식 바꾸기도 그대로)
+const AUTH_KEY = 'pg_test_auth', CFG_KEY = 'pg_test_cfg';
+const getAuth = () => { try { const a = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); return a && Date.now() - a.at < 12 * 3600e3 ? a.token : null; } catch (_) { return null; } };
+const setAuth = tk => { try { tk ? localStorage.setItem(AUTH_KEY, JSON.stringify({ token: tk, at: Date.now() })) : localStorage.removeItem(AUTH_KEY); } catch (_) {} };
+let tCfg = { bots: 3, kartFull: false, pkBoth: false }; try { Object.assign(tCfg, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (_) {}
+function setHtml(box, cfg, live) {           // 테스트 설정: 컴퓨터 수 · 카트 부스터 · 승부차기 조종
+  const lobby = !live || (st && st.state === 'lobby');
+  box.innerHTML = `<div class="trow"><span>🤖 같이 하는 컴퓨터<small>${live && !lobby ? '대기실에서만 바꿀 수 있어요' : '팀전이면 두 팀에 나눠 들어가요'}</small></span>
+      <div class="step"><button data-d="-1" ${!lobby || cfg.bots <= 0 ? 'disabled' : ''}>−</button><b>${cfg.bots}</b><button data-d="1" ${!lobby || cfg.bots >= 19 ? 'disabled' : ''}>＋</button></div></div>
+    <div class="trow"><span>🏎️ 카트 부스터 늘 가득<small>부스터를 계속 쓸 수 있어요</small></span><button class="sw2 ${cfg.kartFull ? 'on' : ''}" data-k="kartFull"></button></div>
+    <div class="trow"><span>⚽ 승부차기 둘 다 내가<small>찰 곳 → 막을 곳을 차례로 골라요</small></span><button class="sw2 ${cfg.pkBoth ? 'on' : ''}" data-k="pkBoth"></button></div>`;
+}
+function setClick(e, cfg, done) {
+  const d = e.target.closest('[data-d]'), k = e.target.closest('[data-k]');
+  if (d && !d.disabled) cfg.bots = Math.max(0, Math.min(19, cfg.bots + Number(d.dataset.d)));
+  else if (k) cfg[k.dataset.k] = !cfg[k.dataset.k];
+  else return;
+  try { localStorage.setItem(CFG_KEY, JSON.stringify({ bots: cfg.bots, kartFull: cfg.kartFull, pkBoth: cfg.pkBoth })); } catch (_) {}
+  done();
+}
+function testDlgUi() { const ok = !!getAuth(); $('#tPw').hidden = ok; $('#tPwOk').hidden = !ok; setHtml($('#tSet'), tCfg, false); }
+$('#tSet').onclick = e => setClick(e, tCfg, testDlgUi);
+$('#tPwRe').onclick = () => { setAuth(null); testDlgUi(); $('#tPw').focus(); };
+$('#testOpen').onclick = () => { $('#tErr').textContent = ''; $('#tPw').value = ''; $('#tGo').disabled = false; testDlgUi(); $('#testDlg').hidden = false; if (!getAuth()) setTimeout(() => $('#tPw').focus(), 50); };
 $('#tNo').onclick = () => { $('#testDlg').hidden = true; };
 $('#tMode').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; tMode = b.dataset.m; [...$('#tMode').children].forEach(x => x.classList.toggle('on', x === b)); };
 $('#tPw').addEventListener('keydown', e => { if (e.key === 'Enter') $('#tGo').click(); });
 async function makeTestRoom(mode, pw) {
-  if (pw != null) await post('/api/login', { pw });                        // 맞으면 잠깐(1분) 진행자로 인정받아요
-  const old = test ? { r: test.code, key: test.hostKey } : null;
-  const r = await post('/api/room', { mode, teams: 2, old });
+  if (pw) { const r = await post('/api/login', { pw }); if (r.token) setAuth(r.token); }   // 맞으면 기억 (다음부터는 안 물어봐요)
+  const old = test ? { r: test.code, key: test.hostKey } : null, tk = getAuth();
+  let r;
+  try { r = await post('/api/room', { mode, teams: 2, old, test: tCfg }, 8000, tk ? { 'X-Host-Auth': tk } : null); }
+  catch (e) { if (e.status === 401) setAuth(null); throw e; }                // 비밀번호가 바뀌었으면 다시 물어봐요
   localStorage.setItem(TEST_KEY, JSON.stringify({ code: r.code, hostKey: r.hostKey, mode: r.mode }));
   location.href = '/p?r=' + r.code;                                         // 새 테스트방으로 들어가요 (닉네임·동물/팀 고르기는 평소처럼)
 }
 $('#tGo').onclick = async () => {
-  const pw = $('#tPw').value.trim(); if (!pw) { $('#tErr').textContent = '비밀번호를 넣어 주세요'; return; }
+  const pw = $('#tPw').value.trim(); if (!pw && !getAuth()) { $('#tErr').textContent = '비밀번호를 넣어 주세요'; return; }
   $('#tGo').disabled = true; $('#tErr').textContent = '';
-  try { await makeTestRoom(tMode, pw); }
-  catch (e) { $('#tErr').textContent = e.status === 429 ? '너무 많이 틀렸어요. 1분 뒤에 다시 해 주세요' : e.status === 403 ? '비밀번호가 달라요' : (e.message || '다시 시도해 주세요'); $('#tGo').disabled = false; }
+  try { await makeTestRoom(tMode, getAuth() ? null : pw); }
+  catch (e) { $('#tErr').textContent = e.status === 429 ? '너무 많이 틀렸어요. 1분 뒤에 다시 해 주세요' : e.status === 403 ? '비밀번호가 달라요' : e.status === 401 ? '비밀번호를 다시 넣어 주세요' : (e.message || '다시 시도해 주세요'); $('#tGo').disabled = false; testDlgUi(); }
 };
 async function adm(action, extra) {
   if (!test) return;
@@ -1037,20 +1096,26 @@ async function admOpen() {
   if (!admGamesList) { try { admGamesList = await fetch('/api/config', { cache: 'no-store' }).then(r => r.json()); } catch (_) { admGamesList = null; } }
   const team = st.mode === 'team', TXT = window.GAME_TEXT || {};
   const order = admGamesList ? admGamesList.order.filter(g => team || !admGamesList.games[g].teamOnly) : [];
-  $('#admInfo').innerHTML = `방 ${code} · ${team ? '팀전 (2팀)' : '개인전'}<br>게임을 누르면 설명 화면이 나오고, <b>▶ 게임 시작</b>을 누르면 시작해요.` + (team ? '' : '<br>팀 게임은 팀전 테스트방에서 할 수 있어요.');
+  $('#admInfo').innerHTML = `방 ${code} · ${team ? '팀전 (2팀)' : '개인전'}${st.test && st.test.bots ? ` · 🤖 컴퓨터 ${st.test.bots}명` : ''}<br>게임을 누르면 설명 화면이 나오고, <b>▶ 게임 시작</b>을 누르면 시작해요.` + (team ? '' : '<br>팀 게임은 팀전 테스트방에서 할 수 있어요.');
   $('#admGames').innerHTML = order.map(g => { const t = TXT[g] || {}, isT = admGamesList.games[g].teamOnly;
     return `<button data-g="${g}" class="${isT ? 'team' : ''}"><b>${t.icon || '🎮'}</b>${esc(t.name || admGamesList.games[g].name)}</button>`; }).join('') || '<div class="dim">게임 목록을 불러오지 못했어요</div>';
   $('#admNew').textContent = team ? '🔁 새 테스트방 (개인전으로)' : '🔁 새 테스트방 (팀전으로)';
+  if (st.test) Object.assign(tCfg, st.test);
+  setHtml($('#aSet'), tCfg, true);
   $('#admErr').textContent = ''; $('#admDlg').hidden = false;
 }
 $('#admBtn').onclick = admOpen;
 $('#admNo').onclick = () => { $('#admDlg').hidden = true; };
 $('#admGames').onclick = e => { const b = e.target.closest('[data-g]'); if (b) adm('intro', { game: b.dataset.g }); };
 $('#admLobby').onclick = () => adm('lobby');
+$('#aSet').onclick = e => setClick(e, tCfg, async () => {
+  setHtml($('#aSet'), tCfg, true);
+  try { await post('/api/host', { r: code, key: test.hostKey, action: 'testcfg', cfg: tCfg }); } catch (_) { $('#admErr').textContent = '설정을 바꾸지 못했어요'; }
+});
 $('#admNew').onclick = async () => {
-  $('#admErr').textContent = '';
-  try { await makeTestRoom(st.mode === 'team' ? 'solo' : 'team', null); }
-  catch (e) { if (e.status === 401) { $('#admDlg').hidden = true; $('#testOpen').click(); $('#tMode').querySelector(`[data-m="${st.mode === 'team' ? 'solo' : 'team'}"]`).click(); $('#tErr').textContent = '비밀번호를 한 번 더 넣어 주세요'; } else $('#admErr').textContent = e.message || '다시 시도해 주세요'; }
+  $('#admErr').textContent = ''; const to = st.mode === 'team' ? 'solo' : 'team';
+  try { await makeTestRoom(to, null); }
+  catch (e) { if (e.status === 401) { $('#admDlg').hidden = true; tMode = to; $('#testOpen').click(); [...$('#tMode').children].forEach(x => x.classList.toggle('on', x.dataset.m === to)); $('#tErr').textContent = '비밀번호를 한 번 더 넣어 주세요'; } else $('#admErr').textContent = e.message || '다시 시도해 주세요'; }
 };
 $('#admBegin').onclick = () => adm('begin');
 $('#admPick').onclick = admOpen;
@@ -1501,6 +1566,7 @@ function showIntro() {
       return ''; })() : '') +
     (st.game === 'typing' && st.typing && window.TYPING ? `<span>📚 문장 종류: <b>${TYPING.TYPE_NAMES[st.typing.cat].e} ${TYPING.TYPE_NAMES[st.typing.cat].n}</b></span>` : '');
   relayOrderUi();
+  introPages();
   // 흔들기는 미리 센서 확인 (아이폰은 여기서 허용 버튼)
   const shake = st.game === 'shake' || st.game === 'balance';
   $('#iSensor').hidden = !shake;
@@ -1517,14 +1583,58 @@ function showIntro() {
   fitIntro(); requestAnimationFrame(fitIntro);
   $('#iPic').querySelectorAll('img').forEach(im => { if (!im.complete) im.onload = fitIntro; });
 }
-// 설명 화면이 한 화면에 다 들어가게: 넘치면 내용 전체를 조금씩 줄여요 (글자·그림·간격 같이)
+// 승부차기 설명은 두 장: 1장 = 그림·방법·차는 순서, 2장 = 키커·골키퍼가 알아야 할 확률
+let introPg = 1, introPgFor = '';
+function pkOddsHtml(O) {
+  const pc = x => Math.round(x * 1000) / 10 + '%';
+  const cell = r => [r[0] ? `<span class="g">⚽${pc(r[0])}</span>` : '', r[1] ? `<span class="x">🧤${pc(r[1])}</span>` : ''].filter(Boolean).join(' ');
+  const row = (lab, cls, k) => `<tr><td><i class="${cls}">${lab}</i></td><td>${cell(O[k].miss)}</td><td>${cell(O[k].hit)}</td><td><span class="m">${pc(O[k].hit[2])}</span></td></tr>`;
+  return `<div class="og"><b class="c">1</b><b class="s">2</b><b class="c">3</b><b class="s">4</b><b class="l">5</b><b class="s">6</b></div>
+  <div class="card"><h4>⚽ 키커: 어디로 찰까?</h4>
+    <table><tr><th>찰 곳</th><th>키퍼가<br>다른 곳</th><th>키퍼가<br>같은 곳</th><th>빗나감</th></tr>
+    ${row('1·3', 'c', 'corner')}${row('2·4·6', 's', 'side')}${row('5', 'l', 'low')}</table>
+    <div class="tip">⚽ = 골 · 🧤 = 막힘 · 1·3번은 키퍼가 맞혀도 잘 들어가요!</div></div>
+  <div class="card"><h4>🧤 골키퍼: 공이 온 곳을 맞히면 막을 확률</h4>
+    <table><tr><td><i class="l">5</i></td><td><span class="x">${pc(O.low.hit[1])}</span></td><td><i class="s">2·4·6</i></td><td><span class="x">${pc(O.side.hit[1])}</span></td><td><i class="c">1·3</i></td><td><span class="x">${pc(O.corner.hit[1])}</span></td></tr></table>
+    <div class="tip">못 맞히면 막을 수 없어요 (키커가 빗나가면 0점!)</div></div>`;
+}
+function introPages() {
+  const multi = st.game === 'pk' && st.pk && st.pk.odds, key = st.game + ':' + (st.tour ? st.tour.idx : '-');
+  if (introPgFor !== key) { introPgFor = key; introPg = 1; }
+  if (!multi) introPg = 1;
+  $('#iPager').hidden = !multi;
+  const p2 = multi && introPg === 2;
+  if (multi) { $('#iOdds').innerHTML = pkOddsHtml(st.pk.odds); $('#iPg').textContent = `${introPg} / 2`; $('#iPrev').disabled = introPg === 1; $('#iNext').disabled = introPg === 2; }
+  $('#iOdds').hidden = !p2;
+  for (const id of ['iPic', 'iHow', 'iInfo', 'iTag', 'iIcon']) $('#' + id).style.display = p2 ? 'none' : '';
+  $('#iName').textContent = p2 ? '⚽ 승부차기 확률' : GAME_TEXT[st.game].name;
+  if (p2) $('#iRelay').style.display = 'none'; else $('#iRelay').style.display = '';
+}
+$('#iNext').onclick = () => { introPg = 2; introPages(); fitIntro(); };
+$('#iPrev').onclick = () => { introPg = 1; introPages(); fitIntro(); };
+
+// 설명 화면을 폰 화면에 꽉 차게: 글씨는 그대로 두고 그림 크기를 남는 자리에 맞춰요
+// (자리가 남으면 그림을 키우고, 모자라면 그림부터 줄여요 · 그래도 넘칠 때만 전체를 살짝 줄여요)
 function fitIntro() {
   const v = $('#intro'); if (!v || getComputedStyle(v).display === 'none') return;
-  const kids = [...v.children].filter(e => !e.hidden && getComputedStyle(e).display !== 'none');
+  const p2 = !$('#iOdds').hidden, pic = $('#iPic'), img = p2 ? null : pic.querySelector('img, svg');   // 2장(확률)에는 그림이 없어요
+  v.style.setProperty('--z', 1); v.style.justifyContent = ''; if (!p2) pic.style.display = '';
+  if (img) { img.style.width = ''; img.style.height = ''; }
   const cs = getComputedStyle(v), avail = v.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4;
-  const need = () => { const gap = parseFloat(getComputedStyle(v).rowGap) || 0; return kids.reduce((s, e) => s + e.getBoundingClientRect().height, 0) + gap * Math.max(0, kids.length - 1); };
-  let z = 1; v.style.setProperty('--z', 1);
-  while (need() > avail && z > 0.55) { z = Math.round((z - 0.04) * 100) / 100; v.style.setProperty('--z', z); }
+  const need = () => { const kids = [...v.children].filter(e => !e.hidden && getComputedStyle(e).display !== 'none'), gap = parseFloat(getComputedStyle(v).rowGap) || 0;
+    return kids.reduce((s, e) => s + e.getBoundingClientRect().height, 0) + gap * Math.max(0, kids.length - 1); };
+  const shrink = () => { let z = 1; v.style.setProperty('--z', 1); while (need() > avail && z > 0.6) { z = Math.round((z - 0.04) * 100) / 100; v.style.setProperty('--z', z); } return z; };
+  if (img) {
+    const r = img.getBoundingClientRect(), ar = img.naturalWidth ? img.naturalWidth / img.naturalHeight : (r.height ? r.width / r.height : 0.6);
+    const rest = need() - r.height, maxW = Math.min(innerWidth * 0.9, 440);
+    const h = Math.max(110, Math.min(avail - rest, maxW / ar, innerHeight * 0.58));
+    img.style.height = h + 'px'; img.style.width = h * ar + 'px';
+    if (shrink() < 0.9) {                                         // 순서표 등으로 자리가 많이 모자라면: 그림을 빼고 글씨를 크게
+      pic.style.display = 'none';
+      if (shrink() < 0.9) { pic.style.display = ''; shrink(); }   // 그림을 빼도 작아지면 그냥 그림까지 같이 보여줘요
+    }
+  } else shrink();
+  if (need() < avail - 8) v.style.justifyContent = 'center';      // 남는 자리는 위아래로 나눠서 가운데에
 }
 addEventListener('resize', () => requestAnimationFrame(fitIntro));
 
@@ -1715,6 +1825,7 @@ function pkHide(m) {
 }
 function pkRole(m) {
   const k = m && m.k; if (!k || k.phase !== 'aim' || !me) return 'watch';
+  if (k.both) return pk.bk == null && !k.kc ? 'kick' : pk.bg == null && !k.gc ? 'keep' : 'watch';   // 테스트: 찰 곳 → 막을 곳을 내가 차례로
   return k.kicker === me.id ? 'kick' : k.keeper === me.id ? 'keep' : 'watch';
 }
 function pkStart() {
@@ -1726,8 +1837,8 @@ function pkStart() {
   if (!pk.raf) pk.raf = requestAnimationFrame(pkFrame);
 }
 function pkDots(h) {
-  const n = Math.max(st.pk ? st.pk.kicks : 5, h.length);
-  return `<span class="dots">${Array.from({ length: n }, (_, k) => h[k] == null ? '<i></i>' : h[k] ? '<i class="g"></i>' : '<i class="x"></i>').join('')}</span>`;
+  const n = Math.max(st.pk ? st.pk.kicks : 5, h.length), from = n > 7 ? n - 6 : 0;   // 서든데스가 길어지면 최근 6번만
+  return `<span class="dots">${from ? '<em>…</em>' : ''}${Array.from({ length: n - from }, (_, j) => { const k = j + from; return h[k] == null ? '<i></i>' : h[k] ? '<i class="g"></i>' : '<i class="x"></i>'; }).join('')}</span>`;
 }
 function pkView() {
   const P = st.pk, m0 = pkMatch(); if (!P || !m0) { setTxt($('#pkMsg'), '경기를 준비하고 있어요…'); return; }
@@ -1738,10 +1849,10 @@ function pkView() {
   if ($('#pkSb').innerHTML !== sb) $('#pkSb').innerHTML = sb;
   const live = I.m.filter(x => x.r === I.round).length, mineIn = m.a === me.team || m.b === me.team;
   setTxt($('#pkRound'), I.mode === 'cpu' ? '🤖 컴퓨터와 승부차기' : `🏆 ${I.size === 2 ? '결승' : [4, 8, 16, 32].includes(I.size) ? I.size + '강' : I.round + '라운드'}${mineIn ? '' : ' · 👀 다른 팀 경기를 보고 있어요'}`);
-  const key = pkKey(m0); if (key !== pk.key) { pk.key = key; pk.pick = null; }
+  const key = pkKey(m0); if (key !== pk.key) { pk.key = key; pk.pick = null; pk.bk = pk.bg = null; }
   const role = pkRole(m), k = m.k;
   if (role !== 'watch' && pk.roleKey !== key + role) { pk.roleKey = key + role; vibrate([150, 60, 150]); SND.fx.go && SND.fx.go(); }
-  $('#pkZones').classList.toggle('off', role === 'watch' || pk.pick != null);
+  $('#pkZones').classList.toggle('off', role === 'watch' || (pk.pick != null && !(m.k && m.k.both)));
   let msg = '', cls = '', sub = '';
   if (m.done) {
     const w = pkTeam(m.win), mine = m.win === me.team, lost = mineIn && !mine;
@@ -1751,7 +1862,12 @@ function pkView() {
   } else if (!k) { msg = '준비…'; sub = '곧 첫 번째 키커가 나와요'; }
   else if (k.phase === 'aim') {
     const att = pkTeam(m[k.side]), def = pkTeam(k.side === 'a' ? m.b : m.a);
-    if (role === 'kick') { msg = pk.pick ? `⚽ ${pk.pick}번으로 찰게요!` : '⚽ 내 차례! 찰 곳을 누르세요'; cls = 'kick'; sub = pk.pick ? '골키퍼를 기다려요…' : '1~6 중 하나를 눌러요 · 골키퍼는 몰라요 🤫'; }
+    if (k.both) {                                   // 테스트: 한 사람이 키커·골키퍼를 다
+      if (role === 'kick') { msg = '🛠️ ⚽ 키커: 찰 곳을 누르세요'; cls = 'kick'; sub = '그다음에 골키퍼가 막을 곳도 골라요'; }
+      else if (role === 'keep') { msg = `🛠️ 🧤 골키퍼: 막을 곳을 누르세요`; cls = 'keep'; sub = `⚽ 키커는 ${pk.bk || '?'}번으로 차요`; }
+      else { msg = `⚽ ${pk.bk || '?'}번 · 🧤 ${pk.bg || '?'}번`; sub = '곧 찹니다!'; }
+    }
+    else if (role === 'kick') { msg = pk.pick ? `⚽ ${pk.pick}번으로 찰게요!` : '⚽ 내 차례! 찰 곳을 누르세요'; cls = 'kick'; sub = pk.pick ? '골키퍼를 기다려요…' : '1~6 중 하나를 눌러요 · 골키퍼는 몰라요 🤫'; }
     else if (role === 'keep') { msg = pk.pick ? `🧤 ${pk.pick}번을 막을게요!` : '🧤 골키퍼! 막을 곳을 누르세요'; cls = 'keep'; sub = pk.pick ? '키커를 기다려요…' : '키커가 찰 곳을 맞히면 막을 수 있어요!'; }
     else { msg = `${att.e} ${esc(m[k.side] === -1 ? '컴퓨터' : pkName(k.kicker))} 차는 중…`; sub = `${k.kc ? '⚽ 키커 골랐어요' : '⚽ 키커 고르는 중'} · ${k.gc ? '🧤 골키퍼 골랐어요' : '🧤 골키퍼 고르는 중'} (${def.e} ${esc(k.keeper ? pkName(k.keeper) : '컴퓨터')})`; }
   } else {
@@ -1782,7 +1898,7 @@ function pkFrame() {
     s.kicker = pkTeam(m[side]).c; s.keeper = pkTeam(side === 'a' ? m.b : m.a).c;
     if (k) {
       s.num = k.kicker ? pkNum(k.kicker) : '';
-      if (k.phase === 'aim') { s.zones = true; s.pick = pk.pick || null; $('#pkBarF').style.width = Math.max(0, Math.min(1, (k.until - now) / st.pk.aimMs)) * 100 + '%'; }
+      if (k.phase === 'aim') { s.zones = true; s.pick = (k.both ? pk.bg || pk.bk : pk.pick) || null; $('#pkBarF').style.width = Math.max(0, Math.min(1, (k.until - now) / (st.pk.aimMs * (k.both ? 2 : 1)))) * 100 + '%'; }
       else { const t = Math.max(0, Math.min(1, (now - k.at) / PK.ANIM)); Object.assign(s, { t, kz: k.kz, gz: k.gz, goal: k.goal, res: pkRes(k), banner: t > PK.REVEAL + 0.06 ? PK_BAN[pkRes(k)] : '' }); $('#pkBarF').style.width = '0%'; }
     } else $('#pkBarF').style.width = '0%';
     if (m.done) s.banner = `🏆 ${pkTeam(m.win).n} 승리!`;
@@ -1791,10 +1907,12 @@ function pkFrame() {
 }
 $('#pkZones').addEventListener('click', async e => {
   const b = e.target.closest('[data-z]'); if (!b) return;
-  const m = pkMatch(), role = pkRole(m); if (role === 'watch' || pk.pick != null || !playing('pk')) return;
-  const z = +b.dataset.z, key = pkKey(m); pk.pick = z; vibrate(30); SND.fx.pop && SND.fx.pop(); pkView();
+  const m = pkMatch(), role = pkRole(m); if (role === 'watch' || (pk.pick != null && !(m.k && m.k.both)) || !playing('pk')) return;
+  const z = +b.dataset.z, key = pkKey(m), both = m.k && m.k.both;
+  if (both) { if (role === 'kick') pk.bk = z; else pk.bg = z; } else pk.pick = z;
+  vibrate(30); SND.fx.pop && SND.fx.pop(); pkView();
   try { await post('/api/input', { r:code, pid:me.id, kind:'pk', z, m: m.id }, 5000); }
-  catch (_) { if (pk.key === key) { pk.pick = null; pkView(); } }
+  catch (_) { if (pk.key === key) { if (both) { if (role === 'kick') pk.bk = null; else pk.bg = null; } else pk.pick = null; pkView(); } }
 });
 
 // ---------------- 새 게임 공통 ----------------

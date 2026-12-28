@@ -447,6 +447,7 @@
   .hpH .dots { display:flex; gap:.25vw; flex-wrap:wrap; }
   .hpH .dots i { width:calc(var(--fs, 1) * 1.6vh); height:calc(var(--fs, 1) * 1.6vh); border-radius:50%; border:2px solid #fff6; }
   .hpH .dots i.g { background:#2ee59d; border-color:#2ee59d; } .hpH .dots i.x { background:#ff4d6d; border-color:#ff4d6d; }
+  .hpH .dots em { font-style:normal; opacity:.7; line-height:1; font-size:calc(var(--fs, 1) * 1.6vh); }
   .hpC { flex:1; min-height:0; position:relative; display:flex; align-items:center; justify-content:center; }
   .hpC canvas { display:block; border-radius:1vh; }
   .hpS { text-align:center; font-weight:800; font-size:calc(var(--fs, 1) * 2.2vh); padding:.5vh .6vw .8vh; min-height:1.3em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -1101,7 +1102,8 @@ const hP = { raf: 0, hist: {}, ids: '', seen: {} };
 const HP_CPU = { n: '컴퓨터', c: '#8d99ae', e: '🤖' };
 const hpTeam = i => i === -1 ? HP_CPU : (st.pk && st.pk.roster || []).find(x => x.i === i) || { n: '?', c: '#888', e: '' };
 const hpName = id => { for (const T of (st.pk && st.pk.roster) || []) { const x = T.order.find(o => o.id === id); if (x) return x.name; } return '컴퓨터'; };
-const hpDots = (h, n) => `<span class="dots">${Array.from({ length: Math.max(n, h.length) }, (_, k) => h[k] == null ? '<i></i>' : h[k] ? '<i class="g"></i>' : '<i class="x"></i>').join('')}</span>`;
+const hpDots = (h, n0) => { const n = Math.max(n0, h.length), from = n > 9 ? n - 8 : 0;   // 서든데스가 길어지면 최근 8번만
+  return `<span class="dots">${from ? '<em>…</em>' : ''}${Array.from({ length: n - from }, (_, j) => { const k = j + from; return h[k] == null ? '<i></i>' : h[k] ? '<i class="g"></i>' : '<i class="x"></i>'; }).join('')}</span>`; };
 const hpRoundName = (I, r, cnt, bye) => I.mode === 'cpu' ? '🤖 컴퓨터와 승부차기' : bye ? `${r}라운드` : cnt === 1 ? '🏆 결승' : [2, 4, 8, 16].includes(cnt) ? cnt * 2 + '강' : `${r}라운드`;
 function pkHost() {
   const P = st.pk; if (!P || !P.info) return;
