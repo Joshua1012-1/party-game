@@ -166,6 +166,8 @@
   /* 게임 설명 */
   #intro { justify-content:flex-start; overflow-y:auto; padding-top:max(56px, env(safe-area-inset-top)); padding-bottom:max(12px, env(safe-area-inset-bottom)); gap:calc(14px * var(--z, 1)); }
   #intro > * { zoom:var(--z, 1); flex:none; }
+  #intro > #iPic, #intro > #iEnd { zoom:1; }      /* 그림은 따로 크기를 정해요 · iEnd = 내용 끝 표시 (자리 재기용) */
+  #iEnd { display:block; width:1px; height:0; margin-top:calc(-14px * var(--z, 1)); }
   .ihow { display:flex; flex-direction:column; gap:8px; width:100%; max-width:420px; text-align:left; }
   .ihow div { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 14px; font-size:17px; font-weight:700; display:flex; gap:10px; align-items:center; line-height:1.4; word-break:keep-all; }
   .ihow b { flex:none; width:26px; height:26px; border-radius:50%; background:var(--accent); color:#1a1300; display:flex; align-items:center; justify-content:center; font-size:14px; }
@@ -705,6 +707,7 @@
   <p class="dim pulse" style="font-size:15px" id="iWaitHost">진행자가 시작하면 바로 카운트다운!</p>
   <button class="btn" id="admBegin" hidden>▶ 게임 시작 (테스트)</button>
   <button class="no" id="admPick" hidden style="background:none;border:0;color:var(--dim);font:inherit;font-size:15px;padding:6px">🛠️ 다른 게임 고르기</button>
+  <i id="iEnd"></i>
 </section>
 
 <section id="countdown" class="view">
@@ -1616,25 +1619,36 @@ $('#iPrev').onclick = () => { introPg = 1; introPages(); fitIntro(); };
 // 설명 화면을 폰 화면에 꽉 차게: 글씨는 그대로 두고 그림 크기를 남는 자리에 맞춰요
 // (자리가 남으면 그림을 키우고, 모자라면 그림부터 줄여요 · 그래도 넘칠 때만 전체를 살짝 줄여요)
 function fitIntro() {
+  // 설명이 화면에 꽉 차게: 남는 자리를 재서 그림을 키우고, 그래도 남으면 글씨도 키워요 (모자라면 그림부터 줄이고 → 글씨)
+  // (자리는 내용 끝 표시 #iEnd 위치로 재요: 브라우저마다 확대·축소(zoom) 계산이 달라도 정확하게)
   const v = $('#intro'); if (!v || getComputedStyle(v).display === 'none') return;
-  const p2 = !$('#iOdds').hidden, pic = $('#iPic'), img = p2 ? null : pic.querySelector('img, svg');   // 2장(확률)에는 그림이 없어요
-  v.style.setProperty('--z', 1); v.style.justifyContent = ''; if (!p2) pic.style.display = '';
-  if (img) { img.style.width = ''; img.style.height = ''; }
-  const cs = getComputedStyle(v), avail = v.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4;
-  const need = () => { const kids = [...v.children].filter(e => !e.hidden && getComputedStyle(e).display !== 'none'), gap = parseFloat(getComputedStyle(v).rowGap) || 0;
-    return kids.reduce((s, e) => s + e.getBoundingClientRect().height, 0) + gap * Math.max(0, kids.length - 1); };
-  const shrink = () => { let z = 1; v.style.setProperty('--z', 1); while (need() > avail && z > 0.6) { z = Math.round((z - 0.04) * 100) / 100; v.style.setProperty('--z', z); } return z; };
-  if (img) {
-    const r = img.getBoundingClientRect(), ar = img.naturalWidth ? img.naturalWidth / img.naturalHeight : (r.height ? r.width / r.height : 0.6);
-    const rest = need() - r.height, maxW = Math.min(innerWidth * 0.9, 440);
-    const h = Math.max(110, Math.min(avail - rest, maxW / ar, innerHeight * 0.58));
-    img.style.height = h + 'px'; img.style.width = h * ar + 'px';
-    if (shrink() < 0.9) {                                         // 순서표 등으로 자리가 많이 모자라면: 그림을 빼고 글씨를 크게
-      pic.style.display = 'none';
-      if (shrink() < 0.9) { pic.style.display = ''; shrink(); }   // 그림을 빼도 작아지면 그냥 그림까지 같이 보여줘요
-    }
-  } else shrink();
-  if (need() < avail - 8) v.style.justifyContent = 'center';      // 남는 자리는 위아래로 나눠서 가운데에
+  const p2 = !$('#iOdds').hidden, pic = $('#iPic'), img = p2 ? null : pic.querySelector('img, svg'), end = $('#iEnd');
+  const limit = v.clientHeight - parseFloat(getComputedStyle(v).paddingBottom) - 2;
+  const lay = (z, ph) => {                       // z = 글씨 크기, ph = 그림 높이 (0이면 그림 숨김) → 남는 자리(px)
+    v.style.setProperty('--z', z);
+    if (img) { pic.style.display = ph ? '' : 'none'; if (ph) { img.style.height = ph + 'px'; img.style.width = ph * ar + 'px'; } }
+    return limit - end.offsetTop;
+  };
+  const best = (lo, hi, ph) => { let z = lo; for (let t = hi; t >= lo; t = Math.round((t - 0.02) * 100) / 100) if (lay(t, ph) >= 0) { z = t; break; } return z; };
+  v.style.justifyContent = 'flex-start'; v.scrollTop = 0;
+  if (!p2) pic.style.display = '';
+  let ar = 0.6;
+  if (img) { img.style.width = ''; img.style.height = ''; const r = img.getBoundingClientRect(); ar = img.naturalWidth ? img.naturalWidth / img.naturalHeight : (r.height ? r.width / r.height : 0.6); }
+  const maxPic = img ? Math.min(Math.min(innerWidth * 0.9, 440) / ar, innerHeight * 0.5) : 0, gap = 14;
+  let z, ph = 0;
+  const s0 = lay(1, 0);                           // 그림 없이 원래 글씨 크기에서 남는 자리
+  if (img && s0 - gap >= 90) {                   // 그림 넣을 자리가 있어요 → 그림을 남는 만큼 키우고 (최대 크기까지)
+    ph = Math.floor(Math.min(s0 - gap, maxPic));
+    z = best(1, 1.3, ph);                         // 그래도 남으면 글씨도 키워요
+  } else if (s0 >= 0) {                           // 그림 넣기엔 좁아요 → 그림 없이 글씨를 키워서 채워요
+    z = best(1, 1.3, 0);
+  } else {                                        // 넘쳐요 → 그림 빼고 글씨를 줄여 보고, 너무 작아지면 작은 그림 + 글씨 줄이기
+    const zB = best(0.5, 1, 0);
+    if (!img || zB >= 0.9) z = zB;
+    else { const zC = best(0.6, 1, 100); if (zC >= 0.78) { ph = 100; z = zC; } else z = zB; }
+  }
+  const spare = lay(z, ph);
+  if (spare > 8) v.style.justifyContent = 'center';   // 조금 남은 자리는 위아래로 나눠요
 }
 addEventListener('resize', () => requestAnimationFrame(fitIntro));
 
