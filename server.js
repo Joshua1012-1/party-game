@@ -427,7 +427,7 @@ function kartAdd(T, amt) {                // 게이지가 꽉 차면 부스터 1
 const r3 = v => Math.round(v * 1000) / 1000;
 function kartInfo(room) {                 // [팀, 달린 거리(m), x, y, 방향, 게이지, 부스터 수, 부스터 끝 시각, 도착 시간, 길 밖?, 운전수, 쓴 부스터 수]
   return { t: room.kart.teams.map(T => [T.i, Math.round(T.d * 10) / 10, Math.round(T.x * 100) / 100, Math.round(T.y * 100) / 100, Math.round(T.a * 1000) / 1000,
-    r3(T.gauge), T.charges, T.boostUntil, T.fin, T.off ? 1 : 0, T.driver, T.boosts]),
+    r3(T.gauge), T.charges, T.boostUntil, T.fin, T.off ? 1 : 0, T.driver, T.boosts, T.pt || 0]),
     need: Object.fromEntries(room.kart.teams.map(T => [T.i, kartNeed(room, T)])) };   // 팀마다 부스터 1개에 필요한 연타 수
 }
 const kartLayout = room => (room.seed >>> 0) % KART.LAYOUTS.length;   // 판마다 서킷이 바뀌어요
@@ -1194,6 +1194,9 @@ function handleInput(room, p, body) {
     if (body.kind === 'kpos' && p.id === T.driver) {                      // 운전수 폰이 보내는 카트 위치
       const d = Number(body.d), x = Number(body.x), y = Number(body.y), a = Number(body.a);
       if (![d, x, y, a].every(Number.isFinite)) return;
+      let pt = Number(body.t); pt = Number.isFinite(pt) ? Math.min(now, Math.max(now - 3000, pt)) : now;   // 운전수 폰에서 보낸 시각 (다른 화면이 부드럽게 이어 그리게)
+      if (Number.isFinite(Number(body.t)) && pt <= (T.pt || 0)) return;   // 늦게 도착한 옛날 위치는 버려요 (뒤로 튀지 않게)
+      T.pt = pt > (T.pt || 0) ? pt : (T.pt || 0) + 1;
       const el = Math.max(0.05, (now - (T.posAt || room.startAt)) / 1000);
       T.d = Math.max(T.d, Math.min(d, T.d + KART.CAR.vboost * 1.3 * el + 4)); T.posAt = now;   // 부스터 속도보다 빠르게는 못 가요
       T.x = x; T.y = y; T.a = a; T.off = !!body.off;
@@ -1514,13 +1517,13 @@ function botTick(room) {
       case 'kart': { const K = room.kart, T = K && K.teams.find(x => x.i === b.team); if (!T || T.fin != null) break;
         if (T.driver !== b.id) { B.c = (B.c || 0) + n(10); send({ kind: 'ktap', c: B.c }); break; }
         const tr = KART.build(kartLayout(room)), boost = now < T.boostUntil;
-        if (B.d == null) B.d = -7;
+        if (B.d == null || B.drv !== T.driver) { B.drv = T.driver; B.d = T.d > 0 ? T.d : -7; }   // 운전을 이어받으면 지금 자리에서 (출발선으로 순간이동 안 하게)
         if (T.charges > 0 && !boost && Math.random() < 0.04) send({ kind: 'kboost' });
         B.d += (boost ? KART.CAR.vboost : KART.CAR.vmax) * 0.8 * sk * dt;
         const L = tr.L, dd = ((B.d % L) + L) % L, i = Math.floor(dd / tr.step) % tr.N, f = dd / tr.step - Math.floor(dd / tr.step), j = (i + 1) % tr.N;
         let x = tr.pts[i][0] + (tr.pts[j][0] - tr.pts[i][0]) * f, y = tr.pts[i][1] + (tr.pts[j][1] - tr.pts[i][1]) * f, a = Math.atan2(tr.dir[i][1], tr.dir[i][0]);
         if (B.d < 0) { x = tr.pts[0][0] + tr.dir[0][0] * B.d; y = tr.pts[0][1] + tr.dir[0][1] * B.d; a = Math.atan2(tr.dir[0][1], tr.dir[0][0]); }
-        send({ kind: 'kpos', d: Math.max(0, B.d), x, y, a, off: 0 }); break; }
+        send({ kind: 'kpos', d: Math.max(0, B.d), x, y, a, off: 0, t: now }); break; }
       case 'pk': { const P = room.pk; if (!P) break;
         for (const m of P.matches) { const k = m.kick; if (m.done || !k || k.phase !== 'aim' || k.both) continue;
           const role = k.kicker === b.id ? 'kz' : k.keeper === b.id ? 'gz' : null; if (!role || k[role] != null) continue;
