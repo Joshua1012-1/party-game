@@ -2070,11 +2070,15 @@ function relayOrderUi() {
   if (!T) return;
   const lead = st.teams && st.teams[me.team] && st.teams[me.team].leader === me.id;
   const n = T.order.length, myK = T.order.findIndex(x => x.id === me.id);
+  // 모든 팀이 같은 구간 수 (가장 많은 팀 인원) → 사람이 적은 팀은 앞사람부터 한 번 더
+  const nLeg = Math.max(n, ...((st.relay && st.relay.roster) || []).map(R => R.order.length)), last = (nLeg - 1) % n;
+  const legsOf = k => Array.from({ length: nLeg }, (_, j) => j).filter(j => j % n === k).map(j => j + 1);
   box.innerHTML = `<h3>${T.e} ${esc(T.n)} 달리는 순서 ${lead ? '<span class="tag">· 👑 팀장이 ▲▼로 바꿔요</span>' : ''}</h3>` +
     T.order.map((x, k) => `<div class="ro ${x.id === me.id ? 'mine' : ''}"><span class="k">${k + 1}</span>${PG.avatar(x, 26)}
-      <span class="nm">${esc(x.name)}${x.id === me.id ? ' (나)' : ''} <span class="tag">${k === n - 1 ? '🏁 마지막 200번' : '150번'}</span></span>
+      <span class="nm">${esc(x.name)}${x.id === me.id ? ' (나)' : ''} <span class="tag">${legsOf(k).length > 1 ? legsOf(k).join('·') + '구간' : ''}${k === last ? ' 🏁 마지막 200번' : legsOf(k).length > 1 ? '' : '150번'}</span></span>
       ${lead ? `<button data-up="${k}" ${k === 0 ? 'disabled' : ''}>▲</button><button data-dn="${k}" ${k === n - 1 ? 'disabled' : ''}>▼</button>` : ''}</div>`).join('') +
-    (myK >= 0 ? `<p style="margin-top:8px;font-weight:900;color:var(--accent)">나는 ${myK + 1}번째 주자예요${myK === n - 1 ? ' (마지막 · 200번)' : ''}</p>` : '');
+    (n < nLeg ? `<p class="dim" style="margin-top:6px;font-size:13px">모든 팀이 ${nLeg}구간을 달려요 · 우리 팀은 ${n}명이라 앞사람부터 한 번 더 (구간마다 꾹 눌러 바톤 터치)</p>` : '') +
+    (myK >= 0 ? `<p style="margin-top:8px;font-weight:900;color:var(--accent)">나는 ${legsOf(myK).join('·')}번째 주자예요${myK === last ? ' (마지막 · 200번)' : ''}</p>` : '');
   if (st.state === 'intro') requestAnimationFrame(fitIntro);
 }
 $('#iRelay').addEventListener('click', async e => {
@@ -2105,7 +2109,8 @@ function relayView() {
   const T = rlMyTeam(); if (!T) { $('#rlStatus').textContent = '팀 정보를 기다리는 중…'; return; }
   const row = R.info && R.info.t.find(x => x[0] === T.i);
   const idx = row ? row[1] : 0, fin = row ? row[4] : null, legs = T.legs || [];
-  const myK = T.order.findIndex(x => x.id === me.id);
+  const myKs = T.order.map((x, k) => x.id === me.id ? k : -1).filter(k => k >= 0);   // 사람이 적은 팀은 여러 구간을 달려요
+  const myK = myKs.length ? (myKs.find(k => k >= idx) ?? myKs[myKs.length - 1]) : -1;
   const cur = T.order[Math.min(idx, T.order.length - 1)];
   const need = legs[myK] || (myK === T.order.length - 1 ? 200 : 150);
   if (idx !== rl.leg) {                           // 구간이 바뀜 → 내 차례면 내 연타 수 처음부터
@@ -2121,14 +2126,14 @@ function relayView() {
   if (arrived && rl.batonBuzz !== idx) { rl.batonBuzz = idx; vibrate([60, 40, 60, 40, 200]); SND.fx.finish && SND.fx.finish(); }
   z.className = arrived ? 'baton' + (rl.holdAt ? ' holding' : '') : mine ? 'go' : waitBaton ? 'wait' : next ? 'next' : doneMe ? 'done' : '';
   if (fin != null) { $('#rlBig').textContent = '🏁 우리 팀 도착!'; $('#rlSub').textContent = `${(fin / 1000).toFixed(1)}초`; }
-  else if (arrived) { const nx = T.order[myK + 1]; $('#rlBig').textContent = rl.batonSent === idx ? '🙌 넘기는 중…' : '🙌 꾹 눌러서 바톤 터치!'; $('#rlSub').textContent = `게이지가 꽉 차면 ${esc(nx ? nx.name : '다음 주자')}에게 넘어가요`; }
+  else if (arrived) { const nx = T.order[myK + 1], self = nx && nx.id === me.id; $('#rlBig').textContent = rl.batonSent === idx ? '🙌 넘기는 중…' : '🙌 꾹 눌러서 바톤 터치!'; $('#rlSub').textContent = self ? '게이지가 꽉 차면 내가 다음 구간도 이어 달려요' : `게이지가 꽉 차면 ${esc(nx ? nx.name : '다음 주자')}에게 넘어가요`; }
   else if (waitBaton) { $('#rlBig').textContent = '🙌 바톤이 와요!'; $('#rlSub').textContent = `${esc(cur.name)} 도착! 바톤 게이지가 차면 출발해요. 준비!`; }
   else if (mine) { $('#rlBig').textContent = `${Math.min(rl.taps, need)} / ${need}`; $('#rlSub').textContent = '달려!! 화면을 연타! 🏃💨'; }
   else if (next) { $('#rlBig').textContent = '다음이 내 차례!'; $('#rlSub').textContent = `${esc(cur.name)} → 나에게 바톤이 와요. 준비! (폰 옆 버튼은 잡지 말고 · 책상에 놓고 연타 추천)`; }
   else if (doneMe) { $('#rlBig').textContent = '수고했어요! 👏'; $('#rlSub').textContent = '팀원을 응원해요'; }
   else { $('#rlBig').textContent = `내 차례까지 ${myK - idx}명`; $('#rlSub').textContent = '트랙의 노란 "나" 자리에서 바톤을 받아요'; }
   $('#rlStatus').innerHTML = `${T.e} <b>${esc(T.n)}</b> · 지금 <b>${Math.min(idx, T.order.length - 1) + 1}번 주자 ${esc(cur.name)}</b>${fin == null && row ? ` (${row[2]} / ${legs[idx] || ''})` : ''}<br>` +
-    (myK >= 0 ? `<span class="me">나는 ${myK + 1}번째 주자${myK === T.order.length - 1 ? ' (마지막 200번)' : ''}</span>` : '');
+    (myK >= 0 ? `<span class="me">나는 ${myKs.map(k => k + 1).join('·')}번째 주자${myKs.includes(T.order.length - 1) ? ' (마지막 200번)' : ''}</span>` : '');
 }
 // 내 차례에는 화면 어디를 눌러도 달려요 (버튼 밖·트랙 위를 눌러도) · 다른 폰 기능이 끼어들지 않게 기본 동작을 막아요
 $('#relay').addEventListener('contextmenu', e => e.preventDefault());
@@ -2137,8 +2142,8 @@ $('#relay').addEventListener('pointerdown', e => {
   if (!playing('relay') || timeLeft() <= 0) return;
   const T = rlMyTeam(); if (!T) return;
   const row = st.relay.info && st.relay.info.t.find(x => x[0] === T.i);
-  const myK = T.order.findIndex(x => x.id === me.id);
-  if (!row || row[1] !== myK || row[4] != null) return;
+  if (!row || row[4] != null || !T.order[row[1]] || T.order[row[1]].id !== me.id) return;   // 지금 구간이 내 차례일 때만
+  const myK = row[1];
   const need = (T.legs || [])[myK] || 150, last = myK === T.order.length - 1;
   if (rl.taps >= need) {                                    // 도착했으면 → 꾹 누르고 있기 (게이지가 차면 바톤 터치)
     if (last || rl.batonSent === myK || rl.holdAt) return;
