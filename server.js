@@ -213,7 +213,7 @@ function relayInfo(room) {               // 자주 보내는 것: 팀별 몇 번
 // 바톤 넘기기 (주자가 '바톤 터치'를 누르면 · 너무 오래 안 누르면 5초 뒤 자동으로)
 function relayPass(room, T, now) {
   const p = room.players.get(T.order[T.idx]);
-  if (p) T.legTimes[p.id] = now - T.legStart;
+  if (p) T.legTimes[p.id] = (T.legTimes[p.id] || 0) + (now - T.legStart);   // 여러 구간을 달리면 더해요
   T.idx++; T.taps = 0; T.legStart = now; T.baton = null;
   if (T.idx >= T.order.length) {
     T.fin = now - room.startAt;
@@ -685,10 +685,14 @@ function startGame(room, gameId) {
   });
   let dur = g.duration * TEST_SCALE;
   if (gameId === 'catch') dur = room.ckRounds[room.ckRounds.length - 1].end + 1500;   // 마지막 단계까지
-  if (gameId === 'relay') {               // 팀별 순서대로, 한 명당 150번 (마지막 주자 200번)
-    const teams = TEAMS.slice(0, room.teamCount).map((_, i) => {
-      const order = relayOrder(room, i);
-      if (!order.length) return null;
+  if (gameId === 'relay') {               // 팀별 순서대로, 한 구간 150번 (마지막 구간 200번)
+    // 모든 팀이 구간 수가 같아요 (가장 많은 팀 인원 기준): 사람이 적은 팀은 순서대로 한 번 더 달려요
+    // → 모든 팀이 같은 거리 · 같은 곳에서 · 같은 횟수만큼 '꾹 눌러 바톤 터치'를 해요 (혼자 이어 달려도 꾹 누르기)
+    const orders = TEAMS.slice(0, room.teamCount).map((_, i) => relayOrder(room, i));
+    const nLeg = Math.max(1, ...orders.map(o => o.length));
+    const teams = orders.map((o, i) => {
+      if (!o.length) return null;
+      const order = Array.from({ length: nLeg }, (_, k) => o[k % o.length]);
       const legs = order.map((_, k) => k === order.length - 1 ? g.lastLeg : g.leg);
       return { i, order, legs, idx: 0, taps: 0, sum: 0, fin: null, legStart: room.startAt, legTimes: {} };
     }).filter(Boolean);
@@ -1001,7 +1005,7 @@ function teamGameResults(room, g) {
   const trank = new Map(ranked.map(({ x, rank }) => [x.i, rank]));
   const pval = p => {                       // 팀 안 순위: 이어달리기 = 구간 기록(빠를수록), 박 = 맞힌 수
     if (relay) { const T = room.relay.teams.find(x => x.i === p.team); const lt = T && T.legTimes[p.id];
-      return lt != null ? lt / Math.max(1, T.legs[T.order.indexOf(p.id)] || g.leg) : 1e6 - p.score; }
+      return lt != null ? lt / Math.max(1, T.order.reduce((s, id, k) => s + (id === p.id && k < T.idx ? T.legs[k] : 0), 0) || g.leg) : 1e6 - p.score; }
     return -(p.score * 100) + (p.miss || 0);
   };
   const plabel = p => {
