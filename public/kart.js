@@ -228,7 +228,34 @@
     for (let k = 0; k < n; k++) { off = offFn(s); s = step(s, h, steer, boost, off); }
     return { s, off };
   }
-  const api = { steps, W, LAPS, CAR, LAYOUTS, build, nearest, offTrack, step, drawTrack, drawCar, paths };
+  // 다른 팀 카트를 부드럽게: 운전수 폰이 보낸 위치(보낸 시각 포함)를 모아 두고, 조금(0.4초) 늦은 시각의 위치를 앞뒤 기록 사이에서 이어 그려요
+  // (인터넷이 들쭉날쭉해도 끊기지 않아요 · 운전수가 바뀌는 등 진짜로 멀리 옮겨지면 바로 그 자리로)
+  function interp() {
+    const S = {};
+    const la = (a, b, f) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * f; };
+    return {
+      push(id, t, x, y, a) {
+        const b = S[id] || (S[id] = []), q = b[b.length - 1];
+        if (q && t <= q.t) return;
+        if (q && Math.hypot(x - q.x, y - q.y) > 45) b.length = 0;
+        b.push({ t, x, y, a }); if (b.length > 24) b.shift();
+      },
+      at(id, rt) {
+        const b = S[id]; if (!b || !b.length) return null;
+        if (rt <= b[0].t) return b[0];
+        const q = b[b.length - 1];
+        if (rt >= q.t) {                                // 최신 기록보다 뒤: 조금만 앞으로 짐작 (최대 0.35초)
+          const p = b[b.length - 2]; if (!p || q.t - p.t <= 0) return q;
+          const k = Math.min(0.35, (rt - q.t) / 1000) / ((q.t - p.t) / 1000);
+          return { x: q.x + (q.x - p.x) * k, y: q.y + (q.y - p.y) * k, a: la(p.a, q.a, 1 + k) };
+        }
+        for (let i = b.length - 1; i > 0; i--) { const p = b[i - 1], n = b[i];
+          if (p.t <= rt) { const f = (rt - p.t) / Math.max(1, n.t - p.t); return { x: p.x + (n.x - p.x) * f, y: p.y + (n.y - p.y) * f, a: la(p.a, n.a, f) }; } }
+        return b[0];
+      },
+    };
+  }
+  const api = { steps, W, LAPS, CAR, LAYOUTS, build, nearest, offTrack, step, drawTrack, drawCar, paths, interp, DELAY: 400 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KART = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1559,7 +1559,9 @@ function showIntro() {
   const kR = st.game === 'kart' && st.kart && st.kart.roster && me ? st.kart.roster.find(x => x.i === me.team) : null;
   const kPick = kR && kR.leader === me.id && kR.mem && kR.mem.length > 1
     ? `<div class="kPick"><b>👑 팀장님, 운전할 사람을 골라주세요</b><div>${kR.mem.map(p => `<button data-kd="${p.id}" class="${kR.driver && kR.driver.id === p.id ? 'on' : ''}">${kR.driver && kR.driver.id === p.id ? '🏎️ ' : ''}${esc(p.id === me.id ? '나' : p.name)}</button>`).join('')}</div></div>` : '';
-  $('#iInfo').innerHTML = (kR && kR.driver ? (kR.driver.id === me.id ? '<span>🏎️ <b>내가 운전수예요!</b> ◀ ▶ 로 운전하고 🚀 부스터를 눌러요</span>' : `<span>🔋 나는 <b>부스터 충전</b> 담당 · 운전수는 ${esc(kR.driver.name)}님</span>`) : '') + kPick + (st.game === 'three' && st.three && st.three.roster && me ? (() => {          // 2인3각: 내 짝과 버튼
+  const kHelp = kR && kR.mem ? kR.mem.filter(p => !kR.driver || p.id !== kR.driver.id) : [];   // 우리 팀 충전 담당 (운전수 빼고 모두)
+  const kHelpTxt = kR ? (kHelp.length ? `<span>🔋 충전 <b>${kHelp.length}명</b>: ${kHelp.map(p => esc(p.id === me.id ? '나' : p.name)).join(', ')} · 다 같이 <b>${kHelp.length * 20}번</b> 누르면 🚀 1개</span>` : '<span>🔋 충전할 팀원이 없어요 (부스터 없이 달려요)</span>') : '';
+  $('#iInfo').innerHTML = (kR && kR.driver ? (kR.driver.id === me.id ? '<span>🏎️ <b>내가 운전수예요!</b> ◀ ▶ 로 운전하고 🚀 부스터를 눌러요</span>' : `<span>🔋 나는 <b>부스터 충전</b> 담당 · 운전수는 ${esc(kR.driver.name)}님</span>`) : '') + kHelpTxt + kPick + (st.game === 'three' && st.three && st.three.roster && me ? (() => {          // 2인3각: 내 짝과 버튼
       for (const T of st.three.roster) { const k = T.order.findIndex(x => x.a.id === me.id || x.b.id === me.id); if (k < 0) continue;
         const line = (P, k) => { if (P.a.id === P.b.id) return `👫 나는 <b>${k + 1}조</b> · 혼자라서 왼발·오른발을 번갈아 눌러요`;
           const left = P.a.id === me.id, mate = left ? P.b : P.a;
@@ -2668,7 +2670,7 @@ $('#dash').addEventListener('pointerdown', e => {
 
 // ---------------- 카트 레이스: 위에서 본 서킷 · 팀장은 운전 (◀ ▶ 핸들 + 🚀 부스터), 팀원은 연타로 부스터 충전 ----------------
 // 정보 한 줄: [팀, 달린 거리(m), x, y, 방향, 게이지, 부스터 수, 부스터 끝 시각, 도착 시간, 길 밖?, 운전수, 쓴 부스터 수]
-const KI = { d: 1, x: 2, y: 3, a: 4, g: 5, ch: 6, bu: 7, fin: 8, off: 9, drv: 10, used: 11 };
+const KI = { d: 1, x: 2, y: 3, a: 4, g: 5, ch: 6, bu: 7, fin: 8, off: 9, drv: 10, used: 11, pt: 12 };
 const kt = { car: null, idx: 0, lap: 0, d: 0, steer: 0, want: 0, boostLocal: 0, sentD: -1, sentAt: 0, lastT: null, raf: 0, taps: 0, tapSent: 0, wasDriver: null, finAt: 0, off: false, poses: {}, mini: null, key: '', rkPrev: {} };
 const kRow = (i = me && me.team) => { const K = st.kart; return K && K.info ? K.info.t.find(r => r[0] === i) : null; };
 const kTrack = () => KART.build(st.kart ? st.kart.layout : 0);
@@ -2743,7 +2745,14 @@ function kRankList(row) {
 // 다른 차(와 팀원 화면의 우리 차): 서버가 알려준 위치를 부드럽게 따라가기
 function kPose(row, dt) {
   const id = row[0], now = performance.now();
+  if (row[KI.pt]) {                                     // 보낸 시각이 있으면: 0.4초 늦게, 앞뒤 기록 사이를 이어서 (끊김·순간이동 없이)
+    if (!kt.ip || kt.ipSeed !== st.seed) { kt.ip = KART.interp(); kt.ipSeed = st.seed; }
+    kt.ip.push(id, row[KI.pt], row[KI.x], row[KI.y], row[KI.a]);
+    const S = kt.ip.at(id, serverNow() - KART.DELAY);
+    if (S) { const P = kt.poses[id] || (kt.poses[id] = {}); P.x = S.x; P.y = S.y; P.a = S.a; P.src = null; return P; }
+  }
   let P = kt.poses[id];
+  if (P && !P.src) P = null;
   const tgt = { x: row[KI.x], y: row[KI.y], a: row[KI.a] };
   if (!P) P = kt.poses[id] = { x: tgt.x, y: tgt.y, a: tgt.a, lx: tgt.x, ly: tgt.y, lt: now, vx: 0, vy: 0, src: tgt };
   if (P.src.x !== tgt.x || P.src.y !== tgt.y) {          // 새 위치가 왔어요 → 빠르기 추정
@@ -3392,7 +3401,7 @@ async function flush() {
   if (!sending && me && playing('kart')) {                                    // 카트: 운전수는 위치, 팀원은 연타 횟수
     const row = kRow();
     if (row && row[KI.drv] === me.id && kt.car && (Math.abs(kt.d - kt.sentD) > 0.3 || performance.now() - kt.sentAt > 700)) {
-      const b = { r:code, pid:me.id, kind:'kpos', d: Math.round(Math.max(0, kt.d) * 10) / 10, x: Math.round(kt.car.x * 100) / 100, y: Math.round(kt.car.y * 100) / 100, a: Math.round(kt.car.a * 1000) / 1000, off: kt.off ? 1 : 0 }; sending = true;
+      const b = { r:code, pid:me.id, kind:'kpos', d: Math.round(Math.max(0, kt.d) * 10) / 10, x: Math.round(kt.car.x * 100) / 100, y: Math.round(kt.car.y * 100) / 100, a: Math.round(kt.car.a * 1000) / 1000, off: kt.off ? 1 : 0, t: Math.round(serverNow()) }; sending = true;
       try { await post('/api/input', b, 5000); kt.sentD = kt.d; kt.sentAt = performance.now(); } catch (_) {}
       sending = false; return;
     }
